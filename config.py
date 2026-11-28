@@ -2,25 +2,24 @@
 ================================================================================
 CONFIGURACION CENTRAL DEL PIPELINE PRODUCTIVO (pipeline_prod)
 ================================================================================
-TODA la configuracion vive aca. Los hiperparametros ya estan actualizados con
-los ganadores de la corrida de 100 trials (`reporte_exp_v2.html`).
+TODA la configuracion vive aca. Si necesitas cambiar hiperparametros, politica
+de recalibracion, corte, semillas o que modelo es el oficial, SOLO tocas este
+archivo.
 
-Ademas, si haces un ajuste rapido desde la Landing Page (panel "Ajustes"),
-se guarda en `estado/overrides.json` y se aplica automaticamente sin tocar codigo.
+Hiperparametros cargados con los ganadores de la BO de 100 trials (validacion
+estricta 201908 y 201910, cero leak de 2020).
 ================================================================================
 """
 from pathlib import Path
-import json
 import os
 
 # ------------------------------------------------------------------------------
 # 1. RUTAS DEL PIPELINE
 # ------------------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent
-INPUT_DIR = BASE_DIR / "input"        # Aca se copian/suben los <yyyymm>.csv (sin clase)
-OUTPUT_DIR = BASE_DIR / "output"      # Aca salen churn_<yyyymm>.csv y reportes
-ESTADO_DIR = BASE_DIR / "estado"      # Memoria persistente: historia, nivel1, bundle, logs
-WEB_DIR = BASE_DIR / "web"            # Landing page (servida por api.py y lista para Vercel)
+INPUT_DIR = BASE_DIR / "input"        # Aca se copian los <yyyymm>.csv mensuales (sin clase)
+OUTPUT_DIR = BASE_DIR / "output"      # Aca salen churn_<yyyymm>.csv y los reportes
+ESTADO_DIR = BASE_DIR / "estado"      # Memoria persistente: historia cruda, nivel1, modelos, log
 
 # ------------------------------------------------------------------------------
 # 2. REGLAS TEMPORALES Y DE NEGOCIO (CONSIGNA)
@@ -29,15 +28,15 @@ ID_COL = "numero_de_cliente"
 MES_COL = "foto_mes"
 CLASE_COL = "clase_ternaria"
 
-TRAIN_INICIAL_DESDE = 201901          # Inicio de historia de entrenamiento
-TRAIN_INICIAL_HASTA = 201912          # Fin de archivos de 2019 (201912 NO tiene target -> train <= 201910)
+TRAIN_INICIAL_DESDE = 201901          # Inicio de datos de entrenamiento
+TRAIN_INICIAL_HASTA = 201912          # Fin de archivos de 2019 (201912 NO tiene target -> ultimo BAJA+2: 201910)
 GAP_CLASE = 2                         # La clase BAJA+2 de T recien se conoce cuando llega T+2
 
 GANANCIA_ACIERTO = 1_072_500
 COSTO_ESTIMULO = 27_500
 PROB_EQUILIBRIO = COSTO_ESTIMULO / (GANANCIA_ACIERTO + COSTO_ESTIMULO)  # ~0.025
 
-LIMITE_TIEMPO_SEG = 15 * 60           # Limite consigna: 15 minutos por mes
+LIMITE_TIEMPO_SEG = 15 * 60           # Limite maximo consigna: 15 minutos por mes
 
 # ------------------------------------------------------------------------------
 # 3. RECURSOS, PARALELISMO (3 MODELOS EN PARALELO) Y SUBMUESTREO
@@ -46,33 +45,47 @@ NUM_HILOS = int(os.environ.get("PROD_HILOS", os.cpu_count() or 4))
 
 # Los 3 modelos (stack_v2, stack_corto, fe_recal) entrenan EN PARALELO compartiendo
 # matrices en memoria (LightGBM libera el GIL en C++). En 12 vCPU: 3 x 4 hilos = 12 vCPU
-# -> los 3 juntos tardan ~6-8 minutos en total (menos de la mitad del limite de 15 min).
+# -> los 3 juntos tardan ~6-8 minutos en total cuando recalibra, y ~25 seg cuando solo scorea.
 EJECUTAR_MODELOS_EN_PARALELO = True
 MAX_WORKERS_PARALELO = 3
 
-FRAC_CONTINUA_TRAIN = 0.15            # Negativos en train largo (12m)
+FRAC_CONTINUA_TRAIN = 0.15            # Negativos en train largo (12m); BAJA+1 y BAJA+2 siempre 100%
 FRAC_CONTINUA_CORTO = 0.30            # Negativos en train corto (5m)
 
-# 3 semillas por modelo en paralelo -> excelente estabilidad (seed_std ~0.0003) y < 8 min/mes
-SEMILLAS_OFICIAL = [101, 202, 303]
+SEMILLAS_OFICIAL = [101, 202, 303]    # Semillerio (3 semillas -> seed_auc_std ~0.0003 y <8 min/mes)
 SEMILLAS_ALT = [101, 202, 303]
 SEMILLAS_NIVEL1 = [101, 202]
 
 # ------------------------------------------------------------------------------
-# 4. CALIDAD DE DATOS Y EXCLUSION AUTOMATICA DE MESES ROTOS
+# 4. POLITICA DE RECALIBRACION AUTOMATICA (DECIDE SI RECALIBRAR O SOLO SCOREAR)
 # ------------------------------------------------------------------------------
-Q_UMBRAL_ROTA = 0.99                  # >= 99% nulos o ceros -> variable rota -> NaN
-Q_SALTO_NULOS_PREV = 0.50             # Salto > 50 pp de nulos vs mes anterior -> rota
+# Opciones:
+#   "auto"    -> decide mes a mes segun drift, caida de AUC en T-2, antiguedad del modelo
+#                y calidad de datos (si no hace falta recalibrar, solo scorea en ~25 seg)
+#   "siempre" -> recalibra todos los meses (siempre excluyendo meses rotos)
+#   "nunca"   -> usa siempre los modelos iniciales de 2019 (congelados)
+POLITICA_RECALIBRACION = "auto"
+
+# Umbrales de la politica "auto":
+MAX_MESES_SIN_RECALIBRAR = 2          # Si pasaron >= 2 meses con datos sanos nuevos sin recalibrar -> recalibra
+CAIDA_AUC_RECALIBRAR = 0.012          # Si el AUC del ultimo mes cerrado (T-2) cayo > 0.012 vs 2019 -> recalibra
+
+# ------------------------------------------------------------------------------
+# 5. CALIDAD DE DATOS Y EXCLUSION AUTOMATICA DE MESES ROTOS
+# ------------------------------------------------------------------------------
+Q_UMBRAL_ROTA = 0.99                  # >= 99% nulos o ceros (si en ref < 50%) -> variable rota -> NaN
+Q_SALTO_NULOS_PREV = 0.50             # Salto > 50 pp de nulos vs mes anterior -> variable rota
 Q_DELTA_NULOS = 0.30
 Q_DELTA_CEROS = 0.30
 Q_DELTA_FILAS = 0.30
 
-# Excluye automaticamente meses severamente rotos (ej. 202006 con 47 rotas) del train
+# Si un mes tiene mas de MAX_ROTAS_PARA_TRAIN variables rotas (ej. 202006 con 47),
+# se pasa a NaN para scorear ese mes pero se EXCLUYE de todos los futuros entrenamientos.
 MAX_ROTAS_PARA_TRAIN = 15
 MESES_EXCLUIDOS_MANUAL = []
 
 # ------------------------------------------------------------------------------
-# 5. MONITOREO DE DRIFT (PSI) Y ALARMAS
+# 6. MONITOREO DE DRIFT (PSI) Y ALARMAS
 # ------------------------------------------------------------------------------
 TOP_VARS_IMPORTANTES = 15
 ALARMA_PSI_SCORE = 0.25
@@ -83,7 +96,7 @@ VARS_TENDENCIA_CALENDARIO = ("cliente_antiguedad", "cliente_edad")
 SUFIJOS_FECHAS_TARJETA = ("fultimo_cierre", "finiciomora", "fvencimiento", "fechaalta")
 
 # ------------------------------------------------------------------------------
-# 6. FEATURE ENGINEERING CURADO (4 MESES)
+# 7. FEATURE ENGINEERING CURADO (4 MESES)
 # ------------------------------------------------------------------------------
 TOP_VARS_CURADAS_4M = [
     "mcaja_ahorro", "mcuentas_saldo", "ctrx_quarter", "mcuenta_corriente",
@@ -97,17 +110,16 @@ TOP_VARS_CURADAS_4M = [
 ]
 
 # ------------------------------------------------------------------------------
-# 7. MODELOS, HIPERPARAMETROS GANADORES (BO 100 TRIALS) Y ENSEMBLE
+# 8. MODELOS, HIPERPARAMETROS GANADORES (BO 100 TRIALS) Y ENSEMBLE
 # ------------------------------------------------------------------------------
+# Que modelo entrega `probabilidad` y `enviar` en output/churn_<yyyymm>.csv:
 # Opciones: "ensemble" | "stack_v2" | "stack_corto" | "fe_recal" | "congelado_2019"
-# Nota: con "ensemble" usas el ganador absoluto de exp_v2 (1.530M / 402.8M en pandemia);
-# si preferis un solo modelo simple, cambialo a "stack_v2" (1.509M / 397.8M en pandemia).
 MODELO_OFICIAL = "ensemble"
 
 PESOS_ENSEMBLE = {
-    "stack_v2": 0.55,       # Modelo 1: M3_stack_v2 (ventana 12m + stacking temporal v2 + FE 4m)
-    "fe_recal": 0.25,       # Modelo 2: M2_fe_b12 (sin stacking, diversidad pura con FE 4m + dominio)
-    "stack_corto": 0.20,    # Modelo 3: M4_stack_corto (ventana corta 5m, agil ante shocks/202006)
+    "stack_v2": 0.55,       # Modelo 1: ventana 12m + stacking temporal v2 + FE 4m
+    "fe_recal": 0.25,       # Modelo 2: ventana 12m sin stacking (diversidad pura con FE 4m + dominio)
+    "stack_corto": 0.20,    # Modelo 3: ventana corta 5m (agil ante shocks / pandemia)
 }
 
 VENTANA_LARGA = 12
@@ -172,78 +184,9 @@ CFG_FE_RECAL = dict(
 )
 
 # ------------------------------------------------------------------------------
-# 8. PUNTO DE CORTE Y OVERRIDES EN VIVO (DESDE LANDING PAGE)
+# 9. PUNTO DE CORTE OPERATIVO (R2 CAUSAL)
 # ------------------------------------------------------------------------------
-FRAC_CORTE_DEFAULT = 0.0328           # Fraccion optima 2019 de M3_stack_v2 (BO 100 trials)
-FRAC_CORTE_MIN = 0.005
-FRAC_CORTE_MAX = 0.100
-VENTANA_MESES_CORTE = 6
-
-# Clave opcional para proteger la API en GCP (export PROD_API_TOKEN=mi_clave)
-API_TOKEN = os.environ.get("PROD_API_TOKEN", "")
-
-
-def ruta_overrides() -> Path:
-    return ESTADO_DIR / "overrides.json"
-
-
-def leer_overrides() -> dict:
-    p = ruta_overrides()
-    if p.exists():
-        try:
-            return json.loads(p.read_text(encoding="utf-8"))
-        except Exception:
-            return {}
-    return {}
-
-
-def aplicar_overrides():
-    """Aplica ajustes guardados desde la Landing Page sobre la configuracion en memoria."""
-    global MODELO_OFICIAL, PESOS_ENSEMBLE, SEMILLAS_OFICIAL, SEMILLAS_ALT
-    global MAX_ROTAS_PARA_TRAIN, MESES_EXCLUIDOS_MANUAL, FRAC_CORTE_DEFAULT, EJECUTAR_MODELOS_EN_PARALELO
-    ov = leer_overrides()
-    if not ov:
-        return
-    if "MODELO_OFICIAL" in ov:
-        MODELO_OFICIAL = str(ov["MODELO_OFICIAL"])
-    if "PESOS_ENSEMBLE" in ov and isinstance(ov["PESOS_ENSEMBLE"], dict):
-        PESOS_ENSEMBLE = {str(k): float(v) for k, v in ov["PESOS_ENSEMBLE"].items()}
-    if "N_SEMILLAS" in ov:
-        n = max(1, min(10, int(ov["N_SEMILLAS"])))
-        base_seeds = [101, 202, 303, 404, 505, 606, 707, 808, 909, 1010]
-        SEMILLAS_OFICIAL = base_seeds[:n]
-        SEMILLAS_ALT = base_seeds[:n]
-    if "MAX_ROTAS_PARA_TRAIN" in ov:
-        MAX_ROTAS_PARA_TRAIN = int(ov["MAX_ROTAS_PARA_TRAIN"])
-    if "MESES_EXCLUIDOS_MANUAL" in ov and isinstance(ov["MESES_EXCLUIDOS_MANUAL"], list):
-        MESES_EXCLUIDOS_MANUAL = [int(x) for x in ov["MESES_EXCLUIDOS_MANUAL"]]
-    if "FRAC_CORTE_DEFAULT" in ov:
-        FRAC_CORTE_DEFAULT = float(ov["FRAC_CORTE_DEFAULT"])
-    if "EJECUTAR_MODELOS_EN_PARALELO" in ov:
-        EJECUTAR_MODELOS_EN_PARALELO = bool(ov["EJECUTAR_MODELOS_EN_PARALELO"])
-
-
-def guardar_overrides(cambios: dict) -> dict:
-    """Guarda ajustes rapidos en estado/overrides.json y los aplica de inmediato."""
-    actual = leer_overrides()
-    actual.update(cambios)
-    p = ruta_overrides()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(actual, ensure_ascii=False, indent=2), encoding="utf-8")
-    aplicar_overrides()
-    return obtener_config_editable()
-
-
-def obtener_config_editable() -> dict:
-    aplicar_overrides()
-    return dict(
-        MODELO_OFICIAL=MODELO_OFICIAL,
-        PESOS_ENSEMBLE=PESOS_ENSEMBLE,
-        N_SEMILLAS=len(SEMILLAS_OFICIAL),
-        MAX_ROTAS_PARA_TRAIN=MAX_ROTAS_PARA_TRAIN,
-        MESES_EXCLUIDOS_MANUAL=MESES_EXCLUIDOS_MANUAL,
-        FRAC_CORTE_DEFAULT=FRAC_CORTE_DEFAULT,
-        EJECUTAR_MODELOS_EN_PARALELO=EJECUTAR_MODELOS_EN_PARALELO,
-        NUM_HILOS=NUM_HILOS,
-        LIMITE_TIEMPO_SEG=LIMITE_TIEMPO_SEG,
-    )
+FRAC_CORTE_DEFAULT = 0.0328           # Fraccion optima de 2019 (M3_stack_v2)
+FRAC_CORTE_MIN = 0.005                # Nunca contactar menos de 0.5%
+FRAC_CORTE_MAX = 0.100                # Nunca contactar mas de 10%
+VENTANA_MESES_CORTE = 6               # Mediana de los ultimos 6 meses ya cerrados (T+2)

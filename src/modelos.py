@@ -25,6 +25,7 @@ import pandas as pd
 import lightgbm as lgb
 
 import config as cfg
+from src.datos import mes_menos
 from src.features import alinear_columnas
 
 
@@ -89,6 +90,7 @@ def entrenar_lgb(
     ventana: int,
     meses_excluidos: set[int] = frozenset(),
     num_hilos: int | None = None,
+    mes_objetivo: int | None = None,
 ) -> ModeloLGB:
     """Entrena un semillerio LightGBM usando los ultimos `ventana` meses <= train_hasta
     que tengan clase conocida y NO esten en `meses_excluidos`."""
@@ -98,9 +100,12 @@ def entrenar_lgb(
     ]
     meses = disponibles[-ventana:]
     if not meses:
-        # Fallback de seguridad si se excluyeron demasiados meses
         meses = [m for m in sorted(matrices_train) if m <= train_hasta and m in clases and clases[m].notna().any()][-ventana:]
     assert meses, f"No hay meses con clase conocida <= {train_hasta} para entrenar {nombre}."
+    # Candado anti-leak: verifica con aritmetica real de meses que m + GAP <= mes_objetivo
+    if mes_objetivo is not None:
+        violaciones = [m for m in meses if mes_menos(m, -cfg.GAP_CLASE) > int(mes_objetivo)]
+        assert not violaciones, f"LEAK detectado en {nombre} para {mes_objetivo}: meses {violaciones}"
 
     params = {**cfg_modelo["params"], "num_threads": int(num_hilos or cfg.NUM_HILOS)}
     rondas = int(cfg_modelo["rondas"])

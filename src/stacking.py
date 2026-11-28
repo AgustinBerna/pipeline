@@ -90,6 +90,8 @@ def asegurar_nivel1_mes(
     ms6 = candidatos[-cfg.VENTANA_NIVEL1_6M:]
     ms3 = candidatos[-cfg.VENTANA_NIVEL1_3M:]
     necesarios = sorted(set(ms6) | set(ms3))
+    # Candado anti-leak: ningun mes de train de Nivel 1 puede tener clase posterior a `mes`
+    assert all(mes_menos(mt, -cfg.GAP_CLASE) <= int(mes) for mt in necesarios), f"LEAK detectado en Nivel 1 para {mes}: {necesarios}"
 
     rng6 = np.random.default_rng(7 + mes % 100)
     rng3 = np.random.default_rng(19 + mes % 100)

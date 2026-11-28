@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score, average_precision_score
 import config as cfg
+from src.datos import mes_menos, rango_meses
 
 FR_GRID = np.round(np.linspace(0.0, 0.15, 61), 4)
 
@@ -114,12 +115,98 @@ def evaluar_alarmas(drift: dict, chequeo: dict) -> dict:
     return dict(nivel=nivel, motivos=motivos)
 
 
-def elegir_fraccion_corte(historial: list[dict], frac_inicial: float) -> float:
-    """Calcula la fraccion de clientes a contactar (R2) usando SOLO meses ya cerrados."""
+def decidir_recalibracion(
+    mes: int,
+    drift: dict,
+    alarma: dict,
+    historial: list[dict],
+    ultimo_train_hasta: int,
+    auc_ref_2019: float | None,
+    meses_excluidos: set[int],
+    modo_override: str | None = None,
+) -> dict:
+    """Politica transparente y causal para decidir si recalibrar los 3 modelos o
+    reutilizar los vigentes (`score` rapido en ~25 seg).
+
+    Reglas en modo 'auto':
+      1) Si el mes nuevo disponible (mes - 2) esta en `meses_excluidos` (ej. 202006 roto)
+         y no hay meses sanos nuevos desde `ultimo_train_hasta`, evita reentrenar sin sentido.
+      2) Si hay alarma de drift (PSI ponderado, PSI score o >=3 top-15 movidas) -> RECALIBRAR.
+      3) Si cayo el AUC realizado del ultimo mes cerrado (T-2) > CAIDA_AUC_RECALIBRAR -> RECALIBRAR.
+      4) Si pasaron >= MAX_MESES_SIN_RECALIBRAR meses sanos nuevos sin recalibrar -> RECALIBRAR.
+      5) En caso contrario -> SCORE (reutiliza los modelos vigentes).
+    """
+    politica = (modo_override or cfg.POLITICA_RECALIBRACION).lower()
+    train_posible = mes_menos(mes, cfg.GAP_CLASE)
+
+    # Contar cuantos meses SANOS nuevos existen entre (ultimo_train_hasta + 1) y train_posible
+    siguiente = mes_menos(ultimo_train_hasta, -1)
+    nuevos_sanos = [
+        m for m in rango_meses(siguiente, train_posible)
+        if m not in meses_excluidos
+    ] if siguiente <= train_posible else []
+
+    if politica == "nunca" or politica == "score":
+        return dict(accion="score", motivo="Politica fijada en 'score' (sin recalibrar).", nuevos_sanos=len(nuevos_sanos))
+    if politica == "siempre" or politica == "recalibrar":
+        if not nuevos_sanos and train_posible <= ultimo_train_hasta:
+            return dict(accion="score", motivo="No hay meses nuevos respecto al ultimo entrenamiento.", nuevos_sanos=0)
+        return dict(accion="recalibrar", motivo=f"Politica 'siempre': recalibracion hasta {train_posible} (excluidos: {sorted(meses_excluidos)}).", nuevos_sanos=len(nuevos_sanos))
+
+    # --- Politica AUTO ---
+    # 1) Si no hay ningun mes sano nuevo (ej. mes-2 es 202006 roto y ya entrenamos hasta 202005)
+    if len(nuevos_sanos) == 0:
+        return dict(
+            accion="score",
+            motivo=f"Sin meses sanos nuevos para entrenar ({train_posible} excluido o ya entrenado): se mantienen modelos vigentes (hasta {ultimo_train_hasta}).",
+            nuevos_sanos=0,
+        )
+
+    # 2) Alarma de drift real (PSI score / PSI ponderado / top-15 movidas)
+    motivos_drift = [m for m in alarma.get("motivos", []) if "PSI" in m or "top-" in m]
+    if motivos_drift:
+        return dict(
+            accion="recalibrar",
+            motivo=f"Deriva detectada ({'; '.join(motivos_drift)}): se recalibra incorporando {len(nuevos_sanos)} mes(es) sano(s).",
+            nuevos_sanos=len(nuevos_sanos),
+        )
+
+    # 3) Caida de AUC en el ultimo mes cerrado (mes - 2)
+    h_prev = next((h for h in historial if int(h["mes"]) == train_posible and (h.get("realizado") or {}).get("oficial")), None)
+    if h_prev and auc_ref_2019 is not None:
+        auc_prev = h_prev["realizado"]["oficial"].get("auc")
+        if auc_prev is not None and (auc_ref_2019 - auc_prev) > cfg.CAIDA_AUC_RECALIBRAR:
+            caida = auc_ref_2019 - auc_prev
+            return dict(
+                accion="recalibrar",
+                motivo=f"El AUC realizado en {train_posible} ({auc_prev:.4f}) cayo {caida:.4f} vs ref 2019 ({auc_ref_2019:.4f}): se recalibra.",
+                nuevos_sanos=len(nuevos_sanos),
+            )
+
+    # 4) Actualizacion periodica cuando se acumulan >= MAX_MESES_SIN_RECALIBRAR meses sanos nuevos
+    if len(nuevos_sanos) >= cfg.MAX_MESES_SIN_RECALIBRAR:
+        return dict(
+            accion="recalibrar",
+            motivo=f"Actualizacion periodica: hay {len(nuevos_sanos)} meses sanos nuevos ({nuevos_sanos[0]}..{nuevos_sanos[-1]}).",
+            nuevos_sanos=len(nuevos_sanos),
+        )
+
+    # 5) Todo estable -> reutilizar modelos vigentes (~25 seg)
+    return dict(
+        accion="score",
+        motivo=f"Sin drift ni caida de AUC y ultimo entrenamiento reciente (hasta {ultimo_train_hasta}): se reutilizan modelos vigentes.",
+        nuevos_sanos=len(nuevos_sanos),
+    )
+
+
+def elegir_fraccion_corte(historial: list[dict], frac_inicial: float, mes_actual: int) -> float:
+    """Calcula la fraccion de clientes a contactar (R2) usando SOLO meses ya cerrados
+    que cumplan estrictamente m + GAP <= mes_actual (cero leak)."""
     cerrados = [
         h["realizado"]["oficial"]["frac_opt"]
         for h in sorted(historial, key=lambda x: x["mes"])
-        if h.get("realizado") and h["realizado"].get("oficial")
+        if mes_menos(int(h["mes"]), -cfg.GAP_CLASE) <= int(mes_actual)
+        and h.get("realizado") and h["realizado"].get("oficial")
     ]
     if cerrados:
         f = float(np.median(cerrados[-cfg.VENTANA_MESES_CORTE:]))
