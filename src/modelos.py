@@ -35,6 +35,61 @@ def corregir_probabilidad(p: np.ndarray, frac_continua: float) -> np.ndarray:
     return (b * p / (b * p + (1.0 - p))).astype("float64")
 
 
+def _origen_directo(col, originales):
+    """Identifica variables originales y derivados de una sola variable."""
+    if col in originales:
+        return col
+    if col.startswith(("stk_", "dom_")):
+        return None
+    for prefijo in ("cur_", "pctdelta1_", "pctlag1_", "pct_"):
+        if col.startswith(prefijo):
+            col = col[len(prefijo):]
+            break
+    if col in originales:
+        return col
+    sufijos = (
+        "_pos_rango4", "_ratio_avg4", "_desvio_tend4", "_ratiolag1",
+        "_ratioavg3", "_ratiomax3", "_delta1", "_delta2", "_delta3",
+        "_lag1", "_lag2", "_lag3", "_avg3", "_avg4", "_max3",
+        "_max4", "_min3", "_min4", "_rango4", "_slope4", "_zscore4",
+    )
+    for sufijo in sufijos:
+        if col.endswith(sufijo) and col[:-len(sufijo)] in originales:
+            return col[:-len(sufijo)]
+    return None
+
+
+def _caminos_por_hoja(arbol, grupos):
+    """Por hoja, reúne los cambios de valor atribuibles a cada variable."""
+    hojas = {}
+
+    def recorrer(nodo, aportes):
+        if "leaf_index" in nodo:
+            hojas[nodo["leaf_index"]] = aportes
+            return
+        if "split_feature" not in nodo:  # Árbol constante.
+            hojas[0] = {}
+            return
+        grupo = grupos[nodo["split_feature"]]
+        for lado in ("left_child", "right_child"):
+            hijo = nodo[lado]
+            ruta = aportes.copy()
+            if grupo is not None:
+                valor = hijo["leaf_value"] if "leaf_value" in hijo else hijo["internal_value"]
+                ruta[grupo] = ruta.get(grupo, 0.0) + valor - nodo["internal_value"]
+            recorrer(hijo, ruta)
+
+    recorrer(arbol, {})
+    ancho = max((len(ruta) for ruta in hojas.values()), default=0)
+    indices = np.full((len(hojas), ancho), -1, dtype=np.int32)
+    valores = np.zeros((len(hojas), ancho), dtype=np.float64)
+    for hoja, ruta in hojas.items():
+        for i, (grupo, valor) in enumerate(ruta.items()):
+            indices[hoja, i] = grupo
+            valores[hoja, i] = valor
+    return indices, valores
+
+
 @dataclass
 class ModeloLGB:
     nombre: str
@@ -49,6 +104,49 @@ class ModeloLGB:
         Xa = alinear_columnas(X, self.cols)
         p_raw = np.mean([b.predict(Xa) for b in self.boosters], axis=0)
         return corregir_probabilidad(p_raw, self.frac_continua)
+
+
+    def motivos_contacto(self, X: pd.DataFrame, originales: list[str]) -> pd.DataFrame:
+        """Dos aportes positivos directos según los caminos del ensamble.
+
+        Los aportes son cambios acumulados en el margen de cada booster.
+        No descompone las señales de stacking ni las variables compuestas.
+        """
+        nombres = sorted(set(originales))
+        codigos = {nombre: i for i, nombre in enumerate(nombres)}
+        grupos = [codigos.get(_origen_directo(col, codigos)) for col in self.cols]
+        resultado = pd.DataFrame(index=X.index)
+        if X.empty or not nombres:
+            for k in (1, 2):
+                resultado[f"motivo_riesgo_{k}"] = None
+                resultado[f"aporte_riesgo_{k}"] = np.nan
+            return resultado
+
+        alineado = alinear_columnas(X, self.cols)
+        # La última columna absorbe posiciones de relleno de cada camino.
+        aportes = np.zeros((len(X), len(nombres) + 1))
+        filas = np.arange(len(X))
+        for booster in self.boosters:
+            hojas = np.asarray(booster.predict(alineado, pred_leaf=True)).reshape(len(X), -1)
+            for i, arbol in enumerate(booster.dump_model()["tree_info"]):
+                indices, valores = _caminos_por_hoja(arbol["tree_structure"], grupos)
+                for posicion in range(indices.shape[1]):
+                    ids = indices[hojas[:, i], posicion]
+                    aportes[filas, ids] += valores[hojas[:, i], posicion]
+
+        aportes = aportes[:, :-1] / len(self.boosters)
+        top = np.argsort(-aportes, axis=1, kind="stable")[:, :2]
+        for i in range(2):
+            if i >= top.shape[1]:
+                resultado[f"motivo_riesgo_{i+1}"] = None
+                resultado[f"aporte_riesgo_{i+1}"] = np.nan
+                continue
+            valores = aportes[filas, top[:, i]]
+            resultado[f"motivo_riesgo_{i+1}"] = np.where(
+                valores > 0, np.asarray(nombres, dtype=object)[top[:, i]], None
+            )
+            resultado[f"aporte_riesgo_{i+1}"] = np.where(valores > 0, valores, np.nan)
+        return resultado
 
     def importancia_por_variable_base(self) -> dict[str, float]:
         """Importancia (gain) normalizada y agregada por variable cruda de origen."""
