@@ -3,6 +3,7 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -18,9 +19,13 @@ CACHE = ROOT / ".spot-cache"
 
 
 def gcloud(*args, capture=False):
+    env = os.environ.copy()
+    # La condición de generación debe aplicarse al objeto final, no a sus partes.
+    if args[0] == "cp" and any(arg.startswith("--if-generation-match=") for arg in args):
+        env["CLOUDSDK_STORAGE_PARALLEL_COMPOSITE_UPLOAD_ENABLED"] = "False"
     return subprocess.run(
         ["gcloud", "storage", *args], check=True, text=True,
-        stdout=subprocess.PIPE if capture else None,
+        stdout=subprocess.PIPE if capture else None, env=env,
     ).stdout
 
 
