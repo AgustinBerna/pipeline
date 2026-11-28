@@ -1,4 +1,4 @@
-# Pipeline Productivo de Churn (Competencia 2) + Landing Page en Vivo
+# Pipeline Productivo de Churn 
 
 Pipeline modular listo para clase (`< 15 min/mes`), con **3 modelos reentrenándose y scoreando EN PARALELO**, **cierre automático de `T-2`**, **exclusión automática de meses rotos (`202006`)**, y **Landing Page tipo Vercel** conectada a GCP con consola de logs/errores en tiempo real y ajustes rápidos sin tocar SSH.
 
