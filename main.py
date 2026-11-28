@@ -22,14 +22,13 @@ Que decide automaticamente en cada mes (modo `auto`, ver `config.py`):
   - Si un mes viene severamente roto (> 15 variables rotas, ej. 202006), lo excluye
     automaticamente de todos los futuros entrenamientos.
   - Mide drift (PSI ponderado + PSI score) y revisa si cayo el AUC de T-2.
-  - Decide si RECALIBRAR los 3 modelos en paralelo (~6-8 min) o SOLO SCOREAR (~25 seg)
+  - Decide si reentrenar M3 o puntuar con el modelo vigente
     reutilizando los ultimos modelos sanos.
   - Cierra automaticamente T-2 cuando llega T y actualiza `output/reporte_acumulado.csv`
     + `output/reporte_produccion.html`.
 ================================================================================
 """
 import argparse
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import sys
 import time
@@ -178,30 +177,19 @@ def cmd_entrenar_base(ruta_dataset: str):
         auc_ref_2019 = r10["auc"]
         print(f"   Referencia OOT {ultimo_con_target} (train <= {th_ref}): AUC={auc_ref_2019:.4f} | GanOpt={r10['gan_opt_M']:.1f}M")
 
-    # 9) Entrenar modelos iniciales (<= 201910): congelado_2019 + los 3 iniciales para modo 'score'
+    # 9) Entrenar M3 con las etiquetas maduras de 2019.
     carpeta_mods = cfg.ESTADO_DIR / "modelos"
-    print(f"   Entrenando modelos iniciales (<= {ultimo_con_target}, {len(cols_stk)} cols)...")
-    iniciales = [
-        ("congelado_2019", cols_stk, cfg.CFG_STACK_V2,                    cfg.SEMILLAS_ALT,     cfg.FRAC_CONTINUA_TRAIN, cfg.VENTANA_LARGA),
-        ("stack_v2",       cols_stk, cfg.CFG_STACK_V2,                    cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_TRAIN, cfg.VENTANA_LARGA),
-        ("stack_corto",    cols_stk, {**cfg.CFG_STACK_V2, "decay": 0.90}, cfg.SEMILLAS_ALT,     cfg.FRAC_CONTINUA_CORTO, cfg.VENTANA_CORTA),
-        ("fe_recal",       cols_fe,  cfg.CFG_FE_RECAL,                    cfg.SEMILLAS_ALT,     cfg.FRAC_CONTINUA_TRAIN, cfg.VENTANA_LARGA),
-    ]
-    mod_cong = None
-    for nom, cols_m, cfg_m, seeds, frac_c, vent in iniciales:
-        m_obj = modelos.entrenar_lgb(
-            nom, matrices_stk, clases_2019, cols_m, ultimo_con_target,
-            cfg_m, seeds, frac_c, vent, excl, mes_objetivo=cfg.TRAIN_INICIAL_HASTA,
-        )
-        modelos.guardar_modelo(m_obj, carpeta_mods)
-        if nom == "congelado_2019":
-            mod_cong = m_obj
-
-    imp_base = mod_cong.importancia_por_variable_base()
+    m3 = modelos.entrenar_lgb(
+        "stack_v2", matrices_stk, clases_2019, cols_stk, ultimo_con_target,
+        cfg.CFG_STACK_V2, cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_TRAIN,
+        cfg.VENTANA_LARGA, excl, mes_objetivo=cfg.TRAIN_INICIAL_HASTA,
+    )
+    modelos.guardar_modelo(m3, carpeta_mods)
+    imp_base = m3.importancia_por_variable_base()
 
     # 10) Perfil de referencia de drift (SOLO 201901..201910)
     muestra_scores = np.concatenate([
-        mod_cong.predecir(matrices_stk[m].sample(min(5000, len(matrices_stk[m])), random_state=m))
+        m3.predecir(matrices_stk[m].sample(min(5000, len(matrices_stk[m])), random_state=m))
         for m in meses_con_clase
     ])
     perfil_drift = monitoreo.construir_perfil_drift(
@@ -382,26 +370,10 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     print(f"[{time.time()-t0:5.1f}s] Drift: PSI_pond={drift['psi_ponderado']} | PSI_score={drift['psi_score']} | Alarma={alarma['nivel']}")
     print(f"[{time.time()-t0:5.1f}s] DECISION -> {decision['accion'].upper()}: {decision['motivo']}")
 
-    # 9) Ejecutar los 3 modelos (recalibrando en paralelo o solo scoreando) + congelado_2019
-    preds, tiempos_modelos, meses_usados = {}, {}, {}
-    mod_cong = modelos.cargar_modelo("congelado_2019", carpeta_mods)
-    preds["congelado_2019"] = mod_cong.predecir(X_mes)
-
-    tareas = [
-        ("stack_v2",    bundle["cols_stk"], cfg.CFG_STACK_V2,                    cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_TRAIN, cfg.VENTANA_LARGA),
-        ("stack_corto", bundle["cols_stk"], {**cfg.CFG_STACK_V2, "decay": 0.90}, cfg.SEMILLAS_ALT,     cfg.FRAC_CONTINUA_CORTO, cfg.VENTANA_CORTA),
-        ("fe_recal",    bundle["cols_fe"],  cfg.CFG_FE_RECAL,                    cfg.SEMILLAS_ALT,     cfg.FRAC_CONTINUA_TRAIN, cfg.VENTANA_LARGA),
-    ]
-
-    if decision["accion"] == "score":
-        for nom, _, _, _, _, _ in tareas:
-            tm = time.time()
-            m_obj = modelos.cargar_modelo(nom, carpeta_mods)
-            preds[nom] = m_obj.predecir(X_mes)
-            tiempos_modelos[nom] = round(time.time() - tm, 1)
-            meses_usados[nom] = m_obj.meses_train
-        train_efectivo = mod_vigente.train_hasta
-    else:
+    # 9) Puntuar con M3 y reentrenarlo si la política lo indica.
+    tm = time.time()
+    m3 = mod_vigente
+    if decision["accion"] != "score":
         matrices_train = {}
         meses_train_cand = [
             m for m in sorted(fuente_corr)
@@ -410,34 +382,20 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
         for m in meses_train_cand:
             X_fe = features.construir_features_mes(fuente_corr, spec, m, cache_pct=cache_pct)
             matrices_train[m] = pd.concat([X_fe, stacking.construir_features_stack(m, X_fe.index)], axis=1)
+        m3 = modelos.entrenar_lgb(
+            nombre="stack_v2", matrices_train=matrices_train, clases=clases,
+            cols=bundle["cols_stk"], train_hasta=train_posible, cfg_modelo=cfg.CFG_STACK_V2,
+            semillas=cfg.SEMILLAS_OFICIAL, frac_continua=cfg.FRAC_CONTINUA_TRAIN,
+            ventana=cfg.VENTANA_LARGA, meses_excluidos=excluidos,
+            num_hilos=cfg.NUM_HILOS, mes_objetivo=mes,
+        )
+        modelos.guardar_modelo(m3, carpeta_mods)
 
-        hilos_por_modelo = max(1, cfg.NUM_HILOS // cfg.MAX_WORKERS_PARALELO) if cfg.EJECUTAR_MODELOS_EN_PARALELO else cfg.NUM_HILOS
-        print(f"[{time.time()-t0:5.1f}s] Recalibrando 3 modelos EN PARALELO ({hilos_por_modelo} hilos/modelo, {len(matrices_train)} meses sanos)...")
-
-        def _correr_uno(nombre, cols_m, cfg_m, seeds, frac_c, vent):
-            tm = time.time()
-            mod = modelos.entrenar_lgb(
-                nombre=nombre, matrices_train=matrices_train, clases=clases, cols=cols_m,
-                train_hasta=train_posible, cfg_modelo=cfg_m, semillas=seeds,
-                frac_continua=frac_c, ventana=vent, meses_excluidos=excluidos,
-                num_hilos=hilos_por_modelo, mes_objetivo=mes,
-            )
-            modelos.guardar_modelo(mod, carpeta_mods)
-            p = mod.predecir(X_mes)
-            return nombre, p, round(time.time() - tm, 1), mod.meses_train
-
-        if cfg.EJECUTAR_MODELOS_EN_PARALELO:
-            with ThreadPoolExecutor(max_workers=cfg.MAX_WORKERS_PARALELO) as ex:
-                for f in as_completed([ex.submit(_correr_uno, *t) for t in tareas]):
-                    nom, p, dt, ms_tr = f.result()
-                    preds[nom], tiempos_modelos[nom], meses_usados[nom] = p, dt, ms_tr
-                    print(f"[{time.time()-t0:5.1f}s]   -> {nom} listo en {dt}s (train {ms_tr[0]}..{ms_tr[-1]}, {len(ms_tr)}m)")
-        else:
-            for t in tareas:
-                nom, p, dt, ms_tr = _correr_uno(*t)
-                preds[nom], tiempos_modelos[nom], meses_usados[nom] = p, dt, ms_tr
-                print(f"[{time.time()-t0:5.1f}s]   -> {nom} listo en {dt}s (train {ms_tr[0]}..{ms_tr[-1]}, {len(ms_tr)}m)")
-        train_efectivo = max(meses_usados["stack_v2"])
+    prob_oficial = m3.predecir(X_mes)
+    preds = {"stack_v2": prob_oficial}
+    tiempos_modelos = {"stack_v2": round(time.time() - tm, 1)}
+    meses_usados = {"stack_v2": m3.meses_train}
+    train_efectivo = m3.train_hasta
 
     # Candado final anti-leak sobre el mes entrenado efectivo
     max_train = max(meses_usados["stack_v2"])
@@ -445,12 +403,6 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     assert gap_ok, f"LEAK detectado: max_train={max_train} para mes={mes}"
 
     # 10) Score oficial y corte causal R2
-    if cfg.MODELO_OFICIAL == "ensemble":
-        score_oficial = modelos.combinar_ensemble(preds, cfg.PESOS_ENSEMBLE)
-        prob_oficial = np.sort(preds["stack_v2"])[np.argsort(np.argsort(score_oficial))]
-    else:
-        prob_oficial = preds[cfg.MODELO_OFICIAL]
-
     frac_corte = monitoreo.elegir_fraccion_corte(historial, bundle["frac_inicial"], mes_actual=mes)
     n_clientes = len(X_mes)
     k_envios = int(round(frac_corte * n_clientes))
@@ -496,7 +448,7 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     tiempo_total = round(time.time() - t0, 1)
     registro = dict(
         mes=mes,
-        modelo_oficial=cfg.MODELO_OFICIAL,
+        modelo_oficial="stack_v2",
         decision=decision["accion"],
         motivo_decision=decision["motivo"],
         train_hasta=int(train_efectivo),
