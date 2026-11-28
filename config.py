@@ -113,8 +113,8 @@ TOP_VARS_CURADAS_4M = [
 # 8. MODELOS, HIPERPARAMETROS GANADORES (BO 100 TRIALS) Y ENSEMBLE
 # ------------------------------------------------------------------------------
 # Que modelo entrega `probabilidad` y `enviar` en output/churn_<yyyymm>.csv:
-# Opciones: "ensemble" | "stack_v2" | "stack_corto" | "fe_recal" | "congelado_2019"
-MODELO_OFICIAL = "ensemble"
+# Modelo productivo único.
+MODELO_OFICIAL = "stack_v2"
 
 PESOS_ENSEMBLE = {
     "stack_v2": 0.55,       # Modelo 1: ventana 12m + stacking temporal v2 + FE 4m
