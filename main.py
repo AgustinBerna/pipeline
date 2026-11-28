@@ -72,12 +72,13 @@ def _preparar_fuente_corregida(meses: list[int], bundle: dict, imp_base: dict | 
     chequeos + correcciones de calidad en orden cronologico estricto."""
     spec = bundle["spec"]
     ref_cal = bundle["ref_calidad"]
+    refs_2019 = bundle.get("refs_calidad_2019", {})
     raw = datos.cargar_historia(meses)
     fuente_corr, chequeos = {}, {}
     prev = None
     for m in sorted(raw):
         df_m = calidad.normalizar_fechas(raw[m], spec["fechas"])
-        ch = calidad.chequear_mes(df_m, ref_cal, spec["base"], mes=m, prev=prev, imp_base=imp_base)
+        ch = calidad.chequear_mes(df_m, refs_2019.get(str(m), ref_cal), spec["base"], mes=m, prev=prev, imp_base=imp_base)
         df_c = calidad.corregir_mes(df_m, ch, spec["base"])
         fuente_corr[m] = df_c
         chequeos[m] = ch
@@ -124,8 +125,13 @@ def cmd_entrenar_base(ruta_dataset: str):
     # 3) Chequeos y correcciones causales en 2019
     fuente_corr, meses_rotos = {}, []
     prev = None
+    refs_2019 = {}
+    frames_previos = []
     for m in sorted(norm_2019):
-        ch = calidad.chequear_mes(norm_2019[m], ref_cal, spec["base"], mes=m, prev=prev)
+        ref_m = calidad.construir_referencia(frames_previos or [norm_2019[m]], spec["base"])
+        refs_2019[str(m)] = ref_m
+        frames_previos.append(norm_2019[m])
+        ch = calidad.chequear_mes(norm_2019[m], ref_m, spec["base"], mes=m, prev=prev)
         fuente_corr[m] = calidad.corregir_mes(norm_2019[m], ch, spec["base"])
         if ch["excluir_de_train"]:
             meses_rotos.append(m)
@@ -160,22 +166,42 @@ def cmd_entrenar_base(ruta_dataset: str):
             cols_stk = list(X_stk.columns)
         matrices_stk[m] = X_stk
 
-    # 8) Calcular AUC de referencia 2019 (OOT estricto: train <= 201908 -> evalua 201910)
+    # 8) Preparar rankings históricos con la ventana disponible en cada foto.
     auc_ref_2019 = None
     frac_inicial = cfg.FRAC_CORTE_DEFAULT
-    if ultimo_con_target in matrices_stk and datos.mes_menos(ultimo_con_target, cfg.GAP_CLASE) in matrices_stk:
-        th_ref = datos.mes_menos(ultimo_con_target, cfg.GAP_CLASE)
+    cortes_2019 = []
+    dir_rankings = cfg.ESTADO_DIR / "rankings_calibracion"
+    dir_rankings.mkdir(parents=True, exist_ok=True)
+    for mes_ref in (201908, 201910, 201911, 201912):
+        if mes_ref not in fuente_corr:
+            raise ValueError(f"Falta la foto histórica {mes_ref}")
+        th_ref = datos.mes_menos(mes_ref, cfg.GAP_CLASE)
+        excl_ref = {m for m in excl if m <= th_ref}
         mod_ref = modelos.entrenar_lgb(
-            "ref_2019", matrices_stk, clases_2019, cols_stk, th_ref,
-            cfg.CFG_STACK_V2, cfg.SEMILLAS_ALT[:2], cfg.FRAC_CONTINUA_TRAIN,
-            cfg.VENTANA_LARGA, excl, mes_objetivo=ultimo_con_target,
+            f"ref_{mes_ref}", matrices_stk, clases_2019, cols_stk, th_ref,
+            cfg.CFG_STACK_V2, cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_TRAIN,
+            cfg.VENTANA_LARGA, excl_ref, mes_objetivo=mes_ref,
         )
-        c10 = clases_2019[ultimo_con_target].reindex(matrices_stk[ultimo_con_target].index)
-        ok10 = c10.notna().to_numpy()
-        y10 = (c10 == "BAJA+2").to_numpy().astype("int8")
-        r10 = monitoreo.calcular_metricas_reales(y10[ok10], mod_ref.predecir(matrices_stk[ultimo_con_target])[ok10])
-        auc_ref_2019 = r10["auc"]
-        print(f"   Referencia OOT {ultimo_con_target} (train <= {th_ref}): AUC={auc_ref_2019:.4f} | GanOpt={r10['gan_opt_M']:.1f}M")
+        X_ref = matrices_stk.get(mes_ref)
+        if X_ref is None:
+            X_fe = features.construir_features_mes(fuente_corr, spec, mes_ref, cache_pct=cache_pct)
+            X_ref = pd.concat([X_fe, stacking.construir_features_stack(mes_ref, X_fe.index)], axis=1)
+        prob = mod_ref.predecir(X_ref)
+        if mes_ref <= ultimo_con_target:
+            clase_ref = clases_2019[mes_ref].reindex(X_ref.index)
+            ok = clase_ref.notna().to_numpy()
+            if not ok.any():
+                raise ValueError(f"Sin etiquetas maduras para {mes_ref}")
+            y = clase_ref.eq("BAJA+2").to_numpy(dtype="int8")
+            metricas = monitoreo.calcular_metricas_reales(y[ok], prob[ok])
+            cortes_2019.append(dict(mes=mes_ref, realizado={"oficial": metricas}))
+            if mes_ref == ultimo_con_target:
+                auc_ref_2019 = metricas["auc"]
+            print(f"   Referencia OOT {mes_ref}: AUC={metricas['auc']} | GanOpt={metricas['gan_opt_M']}M | Corte={metricas['frac_opt']:.2%}")
+        else:
+            pd.DataFrame({cfg.ID_COL: X_ref.index, "probabilidad": prob}).to_csv(
+                dir_rankings / f"{mes_ref}.csv", index=False
+            )
 
     # 9) Entrenar M3 con las etiquetas maduras de 2019.
     carpeta_mods = cfg.ESTADO_DIR / "modelos"
@@ -207,6 +233,8 @@ def cmd_entrenar_base(ruta_dataset: str):
         cols_fe=cols_fe,
         cols_stk=cols_stk,
         ref_calidad=ref_cal,
+        refs_calidad_2019=refs_2019,
+        cortes_calibracion=cortes_2019,
         perfil_drift=perfil_drift,
         imp_base=imp_base,
         frac_inicial=frac_inicial,
@@ -247,7 +275,25 @@ def cmd_cerrar(mes: int, regenerar_rep: bool = True) -> bool:
     historial = _leer_json(hist_path, [])
     entrada = next((h for h in historial if int(h["mes"]) == mes), None)
     if entrada is None:
-        return False
+        ranking = cfg.ESTADO_DIR / "rankings_calibracion" / f"{mes}.csv"
+        if not ranking.exists():
+            return False
+        bundle = _cargar_bundle()
+        scores = pd.read_csv(ranking).set_index(cfg.ID_COL)["probabilidad"]
+        fuente_3 = datos.cargar_historia([mes, m1, m2])
+        clase = datos.calcular_clase_ternaria(fuente_3, hasta_mes=m2)[mes].reindex(scores.index)
+        ok = clase.notna()
+        if not ok.any():
+            return False
+        metricas = monitoreo.calcular_metricas_reales(
+            clase[ok].eq("BAJA+2").to_numpy(dtype="int8"), scores[ok].to_numpy()
+        )
+        cortes = [c for c in bundle.get("cortes_calibracion", []) if int(c["mes"]) != mes]
+        cortes.append(dict(mes=mes, realizado={"oficial": metricas}))
+        bundle["cortes_calibracion"] = cortes
+        _escribir_json(cfg.ESTADO_DIR / "bundle.json", bundle)
+        print(f"   [Corte histórico {mes}] {metricas['frac_opt']:.2%}")
+        return True
 
     csv_out = cfg.OUTPUT_DIR / f"churn_{mes}.csv"
     if not csv_out.exists():
@@ -317,6 +363,7 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
 
     # 3) Cierre automatico de mes-2 (ahora que llego `mes`, ya conocemos BAJA+2 de `mes-2`)
     cmd_cerrar(datos.mes_menos(mes, cfg.GAP_CLASE), regenerar_rep=False)
+    bundle = _cargar_bundle()
 
     # 4) Cargar ventana de meses necesarios y aplicar chequeos + correcciones de calidad
     desde = datos.mes_menos(mes, cfg.VENTANA_LARGA + cfg.GAP_CLASE + 4)
@@ -403,7 +450,13 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     assert gap_ok, f"LEAK detectado: max_train={max_train} para mes={mes}"
 
     # 10) Score oficial y corte causal R2
-    frac_corte = monitoreo.elegir_fraccion_corte(historial, bundle["frac_inicial"], mes_actual=mes)
+    cortes = {int(h["mes"]): h for h in bundle.get("cortes_calibracion", [])}
+    cortes.update({int(h["mes"]): h for h in historial if h.get("realizado")})
+    maduros = [
+        h for m, h in sorted(cortes.items())
+        if datos.mes_menos(m, -cfg.GAP_CLASE) <= mes and h.get("realizado", {}).get("oficial")
+    ][-3:]
+    frac_corte = monitoreo.elegir_fraccion_corte(maduros, bundle["frac_inicial"], mes_actual=mes)
     n_clientes = len(X_mes)
     k_envios = int(round(frac_corte * n_clientes))
 
@@ -458,6 +511,7 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
         n_clientes=int(n_clientes),
         n_envios=int(k_envios),
         frac_corte=round(float(frac_corte), 5),
+        cortes_usados={str(h["mes"]): h["realizado"]["oficial"]["frac_opt"] for h in maduros},
         solape=solape,
         calidad=ch_mes,
         drift=drift,
