@@ -72,11 +72,12 @@ svg{width:100%;height:auto;display:block}
     <div class="card"><h3>Ganancia Realizada por Mes (M$ · cerrada en T+2)</h3><div id="c_gan"></div><div class="leg" id="l_gan"></div></div>
     <div class="card"><h3>PSI Ponderado y PSI del Score (sin clase)</h3><div id="c_psi"></div><div class="leg" id="l_psi"></div></div>
   </div>
+  <div class="card"><h2>Contactos y cierres T+2</h2><div id="c_contactos"></div><div class="leg" id="l_contactos"></div><div class="scroll" id="t_cierres"></div></div>
   <div class="card"><h2>Tabla Acumulada Mes a Mes</h2><div class="scroll" id="t_hist"></div></div>
 </div>
 <div id="p3" class="pane">
   <div class="card"><h2>Comparación Acumulada de Modelos (meses con clase conocida T+2)</h2><div class="scroll" id="t_mods"></div></div>
-  <div class="card"><h3>Curva de Ganancia Acumulada · Último Mes Cerrado (<span id="lbl_cerr">–</span>)</h3><div id="c_curva"></div><div class="leg" id="l_curva"></div></div>
+  <div class="card"><h3>Curva de ganancia por cupo</h3><label>Mes evaluado <select id="mes_curva"></select></label><p class="note" id="detalle_curva"></p><div id="c_curva"></div><div class="leg" id="l_curva"></div></div>
   <div class="card"><h2>Auditoría Automática de Control de Leak</h2><div id="aud"></div></div>
 </div>
 </main>
@@ -145,12 +146,48 @@ if(cerrados.length){
   const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
   $("t_mods").innerHTML=`<table><tr><th>Modelo</th><th>Meses cerrados</th><th>AUC medio</th><th>PR-AUC</th><th>Gan. Entregada M/mes</th><th>Gan. Óptima M/mes</th><th>Suma Entregada</th></tr>`+
     modNames.map(m=>{const xs=cerrados.map(h=>h.realizado[m]).filter(Boolean);return `<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${COL[m]||"#555"};margin-right:6px"></i><b>${m}</b></td><td>${xs.length}</td><td>${mean(xs.map(x=>x.auc||0)).toFixed(4)}</td><td>${mean(xs.map(x=>x.ap||0)).toFixed(4)}</td><td><b>${mean(xs.map(x=>x.gan_entregada_M)).toFixed(1)} M</b></td><td>${mean(xs.map(x=>x.gan_opt_M)).toFixed(1)} M</td><td>${xs.reduce((s,x)=>s+x.gan_entregada_M,0).toFixed(1)} M</td></tr>`;}).join("")+"</table>";
-  const uc=cerrados[cerrados.length-1];
-  $("lbl_cerr").textContent=String(uc.mes);
-  line($("c_curva"),$("l_curva"),D.fr_grid.map(f=>(100*f).toFixed(1)+"%"),Object.entries(uc.realizado).map(([m,v])=>({label:m,c:COL[m]||"#555",w:m==="oficial"?3:2,y:v.curva_M||[]})),v=>v.toFixed(0)+"M");
 }else{
   $("t_mods").innerHTML='<p class="note">Todavía no hay meses cerrados (se completan automáticamente al procesar T+2).</p>';
 }
+
+
+const cierres=new Map((D.cortes_calibracion||[]).map(h=>[Number(h.mes),h]));
+for(const h of cerrados) cierres.set(Number(h.mes),h);
+const adelantar=(mes,k)=>{
+  const n=Math.floor(mes/100)*12+(mes%100)-1+k;
+  return Math.floor(n/12)*100+n%12+1;
+};
+const entero=n=>n==null?"–":n.toLocaleString("es-AR");
+const dinero=n=>n==null?"–":n.toFixed(2)+" M";
+const deCierre=h=>cierres.get(adelantar(Number(h.mes),-2));
+const metrica=h=>h?.realizado?.oficial;
+line($("c_contactos"),$("l_contactos"),H.map(h=>String(h.mes)),[
+  {label:"Contactos del mes procesado",c:"#2563eb",y:H.map(h=>h.n_envios)},
+  {label:"BAJA+2 seleccionados del mes que madura",c:"#ea580c",y:H.map(h=>metrica(deCierre(h))?.n_baja2_contactados??null)}
+],v=>entero(Math.round(v)));
+$("t_cierres").innerHTML=`<table><tr><th>Foto procesada</th><th>N a contactar</th><th>Mes que madura</th><th>N del mes evaluado</th><th>BAJA+2 seleccionados</th><th>BAJA+2 totales</th><th>Ganancia al cupo</th></tr>`+
+  H.map(h=>{
+    const c=deCierre(h), r=metrica(c), sim=c?.n_simulado!=null;
+    const n=sim?entero(c.n_simulado)+" (simulado)":entero(c?.n_envios);
+    const gan=(sim||c?.n_envios!=null)?dinero(r?.gan_entregada_M):"–";
+    return `<tr><td>${h.mes}</td><td>${entero(h.n_envios)}</td><td>${adelantar(Number(h.mes),-2)}</td><td>${n}</td><td>${entero(r?.n_baja2_contactados)}</td><td>${entero(r?.n_baja2)}</td><td>${gan}</td></tr>`;
+  }).join("")+"</table>";
+const selector=$("mes_curva");
+const mesesCurva=[...cierres.keys()].sort((a,b)=>b-a);
+selector.innerHTML=mesesCurva.map(m=>`<option value="${m}">${m}</option>`).join("");
+function dibujarCurva(){
+  const c=cierres.get(Number(selector.value)), r=metrica(c);
+  if(!r) return;
+  const n=c.n_simulado??c.n_envios;
+  $("detalle_curva").textContent=n==null?"Referencia histórica sin cupo emitido":
+    `Cupo ${c.n_simulado!=null?"simulado":"emitido"}: ${entero(n)} · BAJA+2 seleccionados: ${entero(r.n_baja2_contactados)} · Ganancia: ${dinero(r.gan_entregada_M)}`;
+  line($("c_curva"),$("l_curva"),D.fr_grid.map(f=>entero(Math.floor(f*r.n))),[
+    {label:"Ganancia por N de contactos",c:COL.oficial,w:3,y:r.curva_M}
+  ],v=>v.toFixed(0)+" M");
+}
+selector.onchange=dibujarCurva;
+if(mesesCurva.length) dibujarCurva();
+else { selector.disabled=true; $("detalle_curva").textContent="Todavía no hay curvas disponibles."; }
 
 $("aud").innerHTML=(D.auditoria||[]).map(a=>`<div class="aud"><div class="ic" style="background:${a.ok?"#12a150":"#d6336c"}">${a.ok?"✓":"!"}</div><div><b>${a.chequeo}</b><div class="note">${a.detalle}</div></div></div>`).join("");
 </script></body></html>"""
@@ -185,6 +222,7 @@ def generar_reportes(historial: list[dict], meses_excluidos: list[int], bundle: 
             auc_oficial=r_of.get("auc"),
             gan_entregada_M=r_of.get("gan_entregada_M"),
             gan_opt_M=r_of.get("gan_opt_M"),
+            n_baja2_contactados=r_of.get("n_baja2_contactados"),
             auc_congelado=r_cg.get("auc"),
             gan_congelado_M=r_cg.get("gan_entregada_M"),
         ))
@@ -211,6 +249,7 @@ def generar_reportes(historial: list[dict], meses_excluidos: list[int], bundle: 
         fr_grid=[float(x) for x in FR_GRID],
         auditoria=auditoria,
         historial=hist_ord,
+        cortes_calibracion=(bundle or {}).get("cortes_calibracion", []),
     )
     html_path = cfg.OUTPUT_DIR / "reporte_produccion.html"
     html = HTML_TEMPLATE.replace("/*__DATA__*/", "const D=" + json.dumps(payload, ensure_ascii=False, default=float) + ";")
