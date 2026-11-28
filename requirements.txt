@@ -1,0 +1,9 @@
+numpy
+pandas
+lightgbm>=4.0
+scikit-learn
+pyarrow
+duckdb
+fastapi
+uvicorn[standard]
+python-multipart

@@ -1,0 +1,182 @@
+"""
+================================================================================
+MODULO: modelos.py — Entrenamiento, prediccion, ensemble y guardado de modelos
+================================================================================
+Que hace:
+  - Define la clase `ModeloLGB` (lista de boosters de LightGBM + columnas +
+    tasa de submuestreo para corregir probabilidades a escala real).
+  - `entrenar_lgb`: entrena un semillerio de LightGBM sobre target combinado
+    `BAJA+1 + BAJA+2` (con peso opcional `peso_b2` para BAJA+2 y decay temporal),
+    excluyendo automaticamente los meses rotos.
+  - `combinar_ensemble`: promedia rankings percentiles segun `PESOS_ENSEMBLE`
+    (config.py) y escala a una probabilidad calibrada de referencia.
+  - `guardar_modelo` / `cargar_modelo`: guarda/lee modelos en `estado/modelos/`.
+
+Si queres agregar otro modelo (ej. CatBoost o XGBoost):
+  - Solo agregas una funcion `entrenar_catboost()` que devuelva un objeto con
+    metodo `.predecir(X)` y lo sumas en `main.py`.
+================================================================================
+"""
+from dataclasses import dataclass
+import json
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import lightgbm as lgb
+
+import config as cfg
+from src.features import alinear_columnas
+
+
+def corregir_probabilidad(p: np.ndarray, frac_continua: float) -> np.ndarray:
+    """Deshace el submuestreo de negativos para devolver probabilidades en escala real."""
+    b = float(frac_continua)
+    return (b * p / (b * p + (1.0 - p))).astype("float64")
+
+
+@dataclass
+class ModeloLGB:
+    nombre: str
+    boosters: list
+    cols: list[str]
+    frac_continua: float
+    train_hasta: int
+    meses_train: list[int]
+
+    def predecir(self, X: pd.DataFrame) -> np.ndarray:
+        """Predice alineando automaticamente columnas (si falta alguna, pone NaN)."""
+        Xa = alinear_columnas(X, self.cols)
+        p_raw = np.mean([b.predict(Xa) for b in self.boosters], axis=0)
+        return corregir_probabilidad(p_raw, self.frac_continua)
+
+    def importancia_por_variable_base(self) -> dict[str, float]:
+        """Importancia (gain) normalizada y agregada por variable cruda de origen."""
+        g = pd.Series(np.sum([b.feature_importance("gain") for b in self.boosters], axis=0), index=self.cols)
+        total = float(g.sum())
+        if total <= 0:
+            return {}
+        g = g / total
+        out = {}
+        sufijos = (
+            "_ratiolag1", "_ratioavg3", "_ratiomax3", "_delta1", "_delta2", "_delta3",
+            "_lag1", "_lag2", "_lag3", "_avg3", "_avg4", "_max3", "_max4", "_min3", "_min4",
+            "_rango4", "_pos_rango4", "_slope4", "_ratio_avg4", "_zscore4", "_desvio_tend4",
+        )
+        prefijos = ("cur_", "pctdelta1_", "pctlag1_", "pct_")
+        for col, val in g.items():
+            base = col
+            for pre in prefijos:
+                if base.startswith(pre):
+                    base = base[len(pre):]
+                    break
+            for suf in sufijos:
+                if base.endswith(suf):
+                    base = base[:-len(suf)]
+                    break
+            out[base] = out.get(base, 0.0) + float(val)
+        return out
+
+
+def entrenar_lgb(
+    nombre: str,
+    matrices_train: dict[int, pd.DataFrame],
+    clases: dict[int, pd.Series],
+    cols: list[str],
+    train_hasta: int,
+    cfg_modelo: dict,
+    semillas: list[int],
+    frac_continua: float,
+    ventana: int,
+    meses_excluidos: set[int] = frozenset(),
+    num_hilos: int | None = None,
+) -> ModeloLGB:
+    """Entrena un semillerio LightGBM usando los ultimos `ventana` meses <= train_hasta
+    que tengan clase conocida y NO esten en `meses_excluidos`."""
+    disponibles = [
+        m for m in sorted(matrices_train)
+        if m <= train_hasta and m not in meses_excluidos and m in clases and clases[m].notna().any()
+    ]
+    meses = disponibles[-ventana:]
+    if not meses:
+        # Fallback de seguridad si se excluyeron demasiados meses
+        meses = [m for m in sorted(matrices_train) if m <= train_hasta and m in clases and clases[m].notna().any()][-ventana:]
+    assert meses, f"No hay meses con clase conocida <= {train_hasta} para entrenar {nombre}."
+
+    params = {**cfg_modelo["params"], "num_threads": int(num_hilos or cfg.NUM_HILOS)}
+    rondas = int(cfg_modelo["rondas"])
+    decay = float(cfg_modelo["decay"])
+    peso_b2 = float(cfg_modelo.get("peso_b2", 1.0))
+
+    boosters = []
+    for s in semillas:
+        rng = np.random.default_rng(s)
+        Xs, ys, ws = [], [], []
+        for i, m in enumerate(meses):
+            Xm = matrices_train[m]
+            c_ser = clases[m].reindex(Xm.index)
+            ok = c_ser.notna().to_numpy()
+            y_b12 = c_ser.isin(["BAJA+1", "BAJA+2"]).to_numpy().astype("int8")
+            is_b2 = (c_ser == "BAJA+2").to_numpy()
+            keep = ok & ((y_b12 == 1) | (rng.random(len(y_b12)) < frac_continua))
+
+            Xs.append(alinear_columnas(Xm.iloc[keep], cols))
+            ys.append(y_b12[keep])
+            w_mes = decay ** (len(meses) - 1 - i)
+            ws.append(np.where(is_b2[keep], w_mes * peso_b2, w_mes).astype("float32"))
+
+        dtr = lgb.Dataset(pd.concat(Xs), label=np.concatenate(ys), weight=np.concatenate(ws))
+        bst = lgb.train({**params, "seed": s}, dtr, num_boost_round=rondas)
+        boosters.append(bst)
+
+    return ModeloLGB(
+        nombre=nombre,
+        boosters=boosters,
+        cols=list(cols),
+        frac_continua=frac_continua,
+        train_hasta=int(train_hasta),
+        meses_train=[int(m) for m in meses],
+    )
+
+
+def combinar_ensemble(preds_por_modelo: dict[str, np.ndarray], pesos: dict[str, float]) -> np.ndarray:
+    """Combina modelos por promedio ponderado de rankings percentiles (inmune a
+    diferencias de calibracion entre modelos). Devuelve un score en [0, 1]."""
+    activos = [(m, w) for m, w in pesos.items() if m in preds_por_modelo and w > 0]
+    assert activos, "No hay modelos activos para construir el ensemble."
+    total_w = sum(w for _, w in activos)
+    score = np.zeros(len(next(iter(preds_por_modelo.values()))), dtype="float64")
+    for m, w in activos:
+        rk = pd.Series(preds_por_modelo[m]).rank(pct=True).to_numpy("float64")
+        score += (w / total_w) * rk
+    return score
+
+
+def guardar_modelo(modelo: ModeloLGB, carpeta: Path):
+    carpeta.mkdir(parents=True, exist_ok=True)
+    for i, b in enumerate(modelo.boosters):
+        (carpeta / f"{modelo.nombre}_{i}.txt").write_text(b.model_to_string(), encoding="utf-8")
+    meta = dict(
+        nombre=modelo.nombre,
+        cols=modelo.cols,
+        frac_continua=modelo.frac_continua,
+        train_hasta=modelo.train_hasta,
+        meses_train=modelo.meses_train,
+        n_boosters=len(modelo.boosters),
+    )
+    (carpeta / f"{modelo.nombre}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+
+
+def cargar_modelo(nombre: str, carpeta: Path) -> ModeloLGB:
+    meta = json.loads((carpeta / f"{nombre}.json").read_text(encoding="utf-8"))
+    boosters = [
+        lgb.Booster(model_str=(carpeta / f"{nombre}_{i}.txt").read_text(encoding="utf-8"))
+        for i in range(meta["n_boosters"])
+    ]
+    return ModeloLGB(
+        nombre=meta["nombre"],
+        boosters=boosters,
+        cols=meta["cols"],
+        frac_continua=meta["frac_continua"],
+        train_hasta=meta["train_hasta"],
+        meses_train=meta["meses_train"],
+    )

@@ -1,0 +1,29 @@
+# Entornos virtuales y caches de Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Datos crudos, estado interno y artefactos pesados (nunca subir datasets a GitHub)
+estado/
+input/*.csv
+input/*.csv.gz
+input/*.parquet
+output/*.csv
+output/*.html
+output/*.json
+*.parquet
+*.pkl
+*.db
+*.log
+
+# Mantener carpetas vacias input/ y output/
+!input/.gitkeep
+!output/.gitkeep
+
+# Sistema operativo / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
