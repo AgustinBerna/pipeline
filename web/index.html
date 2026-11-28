@@ -79,11 +79,16 @@ label.fld{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(
         <input type="file" id="fileInput" accept=".csv" style="display:none">
       </div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px">
-        <label class="note">Mes AAAAMM: <input id="mesInput" placeholder="202007" style="width:95px"></label>
+        <label class="note">Mes AAAAMM: <input id="mesInput" placeholder="202007" style="width:92px"></label>
+        <select id="modoSelect" title="Elegí si querés reentrenar o solo scorear sin recalibrar">
+          <option value="reentrenar">Reentrenar + Scorear (~7 min)</option>
+          <option value="solo_score">Solo Scorear sin recalibrar (~30s)</option>
+        </select>
         <label class="note" style="display:flex;align-items:center;gap:5px;cursor:pointer">
-          <input type="checkbox" id="forzarChk"> Forzar reprocesamiento
+          <input type="checkbox" id="forzarChk"> Forzar
         </label>
-        <button id="btnRun" disabled>Ejecutar Pipeline</button>
+        <button id="btnRun" disabled>Subir y Ejecutar</button>
+        <button id="btnReproc" class="sec" title="Re-ejecuta un mes cuyo CSV ya está en input/ de GCP sin volver a subirlo">Correr mes ya en GCP</button>
       </div>
       <div style="margin-top:14px">
         <div style="display:flex;justify-content:space-between;font-size:12.5px">
@@ -251,6 +256,7 @@ async function cargarEstado(){
   const running=(st.jobs||[]).find(j=>j.estado==="running");
   if(running&&!POLL){ACTIVE_JOB=running.id;iniciarPolling(running.id);}
   else if((st.jobs||[]).length&&!ACTIVE_JOB){renderJob(st.jobs[0]);}
+  else if(!ACTIVE_JOB){$("consoleOut").innerHTML='<div class="okl">Conectado a GCP y listo. Arrastrá un archivo &lt;yyyymm&gt;.csv para ejecutar el pipeline.</div>';}
 }
 
 // Drag & Drop CSV
@@ -268,24 +274,56 @@ function setFile(f){
   $("btnRun").disabled=false;
 }
 
+async function comprimirGzipSiGrande(file){
+  // Comprime en el navegador (>2MB) para reducir 85MB -> ~16MB y evitar timeouts de Cloudflare
+  if(file.size<2*1024*1024||file.name.toLowerCase().endsWith(".gz")||typeof CompressionStream==="undefined"){
+    return {blob:file,name:file.name,comprimido:false};
+  }
+  const cs=new CompressionStream("gzip");
+  const stream=file.stream().pipeThrough(cs);
+  const blob=await new Response(stream).blob();
+  return {blob,name:file.name+".gz",comprimido:true};
+}
+
 $("btnRun").onclick=async()=>{
   if(!FILE)return;
   $("btnRun").disabled=true;
   $("errBox").style.display="none";
   $("jobActions").innerHTML="";
-  $("jobPaso").textContent="Subiendo CSV a GCP...";
-  $("jobBar").style.width="4%";
-  const fd=new FormData();
-  fd.append("archivo",FILE);
-  if($("mesInput").value.trim())fd.append("mes",$("mesInput").value.trim());
-  fd.append("forzar",$("forzarChk").checked?"true":"false");
+  $("jobBar").style.width="3%";
+  const soloScore=$("modoSelect").value==="solo_score";
   try{
+    $("jobPaso").textContent=`Comprimiendo ${FILE.name} en el navegador...`;
+    const up=await comprimirGzipSiGrande(FILE);
+    const mb=(up.blob.size/1048576).toFixed(1);
+    $("jobPaso").textContent=`Subiendo ${up.name} (${mb} MB) a GCP...`;
+    const fd=new FormData();
+    fd.append("archivo",up.blob,up.name);
+    if($("mesInput").value.trim())fd.append("mes",$("mesInput").value.trim());
+    fd.append("forzar",$("forzarChk").checked?"true":"false");
+    fd.append("solo_score",soloScore?"true":"false");
     const res=await (await apiFetch("/procesar",{method:"POST",body:fd})).json();
     ACTIVE_JOB=res.job_id;
     iniciarPolling(res.job_id);
   }catch(e){
     $("btnRun").disabled=false;
-    mostrarError("Error al subir/lanzar",e.message,"");
+    mostrarError("Error al subir/lanzar",e.message,"Si el CSV ya había llegado a GCP, probá 'Correr mes ya en GCP'.");
+  }
+};
+
+$("btnReproc").onclick=async()=>{
+  const mes=$("mesInput").value.trim();
+  if(!/^\d{6}$/.test(mes)){alert("Ingresá un mes AAAAMM válido (ej. 202006 o 202007).");return;}
+  $("errBox").style.display="none";
+  $("jobActions").innerHTML="";
+  const soloScore=$("modoSelect").value==="solo_score";
+  const forzar=$("forzarChk").checked?"true":"false";
+  try{
+    const res=await (await apiFetch(`/reprocesar/${mes}?forzar=${forzar}&solo_score=${soloScore}`,{method:"POST"})).json();
+    ACTIVE_JOB=res.job_id;
+    iniciarPolling(res.job_id);
+  }catch(e){
+    mostrarError("Error al reprocesar mes en GCP",e.message,"");
   }
 };
 

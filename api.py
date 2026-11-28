@@ -20,6 +20,7 @@ Como correrlo en GCP:
   (o directamente con `./start_server_gcp.sh`, que tambien levanta el tunel HTTPS)
 ================================================================================
 """
+import gzip
 import json
 import os
 import re
@@ -150,7 +151,7 @@ def post_config(body: ConfigUpdate, x_api_key: str | None = Header(default=None)
 # ------------------------------------------------------------------------------
 # Ejecucion mensual en background con logs y errores en tiempo real
 # ------------------------------------------------------------------------------
-def _ejecutar_job(job_id: str, mes: int, forzar: bool):
+def _ejecutar_job(job_id: str, mes: int, forzar: bool, solo_score: bool = False):
     with JOBS_LOCK:
         job = JOBS[job_id]
 
@@ -165,7 +166,7 @@ def _ejecutar_job(job_id: str, mes: int, forzar: bool):
 
     try:
         with JOB_ACTIVO_LOCK:
-            res = pipeline_main.cmd_procesar(mes, forzar=forzar, on_progress=on_progress)
+            res = pipeline_main.cmd_procesar(mes, forzar=forzar, solo_score=solo_score, on_progress=on_progress)
         with JOBS_LOCK:
             job["duracion_s"] = round(time.time() - job["inicio_ts"], 1)
             job["progreso_pct"] = 100
@@ -191,23 +192,7 @@ def _ejecutar_job(job_id: str, mes: int, forzar: bool):
                 job["logs"].append(f"    {line}")
 
 
-@app.post("/procesar")
-async def procesar(
-    archivo: UploadFile = File(...),
-    mes: int | None = Form(default=None),
-    forzar: bool = Form(default=False),
-    x_api_key: str | None = Header(default=None),
-):
-    _verificar_token(x_api_key)
-    mes_num = _extraer_mes(archivo.filename or "", mes)
-
-    # Guardar archivo por streaming en input/<yyyymm>.csv (sin explotar RAM en CSVs grandes)
-    cfg.INPUT_DIR.mkdir(parents=True, exist_ok=True)
-    dest = cfg.INPUT_DIR / f"{mes_num}.csv"
-    with open(dest, "wb") as f:
-        shutil.copyfileobj(archivo.file, f)
-    tam_mb = round(dest.stat().st_size / (1024 * 1024), 2)
-
+def _lanzar_job(mes_num: int, dest: Path, tam_mb: float, forzar: bool, solo_score: bool, nota: str) -> dict:
     job_id = f"{mes_num}_{uuid.uuid4().hex[:6]}"
     job = dict(
         id=job_id,
@@ -215,12 +200,13 @@ async def procesar(
         archivo=dest.name,
         tam_mb=tam_mb,
         forzar=forzar,
+        solo_score=solo_score,
         estado="running",
         progreso_pct=2,
-        paso_actual=f"Archivo {dest.name} ({tam_mb} MB) recibido. Iniciando pipeline...",
+        paso_actual=f"{nota}. Iniciando pipeline...",
         inicio_ts=time.time(),
         duracion_s=0.0,
-        logs=[f"[{time.strftime('%H:%M:%S')}] Subido {dest.name} ({tam_mb} MB) a input/"],
+        logs=[f"[{time.strftime('%H:%M:%S')}] {nota}"],
         error_tipo=None,
         error_mensaje=None,
         traceback=None,
@@ -228,10 +214,59 @@ async def procesar(
     )
     with JOBS_LOCK:
         JOBS[job_id] = job
-
-    t = threading.Thread(target=_ejecutar_job, args=(job_id, mes_num, forzar), daemon=True)
+    t = threading.Thread(target=_ejecutar_job, args=(job_id, mes_num, forzar, solo_score), daemon=True)
     t.start()
     return dict(job_id=job_id, mes=mes_num, tam_mb=tam_mb)
+
+
+@app.post("/procesar")
+async def procesar(
+    archivo: UploadFile = File(...),
+    mes: int | None = Form(default=None),
+    forzar: bool = Form(default=False),
+    solo_score: bool = Form(default=False),
+    x_api_key: str | None = Header(default=None),
+):
+    _verificar_token(x_api_key)
+    fname = archivo.filename or ""
+    mes_num = _extraer_mes(fname, mes)
+
+    # Acepta tanto .csv como .csv.gz (el navegador comprime automaticamente >2MB para subir 5x mas rapido)
+    cfg.INPUT_DIR.mkdir(parents=True, exist_ok=True)
+    dest = cfg.INPUT_DIR / f"{mes_num}.csv"
+    if fname.lower().endswith(".gz"):
+        tmp_gz = cfg.INPUT_DIR / f"{mes_num}.csv.gz.tmp"
+        with open(tmp_gz, "wb") as f:
+            shutil.copyfileobj(archivo.file, f)
+        tam_gz = round(tmp_gz.stat().st_size / (1024 * 1024), 2)
+        with gzip.open(tmp_gz, "rb") as f_in, open(dest, "wb") as f_out:
+            shutil.copyfileobj(f_in, f_out)
+        tmp_gz.unlink(missing_ok=True)
+        tam_mb = round(dest.stat().st_size / (1024 * 1024), 2)
+        nota = f"Subido {dest.name} ({tam_gz} MB gzip -> {tam_mb} MB CSV) a input/"
+    else:
+        with open(dest, "wb") as f:
+            shutil.copyfileobj(archivo.file, f)
+        tam_mb = round(dest.stat().st_size / (1024 * 1024), 2)
+        nota = f"Subido {dest.name} ({tam_mb} MB) a input/"
+
+    return _lanzar_job(mes_num, dest, tam_mb, forzar, solo_score, nota)
+
+
+@app.post("/reprocesar/{mes}")
+def reprocesar_existente(
+    mes: int,
+    forzar: bool = True,
+    solo_score: bool = False,
+    x_api_key: str | None = Header(default=None),
+):
+    """Re-ejecuta un mes cuyo archivo input/<mes>.csv YA esta en GCP (sin volver a subir 80 MB)."""
+    _verificar_token(x_api_key)
+    dest = cfg.INPUT_DIR / f"{int(mes)}.csv"
+    if not dest.exists():
+        raise HTTPException(status_code=404, detail=f"No existe {dest.name} en input/ de GCP.")
+    tam_mb = round(dest.stat().st_size / (1024 * 1024), 2)
+    return _lanzar_job(int(mes), dest, tam_mb, forzar, solo_score, f"Reutilizando {dest.name} ya existente en input/ ({tam_mb} MB)")
 
 
 @app.get("/jobs/{job_id}")

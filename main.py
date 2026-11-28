@@ -237,8 +237,10 @@ def cmd_cerrar(mes: int, regenerar_rep: bool = True, log=print) -> bool:
 # ------------------------------------------------------------------------------
 # COMANDO 2: procesar <yyyymm> (3 modelos EN PARALELO, < 15 min)
 # ------------------------------------------------------------------------------
-def cmd_procesar(mes: int, forzar: bool = False, on_progress=None):
+def cmd_procesar(mes: int, forzar: bool = False, solo_score: bool = False, on_progress=None):
     """Procesa un archivo mensual input/<yyyymm>.csv de principio a fin.
+    - `solo_score=False` (default): reentrena los 3 modelos en paralelo + scorea (~6-8 min).
+    - `solo_score=True`: NO reentrena; usa los ultimos modelos guardados en estado/modelos/ (~30s).
     `on_progress(mensaje, pct)` permite reportar avance en tiempo real a la Landing Page."""
     cfg.aplicar_overrides()
     t0 = time.time()
@@ -265,7 +267,8 @@ def cmd_procesar(mes: int, forzar: bool = False, on_progress=None):
     if not csv_in.exists():
         raise FileNotFoundError(f"No se encontro el archivo de entrada: {csv_in}")
 
-    emitir(f"=== PROCESANDO MES {mes} ({csv_in.name}) | oficial={cfg.MODELO_OFICIAL} | paralelo={cfg.EJECUTAR_MODELOS_EN_PARALELO} ===", 5)
+    modo_txt = "SOLO_SCORE (sin recalibrar)" if solo_score else "REENTRENAR + SCOREAR"
+    emitir(f"=== PROCESANDO MES {mes} ({csv_in.name}) | modo={modo_txt} | oficial={cfg.MODELO_OFICIAL} ===", 5)
 
     # 2) Leer input/<yyyymm>.csv y guardarlo crudo en estado/historia/
     df_nuevo = datos.leer_csv_mes(csv_in, mes_esperado=mes)
@@ -302,30 +305,29 @@ def cmd_procesar(mes: int, forzar: bool = False, on_progress=None):
         stacking.asegurar_nivel1_mes(m, fuente_corr, clases, spec, excluidos, forzar=False)
     emitir(f"[{time.time()-t0:5.1f}s] Nivel 1 OOT actualizado hasta {mes}", 38)
 
-    # 7) Construir features para meses de train (<= train_hasta) y para `mes`
+    # 7) Construir features para meses de train (solo si reentrena) y para `mes`
     cache_pct, matrices_train = {}, {}
-    meses_train_cand = [
-        m for m in sorted(fuente_corr)
-        if m <= train_hasta and m not in excluidos and clases[m].notna().any()
-    ][-cfg.VENTANA_LARGA:]
-
-    for m in meses_train_cand:
-        X_fe = features.construir_features_mes(fuente_corr, spec, m, cache_pct=cache_pct)
-        matrices_train[m] = pd.concat([X_fe, stacking.construir_features_stack(m, X_fe.index)], axis=1)
+    if not solo_score:
+        meses_train_cand = [
+            m for m in sorted(fuente_corr)
+            if m <= train_hasta and m not in excluidos and clases[m].notna().any()
+        ][-cfg.VENTANA_LARGA:]
+        for m in meses_train_cand:
+            X_fe = features.construir_features_mes(fuente_corr, spec, m, cache_pct=cache_pct)
+            matrices_train[m] = pd.concat([X_fe, stacking.construir_features_stack(m, X_fe.index)], axis=1)
 
     X_fe_mes = features.construir_features_mes(fuente_corr, spec, mes, cache_pct=cache_pct)
     X_stk_only = stacking.construir_features_stack(mes, X_fe_mes.index)
     X_mes = pd.concat([X_fe_mes, X_stk_only], axis=1)
     emitir(f"[{time.time()-t0:5.1f}s] Features construidas ({X_mes.shape[1]} columnas, {len(matrices_train)} meses train)", 48)
 
-    # 8) Correr los 3 modelos reentrenables EN PARALELO + referencia congelado_2019
+    # 8) Correr los 3 modelos (reentrenando EN PARALELO, o reutilizando ultimos guardados si solo_score=True)
     preds, tiempos_modelos, meses_usados = {}, {}, {}
+    carpeta_mods = cfg.ESTADO_DIR / "modelos"
 
-    # 8a) Referencia congelada (<= 201910, instantanea)
-    mod_cong = modelos.cargar_modelo("congelado_2019", cfg.ESTADO_DIR / "modelos")
+    mod_cong = modelos.cargar_modelo("congelado_2019", carpeta_mods)
     preds["congelado_2019"] = mod_cong.predecir(X_mes)
 
-    # Definicion de los 3 modelos que se reentrenan y scorean cada mes
     hilos_por_modelo = max(1, cfg.NUM_HILOS // cfg.MAX_WORKERS_PARALELO) if cfg.EJECUTAR_MODELOS_EN_PARALELO else cfg.NUM_HILOS
     tareas = [
         ("stack_v2",    bundle["cols_stk"], cfg.CFG_STACK_V2,                       cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_TRAIN, cfg.VENTANA_LARGA),
@@ -333,48 +335,64 @@ def cmd_procesar(mes: int, forzar: bool = False, on_progress=None):
         ("fe_recal",    bundle["cols_fe"],  cfg.CFG_FE_RECAL,                       cfg.SEMILLAS_ALT,     cfg.FRAC_CONTINUA_TRAIN, cfg.VENTANA_LARGA),
     ]
 
-    def _correr_uno(nombre, cols_m, cfg_m, seeds, frac_c, vent):
-        tm = time.time()
-        mod = modelos.entrenar_lgb(
-            nombre=nombre,
-            matrices_train=matrices_train,
-            clases=clases,
-            cols=cols_m,
-            train_hasta=train_hasta,
-            cfg_modelo=cfg_m,
-            semillas=seeds,
-            frac_continua=frac_c,
-            ventana=vent,
-            meses_excluidos=excluidos,
-            num_hilos=hilos_por_modelo,
+    if solo_score:
+        emitir(f"[{time.time()-t0:5.1f}s] Modo SOLO_SCORE: reutilizando ultimos modelos guardados (sin recalibrar)...", 60)
+        for nom, _, _, _, _, _ in tareas:
+            tm = time.time()
+            if (carpeta_mods / f"{nom}.json").exists():
+                mod = modelos.cargar_modelo(nom, carpeta_mods)
+                preds[nom] = mod.predecir(X_mes)
+                meses_usados[nom] = mod.meses_train
+                train_hasta = mod.train_hasta
+            else:
+                preds[nom] = preds["congelado_2019"]
+                meses_usados[nom] = mod_cong.meses_train
+            tiempos_modelos[nom] = round(time.time() - tm, 1)
+            emitir(f"[{time.time()-t0:5.1f}s]   -> {nom} scoreado en {tiempos_modelos[nom]}s", 80)
+    else:
+        def _correr_uno(nombre, cols_m, cfg_m, seeds, frac_c, vent):
+            tm = time.time()
+            mod = modelos.entrenar_lgb(
+                nombre=nombre,
+                matrices_train=matrices_train,
+                clases=clases,
+                cols=cols_m,
+                train_hasta=train_hasta,
+                cfg_modelo=cfg_m,
+                semillas=seeds,
+                frac_continua=frac_c,
+                ventana=vent,
+                meses_excluidos=excluidos,
+                num_hilos=hilos_por_modelo,
+            )
+            modelos.guardar_modelo(mod, carpeta_mods)
+            p = mod.predecir(X_mes)
+            return nombre, p, round(time.time() - tm, 1), mod.meses_train
+
+        emitir(
+            f"[{time.time()-t0:5.1f}s] Entrenando 3 modelos {'EN PARALELO' if cfg.EJECUTAR_MODELOS_EN_PARALELO else 'en serie'} "
+            f"(stack_v2, stack_corto, fe_recal | {hilos_por_modelo} hilos/modelo)...",
+            55,
         )
-        p = mod.predecir(X_mes)
-        return nombre, p, round(time.time() - tm, 1), mod.meses_train
 
-    emitir(
-        f"[{time.time()-t0:5.1f}s] Entrenando 3 modelos {'EN PARALELO' if cfg.EJECUTAR_MODELOS_EN_PARALELO else 'en serie'} "
-        f"(stack_v2, stack_corto, fe_recal | {hilos_por_modelo} hilos/modelo)...",
-        55,
-    )
-
-    if cfg.EJECUTAR_MODELOS_EN_PARALELO:
-        with ThreadPoolExecutor(max_workers=cfg.MAX_WORKERS_PARALELO) as ex:
-            futs = [ex.submit(_correr_uno, *t) for t in tareas]
-            hechos = 0
-            for f in as_completed(futs):
-                nom, p, dt, ms_tr = f.result()
+        if cfg.EJECUTAR_MODELOS_EN_PARALELO:
+            with ThreadPoolExecutor(max_workers=cfg.MAX_WORKERS_PARALELO) as ex:
+                futs = [ex.submit(_correr_uno, *t) for t in tareas]
+                hechos = 0
+                for f in as_completed(futs):
+                    nom, p, dt, ms_tr = f.result()
+                    preds[nom] = p
+                    tiempos_modelos[nom] = dt
+                    meses_usados[nom] = ms_tr
+                    hechos += 1
+                    emitir(f"[{time.time()-t0:5.1f}s]   -> {nom} listo en {dt}s (train {ms_tr[0]}..{ms_tr[-1]}, {len(ms_tr)}m)", 55 + hechos * 10)
+        else:
+            for idx_t, t in enumerate(tareas, 1):
+                nom, p, dt, ms_tr = _correr_uno(*t)
                 preds[nom] = p
                 tiempos_modelos[nom] = dt
                 meses_usados[nom] = ms_tr
-                hechos += 1
-                emitir(f"[{time.time()-t0:5.1f}s]   -> {nom} listo en {dt}s (train {ms_tr[0]}..{ms_tr[-1]}, {len(ms_tr)}m)", 55 + hechos * 10)
-    else:
-        for idx_t, t in enumerate(tareas, 1):
-            nom, p, dt, ms_tr = _correr_uno(*t)
-            preds[nom] = p
-            tiempos_modelos[nom] = dt
-            meses_usados[nom] = ms_tr
-            emitir(f"[{time.time()-t0:5.1f}s]   -> {nom} listo en {dt}s (train {ms_tr[0]}..{ms_tr[-1]}, {len(ms_tr)}m)", 55 + idx_t * 10)
+                emitir(f"[{time.time()-t0:5.1f}s]   -> {nom} listo en {dt}s (train {ms_tr[0]}..{ms_tr[-1]}, {len(ms_tr)}m)", 55 + idx_t * 10)
 
     # 9) Seleccionar score oficial
     if cfg.MODELO_OFICIAL == "ensemble":
