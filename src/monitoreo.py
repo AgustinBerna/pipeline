@@ -249,5 +249,6 @@ def calcular_metricas_reales(y_baja2: np.ndarray, prob: np.ndarray, enviar: np.n
         frac_opt=round(float(k_opt / max(n, 1)), 5),
         gan_entregada_M=round(gan_real / 1e6, 2),
         n_envios=n_env,
+        n_baja2_contactados=int(y[env].sum()) if enviar is not None else None,
         curva_M=[round(float(gan_acum[min(int(f * n), n)]) / 1e6, 2) for f in FR_GRID],
     )
