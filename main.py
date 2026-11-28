@@ -488,6 +488,9 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     tendencia = np.where(np.isnan(d1_rk), "Sin_historia", np.where(d1_rk > 0.05, "Acelerando", np.where(d1_rk < -0.05, "Bajando", "Estable")))
     saldo = fuente_corr[mes]["mcuentas_saldo"].fillna(0).to_numpy("float64") if "mcuentas_saldo" in fuente_corr[mes].columns else np.zeros(n_clientes)
 
+    inicio_motivos = time.time()
+    motivos = m3.motivos_contacto(X_mes.iloc[orden[:k_envios]], spec["base"]).reindex(X_mes.index)
+    print(f"   Motivos del score para {k_envios:,} contactos: {time.time()-inicio_motivos:.1f}s")
     df_out = pd.DataFrame({
         cfg.ID_COL: X_mes.index.to_numpy(),
         "probabilidad": np.round(prob_oficial, 6),
@@ -499,6 +502,7 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
         "stk_rank_lag1": X_stk_only["stk_rank_lag1"].to_numpy(),
         "stk_rank_delta1": d1_rk,
         "prioridad_saldo_en_riesgo": np.round(prob_oficial * np.maximum(saldo, 0.0), 2),
+        **{col: motivos[col].to_numpy() for col in motivos},
         **{f"prob_{k}": np.round(v, 6) for k, v in preds.items()},
     }).sort_values("rank_riesgo").reset_index(drop=True)
 
