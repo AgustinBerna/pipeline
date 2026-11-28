@@ -285,14 +285,25 @@ def cmd_cerrar(mes: int, regenerar_rep: bool = True) -> bool:
         ok = clase.notna()
         if not ok.any():
             return False
+        # Recrear el cupo disponible al scorear este ranking histórico.
+        frac = monitoreo.elegir_fraccion_corte(
+            bundle.get("cortes_calibracion", []), bundle["frac_inicial"], mes_actual=mes
+        )
+        n_envios = int(round(frac * len(scores)))
+        orden = np.argsort(-scores.to_numpy(), kind="stable")
+        enviar = np.zeros(len(scores), dtype=bool)
+        enviar[orden[:n_envios]] = True
         metricas = monitoreo.calcular_metricas_reales(
-            clase[ok].eq("BAJA+2").to_numpy(dtype="int8"), scores[ok].to_numpy()
+            clase[ok].eq("BAJA+2").to_numpy(dtype="int8"), scores[ok].to_numpy(),
+            enviar[ok.to_numpy()],
         )
         cortes = [c for c in bundle.get("cortes_calibracion", []) if int(c["mes"]) != mes]
-        cortes.append(dict(mes=mes, realizado={"oficial": metricas}))
+        cortes.append(dict(mes=mes, realizado={"oficial": metricas}, n_simulado=n_envios))
         bundle["cortes_calibracion"] = cortes
         _escribir_json(cfg.ESTADO_DIR / "bundle.json", bundle)
         print(f"   [Corte histórico {mes}] {metricas['frac_opt']:.2%}")
+        if regenerar_rep:
+            reporte.generar_reportes(historial, sorted(_meses_excluidos()), bundle)
         return True
 
     csv_out = cfg.OUTPUT_DIR / f"churn_{mes}.csv"
@@ -484,6 +495,9 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
         "rank_riesgo": rank_pos,
         "segmento_riesgo": segmento,
         "tendencia_riesgo": tendencia,
+        "stk_rank": X_stk_only["stk_rank"].to_numpy(),
+        "stk_rank_lag1": X_stk_only["stk_rank_lag1"].to_numpy(),
+        "stk_rank_delta1": d1_rk,
         "prioridad_saldo_en_riesgo": np.round(prob_oficial * np.maximum(saldo, 0.0), 2),
         **{f"prob_{k}": np.round(v, 6) for k, v in preds.items()},
     }).sort_values("rank_riesgo").reset_index(drop=True)
