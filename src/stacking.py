@@ -65,6 +65,10 @@ def _fit_predict_n1(tr_dict: dict, X_pred: pd.DataFrame, meses_tr: list[int], ro
     return rk, zlg
 
 
+# El experimento de target puede cambiar la etiqueta sin cambiar el muestreo.
+POSITIVOS_NIVEL1 = ("BAJA+1", "BAJA+2")
+
+
 def asegurar_nivel1_mes(
     mes: int,
     fuente_corr: dict[int, pd.DataFrame],
@@ -101,12 +105,13 @@ def asegurar_nivel1_mes(
         X_est = _foto_estatica(fuente_corr[mt], spec)
         c_ser = clases[mt].reindex(X_est.index)
         ok = c_ser.notna().to_numpy()
-        y = c_ser.isin(["BAJA+1", "BAJA+2"]).to_numpy().astype("int8")
+        y = c_ser.isin(POSITIVOS_NIVEL1).to_numpy(dtype="int8")
+        conservar_bajas = c_ser.isin(["BAJA+1", "BAJA+2"]).to_numpy()
         if mt in ms6:
-            k6 = ok & ((y == 1) | (rng6.random(len(y)) < max(cfg.FRAC_CONTINUA_TRAIN, 0.15)))
+            k6 = ok & (conservar_bajas | (rng6.random(len(y)) < max(cfg.FRAC_CONTINUA_TRAIN, 0.15)))
             tr6[mt] = (X_est.iloc[k6], y[k6])
         if mt in ms3:
-            k3 = ok & ((y == 1) | (rng3.random(len(y)) < cfg.FRAC_CONTINUA_CORTO))
+            k3 = ok & (conservar_bajas | (rng3.random(len(y)) < cfg.FRAC_CONTINUA_CORTO))
             tr3[mt] = (X_est.iloc[k3], y[k3])
 
     X_pred = _foto_estatica(fuente_corr[mes], spec)
