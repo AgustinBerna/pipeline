@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.metrics import roc_auc_score
 
 import config as cfg
 import main as pipeline
@@ -85,7 +86,7 @@ def comparar(control, nuevas, salida):
     for mes in range(202001, 202007):
         archivos = [d / "output" / f"churn_{mes}.csv" for d in (control, nuevas)]
         rankings = [
-            pd.read_csv(p, usecols=[cfg.ID_COL, "rank_riesgo", "enviar"]).sort_values("rank_riesgo")
+            pd.read_csv(p, usecols=[cfg.ID_COL, "rank_riesgo", "enviar", "probabilidad"]).sort_values("rank_riesgo")
             for p in archivos
         ]
         ids = [pd.Index(r[cfg.ID_COL]) for r in rankings]
@@ -103,9 +104,12 @@ def comparar(control, nuevas, salida):
         n = int(rankings[0].enviar.eq(1).sum())
         if not n or not rankings[0].head(n).enviar.eq(1).all():
             raise ValueError(f"El control no tiene un top N válido en {mes}")
-        aciertos = [sum(i in p1 and i not in p2 for i in x[:n]) for x in ids]
+        targets = [np.array([i in p1 and i not in p2 for i in x], dtype=bool) for x in ids]
+        aciertos = [int(y[:n].sum()) for y in targets]
+        auc = [roc_auc_score(y, r.probabilidad) for y, r in zip(targets, rankings)]
         ganancias = [a * cfg.GANANCIA_ACIERTO - (n - a) * cfg.COSTO_ESTIMULO for a in aciertos]
         filas.append(dict(mes=mes, N=n, baja2_control=aciertos[0], baja2_nuevas=aciertos[1],
+                          auc_control=auc[0], auc_nuevas=auc[1],
                           gan_control_M=ganancias[0]/1e6, gan_nuevas_M=ganancias[1]/1e6,
                           delta_M=(ganancias[1]-ganancias[0])/1e6))
     resultado = pd.DataFrame(filas)
@@ -127,6 +131,9 @@ def ejecutar(variant, sampling):
     marca.write_text(json.dumps(esperado), encoding="utf-8")
     cfg.FRAC_CONTINUA_M3 = sampling
     cfg.SEMILLAS_OFICIAL = esperado["semillas"]
+    cfg.PARAMS_NIVEL1 = {**cfg.PARAMS_NIVEL1, "metric": "auc"}
+    if variant == "baja2":
+        stacking.POSITIVOS_NIVEL1 = ("BAJA+2",)
     if variant == "nuevas":
         stacking.asegurar_nivel1_mes = asegurar_senales
         stacking.construir_features_stack = construir_senales
@@ -145,7 +152,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="accion", required=True)
     run = sub.add_parser("correr")
-    run.add_argument("variante", choices=["control", "nuevas"])
+    run.add_argument("variante", choices=["control", "nuevas", "baja2"])
     run.add_argument("sampling", type=float)
     run.add_argument("comando", nargs=argparse.REMAINDER)
     audit = sub.add_parser("comparar")
