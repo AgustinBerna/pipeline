@@ -216,20 +216,19 @@ def elegir_fraccion_corte(historial: list[dict], frac_inicial: float, mes_actual
 
 
 def elegir_corte_mensual(historial, frac_inicial, mes_actual):
-    """Usa la meseta de t-2; los históricos antiguos conservan su óptimo."""
-    objetivo = mes_menos(int(mes_actual), cfg.GAP_CLASE)
+    """Mediana acumulada del corte inicial y los rankings operativos maduros."""
+    cortes = {}
     for h in historial:
-        if int(h["mes"]) != objetivo:
+        mes = int(h["mes"])
+        if not cfg.TRAIN_INICIAL_HASTA < mes <= mes_menos(int(mes_actual), cfg.GAP_CLASE):
             continue
         metricas = (h.get("realizado") or {}).get("oficial") or {}
-        frac = metricas.get("frac_meseta_99")
-        fuente = "meseta_t-2"
-        if frac is None:
-            frac = metricas.get("frac_opt")
-            fuente = "optimo_suavizado_t-2"
-        if frac is not None:
-            return float(np.clip(frac, cfg.FRAC_CORTE_MIN, cfg.FRAC_CORTE_MAX)), fuente
-    return elegir_fraccion_corte(historial, frac_inicial, mes_actual), "historial_o_inicial"
+        frac = metricas.get("frac_opt")
+        if frac is not None and np.isfinite(frac) and 0 <= frac <= 1:
+            cortes[str(mes)] = float(frac)
+    valores = [float(frac_inicial), *cortes.values()]
+    fraccion = float(np.clip(np.median(valores), cfg.FRAC_CORTE_MIN, cfg.FRAC_CORTE_MAX))
+    return fraccion, cortes
 
 
 def calcular_metricas_reales(y_baja2: np.ndarray, prob: np.ndarray, enviar: np.ndarray | None = None) -> dict:
