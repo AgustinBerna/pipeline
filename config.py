@@ -187,7 +187,7 @@ CFG_FE_RECAL = dict(
 # ------------------------------------------------------------------------------
 # 9. PUNTO DE CORTE OPERATIVO (R2 CAUSAL)
 # ------------------------------------------------------------------------------
-FRAC_CORTE_DEFAULT = 0.0328           # Fraccion optima de 2019 (M3_stack_v2)
+FRAC_CORTE_DEFAULT = 0.032808209921294816  # Mediana de agosto y octubre de 2019 del benchmark M3.
 FRAC_CORTE_MIN = 0.005                # Nunca contactar menos de 0.5%
 FRAC_CORTE_MAX = 0.100                # Nunca contactar mas de 10%
 VENTANA_MESES_CORTE = 6               # Mediana de los ultimos 6 meses ya cerrados (T+2)
