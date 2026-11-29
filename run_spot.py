@@ -117,7 +117,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", required=True)
     parser.add_argument("--iniciar", action="store_true")
-    parser.add_argument("--experimento-senales", choices=("control", "nuevas"))
+    parser.add_argument("--experimento-senales", choices=("control", "nuevas", "baja2"))
     parser.add_argument("--sampling-experimento", type=float, default=0.15)
     parser.add_argument("--parquet-remoto", help="Parquet o prefijo inmutable en gs:// para entrenar_base")
     parser.add_argument("--input-remoto", help="CSV mensual en gs:// para procesar")
