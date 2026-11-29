@@ -461,14 +461,12 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     assert gap_ok, f"LEAK detectado: max_train={max_train} para mes={mes}"
 
     # 10) Score oficial y corte causal R2
-    cortes = {int(h["mes"]): h for h in bundle.get("cortes_calibracion", [])}
-    cortes.update({int(h["mes"]): h for h in historial if h.get("realizado")})
-    maduros = [
-        h for m, h in sorted(cortes.items())
-        if datos.mes_menos(m, -cfg.GAP_CLASE) <= mes and h.get("realizado", {}).get("oficial")
-    ][-3:]
-    frac_corte, fuente_corte = monitoreo.elegir_corte_mensual(maduros, bundle["frac_inicial"], mes_actual=mes)
-    print(f"   Cupo: {frac_corte:.2%} ({fuente_corte})")
+    frac_inicial_cupo = cfg.FRAC_CORTE_DEFAULT
+    frac_corte, cortes_usados = monitoreo.elegir_corte_mensual(
+        historial, frac_inicial_cupo, mes_actual=mes,
+    )
+    fuente_corte = "mediana_acumulada"
+    print(f"   Cupo: {frac_corte:.2%} ({fuente_corte}; inicial={frac_inicial_cupo:.3%}, meses={list(cortes_usados)})")
     n_clientes = len(X_mes)
     k_envios = int(round(frac_corte * n_clientes))
 
@@ -533,7 +531,8 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
         n_envios=int(k_envios),
         frac_corte=round(float(frac_corte), 5),
         fuente_corte=fuente_corte,
-        cortes_usados={str(h["mes"]): h["realizado"]["oficial"]["frac_opt"] for h in maduros},
+        frac_inicial_cupo=frac_inicial_cupo,
+        cortes_usados=cortes_usados,
         solape=solape,
         calidad=ch_mes,
         drift=drift,
