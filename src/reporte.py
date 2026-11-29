@@ -212,6 +212,7 @@ def generar_reportes(historial: list[dict], meses_excluidos: list[int], bundle: 
             n_clientes=h["n_clientes"],
             n_envios=h["n_envios"],
             frac_corte_pct=round(100 * h["frac_corte"], 2),
+            fuente_corte=h.get("fuente_corte"),
             n_vars_rotas=h["calidad"]["n_rotas"],
             excluido_train=h["calidad"]["excluir_de_train"],
             psi_ponderado=h["drift"].get("psi_ponderado"),
