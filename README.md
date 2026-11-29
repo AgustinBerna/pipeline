@@ -11,7 +11,7 @@ El modelo productivo es **M3 (`stack_v2`)**. Genera un ranking mensual de riesgo
 | **Variables rotas** | Se detectan, entre otros casos, cambios extremos en nulos o ceros, saltos de nulos y columnas que pasan a ser constantes. Las variables detectadas se convierten a `NaN` para ese mes. Con **más de 15** variables rotas, el mes queda excluido del entrenamiento. Durante la inicialización de 2019, el chequeo de cada foto usa la referencia de las fotos anteriores. La primera foto usa su propia referencia. |
 | **Features históricas** | Al modelo final entran variables originales corregidas, lags y cambios de 3 meses, variables bancarias, percentiles del mes y resúmenes de 4 meses. El stacking agrega 39 variables derivadas de dos señales LightGBM, entrenadas con ventanas de **6 y 3 meses**, más sus trayectorias y su diferencia. Cada score histórico se genera respetando su propio corte de entrenamiento hasta `t−2`. |
 | **PSI, drift e inflación** | El pipeline mide PSI por variable, PSI ponderado por importancia y PSI del score contra un perfil base de 2019. Reporta alarmas de deriva. Con la política actual `siempre`, el entrenamiento mensual no depende de que se dispare una alarma. Los percentiles monetarios dentro de cada foto aportan una señal relativa al mes. **No se deflactan los montos por IPC** y el modelo también recibe variables monetarias nominales. |
-| **Sampling** | Se mantienen todos los positivos y el modelo final muestrea aproximadamente **25% de `CONTINUA` por semilla**. Promedia las predicciones de **cinco semillas**: `101, 202, 303, 404, 505`. El primer nivel usa dos semillas por rama y conserva aproximadamente **15%** de `CONTINUA` en la ventana de 6 meses y **30%** en la de 3 meses. El scoring incluye a toda la cartera del mes. |
+| **Sampling** | Se mantienen todos los positivos y el modelo final muestrea aproximadamente **20% de `CONTINUA` por semilla**. Promedia las predicciones de **tres semillas**: `101, 202, 303`. El primer nivel usa dos semillas por rama y conserva aproximadamente **15%** de `CONTINUA` en la ventana de 6 meses y **30%** en la de 3 meses. El scoring incluye a toda la cartera del mes. |
 | **Búsqueda de hiperparámetros** | La BO original del M3 final usó **100 trials de Optuna**, maximizó el AUC promedio de `BAJA+2` en agosto y octubre de 2019 y usó aproximadamente **15% de `CONTINUA`** en entrenamiento. Buscó, entre otros, complejidad, regularización, rondas, decaimiento temporal y el peso de `BAJA+2`. El M3 actual reutiliza los parámetros ganadores de esa búsqueda, con **475 rondas y hasta 12 meses elegibles**. **Optuna no se ejecuta en producción.** Las configuraciones de las dos ramas de nivel 1 son fijas. |
 
 ## Cómo se generan las señales de riesgo del stacking
@@ -24,6 +24,10 @@ M3 usa **dos LightGBM de primer nivel** para resumir la foto bancaria de cada cl
 4. **Combinar las señales en M3.** El LightGBM final recibe las variables de stacking junto con las bancarias e históricas. Así puede aprender, por ejemplo, si un cliente con un percentil de riesgo alto y en ascenso merece más prioridad. **M1 y M2 eran modelos de comparación del benchmark.** Las entradas del stacking vienen de las ramas de 6 y 3 meses.
 
 La columna `tendencia_riesgo` del CSV se explica con el cambio mensual del percentil de la rama larga. El ranking final y la decisión de contacto salen del score de M3 y del cupo operativo.
+
+## Evidencia experimental
+
+La comparación de señales está en [la rama experimental](../../tree/experimento-senales), con su [CSV agregado](../../blob/experimento-senales/resultados/comparacion_senales_enero_junio.csv). Al mismo cupo, el stacking de referencia ganó 1.112,35 millones entre enero y junio de 2020, frente a 1.095,85 millones de las señales nuevas. Ambos se midieron con tres semillas y 15% de `CONTINUA` en el modelo final. El 20% configurado en producción queda por medir.
 
 ## Flujo mensual
 
