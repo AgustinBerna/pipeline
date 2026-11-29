@@ -9,7 +9,7 @@ from sklearn.metrics import roc_auc_score
 
 import config as cfg
 import main as pipeline
-from src import datos, features, stacking
+from src import datos, features, monitoreo, stacking
 
 
 def asegurar_senales(mes, fuente_corr, clases, spec, meses_excluidos, forzar=False):
@@ -104,19 +104,49 @@ def comparar(control, nuevas, salida):
         n = int(rankings[0].enviar.eq(1).sum())
         if not n or not rankings[0].head(n).enviar.eq(1).all():
             raise ValueError(f"El control no tiene un top N válido en {mes}")
-        targets = [np.array([i in p1 and i not in p2 for i in x], dtype=bool) for x in ids]
-        aciertos = [int(y[:n].sum()) for y in targets]
-        auc = [roc_auc_score(y, r.probabilidad) for y, r in zip(targets, rankings)]
+        es_b1 = [~x.isin(p1) for x in ids]
+        es_b2 = [x.isin(p1) & ~x.isin(p2) for x in ids]
+        scores = [r.probabilidad.to_numpy() for r in rankings]
+        if not all(r.enviar.isin([0, 1]).all() for r in rankings):
+            raise ValueError(f"Columna enviar inválida en {mes}")
+        aciertos = [int(y[:n].sum()) for y in es_b2]
+        auc = [roc_auc_score(y, p) for y, p in zip(es_b2, scores)]
+
+        def auc_entre_bajas(b1, b2, p):
+            if not b1.any() or not b2.any():
+                return np.nan
+            bajas = b1 | b2
+            return roc_auc_score(b2[bajas], p[bajas])
+
+        auc_bajas = [auc_entre_bajas(b1, b2, p) for b1, b2, p in zip(es_b1, es_b2, scores)]
         ganancias = [a * cfg.GANANCIA_ACIERTO - (n - a) * cfg.COSTO_ESTIMULO for a in aciertos]
-        filas.append(dict(mes=mes, N=n, baja2_control=aciertos[0], baja2_nuevas=aciertos[1],
-                          auc_control=auc[0], auc_nuevas=auc[1],
-                          gan_control_M=ganancias[0]/1e6, gan_nuevas_M=ganancias[1]/1e6,
-                          delta_M=(ganancias[1]-ganancias[0])/1e6))
+        propio = rankings[1].enviar.eq(1).to_numpy()
+        n_propio = int(propio.sum())
+        baja2_propia = int(es_b2[1][propio].sum())
+        gan_propia = baja2_propia * cfg.GANANCIA_ACIERTO - (n_propio - baja2_propia) * cfg.COSTO_ESTIMULO
+        controles_opt = [monitoreo.calcular_metricas_reales(y, p) for y, p in zip(es_b2, scores)]
+        filas.append(dict(
+            mes=mes, N=n, baja2_control=aciertos[0], baja2_nuevas=aciertos[1],
+            auc_control=auc[0], auc_nuevas=auc[1],
+            gan_control_M=ganancias[0] / 1e6, gan_nuevas_M=ganancias[1] / 1e6,
+            delta_M=(ganancias[1] - ganancias[0]) / 1e6,
+            baja1_control=int(es_b1[0][:n].sum()), baja1_nuevas=int(es_b1[1][:n].sum()),
+            auc_b2_vs_b1_control=auc_bajas[0], auc_b2_vs_b1_nuevas=auc_bajas[1],
+            N_propio_nuevas=n_propio, gan_propia_nuevas_M=gan_propia / 1e6,
+            delta_propia_M=(gan_propia - ganancias[0]) / 1e6,
+            frac_opt_control=controles_opt[0]["frac_opt"], frac_opt_nuevas=controles_opt[1]["frac_opt"],
+            gan_opt_control_M=controles_opt[0]["gan_opt_M"], gan_opt_nuevas_M=controles_opt[1]["gan_opt_M"],
+        ))
     resultado = pd.DataFrame(filas)
     salida.parent.mkdir(parents=True, exist_ok=True)
     resultado.to_csv(salida, index=False)
     print(resultado.to_string(index=False))
-    print(f"Delta acumulado: {resultado.delta_M.sum():.2f} millones")
+    print(f"Delta acumulado al mismo N: {resultado.delta_M.sum():.2f} millones")
+    print(f"Delta acumulado con cupo propio: {resultado.delta_propia_M.sum():.2f} millones")
+    evitadas = int((resultado.baja1_control - resultado.baja1_nuevas).sum())
+    print(f"BAJA+1 evitadas en el top N: {evitadas:+d}")
+    print(f"AUC medio BAJA+2 vs. BAJA+1: control={resultado.auc_b2_vs_b1_control.mean():.4f}, "
+          f"variante={resultado.auc_b2_vs_b1_nuevas.mean():.4f}")
 
 
 def ejecutar(variant, sampling):
@@ -134,6 +164,12 @@ def ejecutar(variant, sampling):
     cfg.PARAMS_NIVEL1 = {**cfg.PARAMS_NIVEL1, "metric": "auc"}
     if variant == "baja2":
         stacking.POSITIVOS_NIVEL1 = ("BAJA+2",)
+    if variant == "m3_b2_exacto":
+        pipeline.modelos.MODO_TARGET_M3 = "b2_exacto"
+    elif variant == "m3_b2_sin_b1":
+        pipeline.modelos.MODO_TARGET_M3 = "b2_sin_b1"
+    elif variant == "m3_b2_peso3":
+        cfg.CFG_STACK_V2 = {**cfg.CFG_STACK_V2, "peso_b2": 3.0}
     if variant == "nuevas":
         stacking.asegurar_nivel1_mes = asegurar_senales
         stacking.construir_features_stack = construir_senales
@@ -152,7 +188,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="accion", required=True)
     run = sub.add_parser("correr")
-    run.add_argument("variante", choices=["control", "nuevas", "baja2"])
+    run.add_argument("variante", choices=["control", "nuevas", "baja2", "m3_b2_exacto", "m3_b2_sin_b1", "m3_b2_peso3"])
     run.add_argument("sampling", type=float)
     run.add_argument("comando", nargs=argparse.REMAINDER)
     audit = sub.add_parser("comparar")

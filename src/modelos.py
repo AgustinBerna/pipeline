@@ -29,6 +29,9 @@ from src.datos import mes_menos
 from src.features import alinear_columnas
 
 
+MODO_TARGET_M3 = "combinado"
+
+
 def corregir_probabilidad(p: np.ndarray, frac_continua: float) -> np.ndarray:
     """Deshace el submuestreo de negativos para devolver probabilidades en escala real."""
     b = float(frac_continua)
@@ -192,6 +195,10 @@ def entrenar_lgb(
 ) -> ModeloLGB:
     """Entrena un semillerio LightGBM usando los ultimos `ventana` meses <= train_hasta
     que tengan clase conocida y NO esten en `meses_excluidos`."""
+    modo = MODO_TARGET_M3
+    if modo not in ("combinado", "b2_exacto", "b2_sin_b1"):
+        raise ValueError(f"MODO_TARGET_M3 inválido: {modo!r}")
+
     disponibles = [
         m for m in sorted(matrices_train)
         if m <= train_hasta and m not in meses_excluidos and m in clases and clases[m].notna().any()
@@ -218,14 +225,27 @@ def entrenar_lgb(
             Xm = matrices_train[m]
             c_ser = clases[m].reindex(Xm.index)
             ok = c_ser.notna().to_numpy()
-            y_b12 = c_ser.isin(["BAJA+1", "BAJA+2"]).to_numpy().astype("int8")
             is_b2 = (c_ser == "BAJA+2").to_numpy()
-            keep = ok & ((y_b12 == 1) | (rng.random(len(y_b12)) < frac_continua))
+            muestra = rng.random(len(c_ser)) < frac_continua
+            w_mes = decay ** (len(meses) - 1 - i)
+            if modo == "combinado":
+                y = c_ser.isin(["BAJA+1", "BAJA+2"]).to_numpy(dtype="int8")
+                keep = ok & ((y == 1) | muestra)
+                pesos = np.where(is_b2[keep], w_mes * peso_b2, w_mes)
+            else:
+                is_b1 = (c_ser == "BAJA+1").to_numpy()
+                continua_muestreada = (c_ser == "CONTINUA").to_numpy() & muestra
+                y = is_b2.astype("int8")
+                keep = is_b2 | continua_muestreada
+                if modo == "b2_exacto":
+                    keep |= is_b1
+                    pesos = np.where(is_b1[keep], w_mes * frac_continua, w_mes)
+                else:
+                    pesos = np.full(int(keep.sum()), w_mes)
 
             Xs.append(alinear_columnas(Xm.iloc[keep], cols))
-            ys.append(y_b12[keep])
-            w_mes = decay ** (len(meses) - 1 - i)
-            ws.append(np.where(is_b2[keep], w_mes * peso_b2, w_mes).astype("float32"))
+            ys.append(y[keep])
+            ws.append(pesos.astype("float32"))
 
         dtr = lgb.Dataset(pd.concat(Xs), label=np.concatenate(ys), weight=np.concatenate(ws))
         bst = lgb.train({**params, "seed": s}, dtr, num_boost_round=rondas)
