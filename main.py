@@ -467,7 +467,8 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
         h for m, h in sorted(cortes.items())
         if datos.mes_menos(m, -cfg.GAP_CLASE) <= mes and h.get("realizado", {}).get("oficial")
     ][-3:]
-    frac_corte = monitoreo.elegir_fraccion_corte(maduros, bundle["frac_inicial"], mes_actual=mes)
+    frac_corte, fuente_corte = monitoreo.elegir_corte_mensual(maduros, bundle["frac_inicial"], mes_actual=mes)
+    print(f"   Cupo: {frac_corte:.2%} ({fuente_corte})")
     n_clientes = len(X_mes)
     k_envios = int(round(frac_corte * n_clientes))
 
@@ -531,6 +532,7 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
         n_clientes=int(n_clientes),
         n_envios=int(k_envios),
         frac_corte=round(float(frac_corte), 5),
+        fuente_corte=fuente_corte,
         cortes_usados={str(h["mes"]): h["realizado"]["oficial"]["frac_opt"] for h in maduros},
         solape=solape,
         calidad=ch_mes,
