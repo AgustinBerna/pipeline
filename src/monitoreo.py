@@ -215,6 +215,23 @@ def elegir_fraccion_corte(historial: list[dict], frac_inicial: float, mes_actual
     return float(np.clip(f, cfg.FRAC_CORTE_MIN, cfg.FRAC_CORTE_MAX))
 
 
+def elegir_corte_mensual(historial, frac_inicial, mes_actual):
+    """Usa la meseta de t-2; los históricos antiguos conservan su óptimo."""
+    objetivo = mes_menos(int(mes_actual), cfg.GAP_CLASE)
+    for h in historial:
+        if int(h["mes"]) != objetivo:
+            continue
+        metricas = (h.get("realizado") or {}).get("oficial") or {}
+        frac = metricas.get("frac_meseta_99")
+        fuente = "meseta_t-2"
+        if frac is None:
+            frac = metricas.get("frac_opt")
+            fuente = "optimo_suavizado_t-2"
+        if frac is not None:
+            return float(np.clip(frac, cfg.FRAC_CORTE_MIN, cfg.FRAC_CORTE_MAX)), fuente
+    return elegir_fraccion_corte(historial, frac_inicial, mes_actual), "historial_o_inicial"
+
+
 def calcular_metricas_reales(y_baja2: np.ndarray, prob: np.ndarray, enviar: np.ndarray | None = None) -> dict:
     """Evalua un modelo sobre el target real de negocio (BAJA+2 = 1)."""
     y = np.asarray(y_baja2, dtype="int8")
@@ -225,6 +242,11 @@ def calcular_metricas_reales(y_baja2: np.ndarray, prob: np.ndarray, enviar: np.n
     ventana_suav = max(11, n // 300) | 1
     suav = pd.Series(gan_acum).rolling(ventana_suav, center=True, min_periods=1).mean().to_numpy()
     k_opt = int(suav.argmax())
+    k_meseta = k_opt
+    if suav[k_opt] > 0:
+        piso = 0.99 * suav[k_opt]
+        while k_meseta > 0 and suav[k_meseta - 1] >= piso:
+            k_meseta -= 1
     k10 = max(1, int(0.10 * n))
 
     if enviar is not None:
@@ -247,6 +269,7 @@ def calcular_metricas_reales(y_baja2: np.ndarray, prob: np.ndarray, enviar: np.n
         lift10=round(float(y[orden[:k10]].mean() / max(y.mean(), 1e-12)), 3),
         gan_opt_M=round(float(suav[k_opt]) / 1e6, 2),
         frac_opt=round(float(k_opt / max(n, 1)), 5),
+        frac_meseta_99=float(k_meseta / max(n, 1)),
         gan_entregada_M=round(gan_real / 1e6, 2),
         n_envios=n_env,
         n_baja2_contactados=int(y[env].sum()) if enviar is not None else None,
