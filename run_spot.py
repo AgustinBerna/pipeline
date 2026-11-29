@@ -117,8 +117,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", required=True)
     parser.add_argument("--iniciar", action="store_true")
-    parser.add_argument("--experimento-senales", choices=("control", "nuevas"))
-    parser.add_argument("--sampling-experimento", type=float, default=0.15)
     parser.add_argument("--parquet-remoto", help="Parquet o prefijo inmutable en gs:// para entrenar_base")
     parser.add_argument("--input-remoto", help="CSV mensual en gs:// para procesar")
     parser.add_argument("command", choices=("entrenar_base", "procesar", "cerrar"))
@@ -172,13 +170,8 @@ def run(options, remote):
         if options.input_remoto:
             fetch_input(options.input_remoto, args[0])
         started = time.monotonic()
-        if (ROOT / "estado" / "experimento_senales.json").exists() and not options.experimento_senales:
-            raise ValueError("Este checkpoint requiere --experimento-senales")
-        comando = [sys.executable, str(ROOT / "main.py")]
-        if options.experimento_senales:
-            comando = [sys.executable, str(ROOT / "exp_senales.py"), "correr",
-                       options.experimento_senales, str(options.sampling_experimento)]
-        subprocess.run([*comando, options.command, *args], cwd=ROOT, check=True)
+        subprocess.run([sys.executable, str(ROOT / "main.py"), options.command, *args],
+                       cwd=ROOT, check=True)
         print(f"Pipeline e informe: {time.monotonic() - started:.1f}s", flush=True)
 
         started = time.monotonic()
