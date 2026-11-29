@@ -49,11 +49,11 @@ NUM_HILOS = int(os.environ.get("PROD_HILOS", os.cpu_count() or 4))
 EJECUTAR_MODELOS_EN_PARALELO = True
 MAX_WORKERS_PARALELO = 3
 
-FRAC_CONTINUA_M3 = 0.25               # Negativos por semilla en el modelo final M3.
+FRAC_CONTINUA_M3 = 0.20               # Negativos por semilla en el modelo final M3.
 FRAC_CONTINUA_TRAIN = 0.15            # Negativos en train largo (12m); BAJA+1 y BAJA+2 siempre 100%
 FRAC_CONTINUA_CORTO = 0.30            # Negativos en train corto (5m)
 
-SEMILLAS_OFICIAL = [101, 202, 303, 404, 505]
+SEMILLAS_OFICIAL = [101, 202, 303]
 SEMILLAS_ALT = [101, 202, 303]
 SEMILLAS_NIVEL1 = [101, 202]
 
