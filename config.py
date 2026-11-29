@@ -49,10 +49,11 @@ NUM_HILOS = int(os.environ.get("PROD_HILOS", os.cpu_count() or 4))
 EJECUTAR_MODELOS_EN_PARALELO = True
 MAX_WORKERS_PARALELO = 3
 
+FRAC_CONTINUA_M3 = 0.25               # Negativos por semilla en el modelo final M3.
 FRAC_CONTINUA_TRAIN = 0.15            # Negativos en train largo (12m); BAJA+1 y BAJA+2 siempre 100%
 FRAC_CONTINUA_CORTO = 0.30            # Negativos en train corto (5m)
 
-SEMILLAS_OFICIAL = [101, 202, 303]    # Semillerio (3 semillas -> seed_auc_std ~0.0003 y <8 min/mes)
+SEMILLAS_OFICIAL = [101, 202, 303, 404, 505]
 SEMILLAS_ALT = [101, 202, 303]
 SEMILLAS_NIVEL1 = [101, 202]
 
@@ -64,7 +65,7 @@ SEMILLAS_NIVEL1 = [101, 202]
 #                y calidad de datos (si no hace falta recalibrar, solo scorea en ~25 seg)
 #   "siempre" -> recalibra todos los meses (siempre excluyendo meses rotos)
 #   "nunca"   -> usa siempre los modelos iniciales de 2019 (congelados)
-POLITICA_RECALIBRACION = "auto"
+POLITICA_RECALIBRACION = "siempre"
 
 # Umbrales de la politica "auto":
 MAX_MESES_SIN_RECALIBRAR = 2          # Si pasaron >= 2 meses con datos sanos nuevos sin recalibrar -> recalibra
@@ -145,21 +146,21 @@ RONDAS_NIVEL1 = 220
 CFG_STACK_V2 = dict(
     params=dict(
         objective="binary",
-        learning_rate=0.0155,
+        learning_rate=0.015525149605169899,
         num_leaves=29,
         max_depth=8,
         min_data_in_leaf=84,
-        min_gain_to_split=0.74,
-        feature_fraction=0.83,
-        bagging_fraction=0.84,
+        min_gain_to_split=0.7448431478273568,
+        feature_fraction=0.8283238549783178,
+        bagging_fraction=0.8356255728184679,
         bagging_freq=1,
-        lambda_l1=0.10,
-        lambda_l2=50.6,
+        lambda_l1=0.10261770451513312,
+        lambda_l2=50.576156078472515,
         verbosity=-1,
     ),
     rondas=475,
-    decay=0.972,
-    peso_b2=1.40,
+    decay=0.9719384711523942,
+    peso_b2=1.395211705451931,
 )
 
 # --- Modelo 2: M2_fe_b12 sin stacking (ganador BO 100 trials: AUC BO 0.9208) ---
