@@ -1,34 +1,37 @@
 # Pipeline Productivo de Churn (Competencia 2)
 
-Pipeline modular, simple y **auditado contra data leakage**, listo para entrenar solo con 2019, correr la secuencia `202001 → 202006` antes de clase y operar mes a mes en vivo (`< 15 min/mes`).
+El modelo productivo es **M3 (`stack_v2`)**. Genera un ranking mensual de riesgo y marca el top `N` para la campaña. El entrenamiento base usa las fotos de enero a diciembre de 2019 y etiquetas maduras hasta octubre.
 
-## Qué hace el pipeline
+## Cómo se construye el M3 actual
 
-1. **Entrenamiento base sin leak (`201901–201912`):**
-   - Solo lee datos de 2019. Como `201912` no tiene target y `BAJA+2` requiere `GAP = 2`, entrena estrictamente con targets hasta **`201910`** (`201911` y `201912` solo quedan como historia para lags).
-   - Corre un **test automático de causalidad** (borra `201911` y `201912` y verifica que las features de `201910` sean idénticas).
-2. **Flujo mensual (`input/<yyyymm>.csv` → `output/churn_<yyyymm>.csv`):**
-   - Verifica que cada archivo se procese **una sola vez**.
-   - **Cierra automáticamente `T-2`** cuando llega `T` (calcula AUC, Ganancia entregada y Ganancia óptima real del archivo ya entregado).
-   - **Chequea calidad y corrige a `NaN`** (tolera columnas faltantes, columnas nuevas, variables rotas y duplicados sin romperse). Si un mes supera `15` variables rotas (ej. `202006` con 47), lo excluye automáticamente de futuros entrenamientos.
-   - **Decide automáticamente si recalibrar o solo scorear (`POLITICA_RECALIBRACION = "auto"`):**
-     - **Recalibra** los 3 modelos en paralelo (~6–8 min en 12 vCPU) si hay alarma de drift (PSI), caída de AUC en `T-2` o pasaron $\ge 2$ meses sanos nuevos.
-     - **Solo scorea** (~25 seg) reutilizando los modelos vigentes si no hay drift ni caída y no hay meses sanos nuevos (ej. cuando el mes nuevo disponible es un mes roto como `202006`).
-   - Corre **3 modelos reentrenables en paralelo** (`stack_v2`, `stack_corto`, `fe_recal`) + **`congelado_2019`** como benchmark de control, y entrega una sola recomendación oficial (`ensemble`) con columnas comerciales (`segmento_riesgo`, `tendencia_riesgo`, `prioridad_saldo_en_riesgo`).
-   - Actualiza el reporte acumulativo: `output/reporte_acumulado.csv` (para Excel) y `output/reporte_produccion.html` (3 pestañas autocontenidas + auditoría de leak).
+| Decisión | Implementación |
+| --- | --- |
+| **Target** | Las etiquetas se reconstruyen por presencia mensual. `BAJA+1` significa ausencia en `t+1`. `BAJA+2` significa presencia en `t+1` y ausencia en `t+2`. `CONTINUA` exige presencia en ambos. Si falta alguna foto necesaria, la etiqueta queda pendiente. LightGBM entrena con `BAJA+1 + BAJA+2` como positivos y da a cada `BAJA+2` un peso de **1,3952×** frente a `BAJA+1` del mismo mes. La evaluación de AUC y ganancia usa **solo `BAJA+2`** como positivo. |
+| **Faltantes** | Se conservan como `NaN` para el manejo nativo de LightGBM. Esto incluye lags que no existen, columnas de entrada faltantes y razones con denominador cero. El esquema esperado se mantiene al puntuar. |
+| **Variables rotas** | Se detectan, entre otros casos, cambios extremos en nulos o ceros, saltos de nulos y columnas que pasan a ser constantes. Las variables detectadas se convierten a `NaN` para ese mes. Con **más de 15** variables rotas, el mes queda excluido del entrenamiento. Durante la inicialización de 2019, el chequeo de cada foto usa la referencia de las fotos anteriores. La primera foto usa su propia referencia. |
+| **Features históricas** | Al modelo final entran variables originales corregidas, lags y cambios de 3 meses, variables bancarias, percentiles del mes y resúmenes de 4 meses. El stacking agrega 39 variables derivadas de dos señales LightGBM, entrenadas con ventanas de **6 y 3 meses**, más sus trayectorias y su diferencia. Cada score histórico se genera respetando su propio corte de entrenamiento hasta `t−2`. |
+| **PSI, drift e inflación** | El pipeline mide PSI por variable, PSI ponderado por importancia y PSI del score contra un perfil base de 2019. Reporta alarmas de deriva. Con la política actual `siempre`, el entrenamiento mensual no depende de que se dispare una alarma. Los percentiles monetarios dentro de cada foto aportan una señal relativa al mes. **No se deflactan los montos por IPC** y el modelo también recibe variables monetarias nominales. |
+| **Sampling** | Se mantienen todos los positivos y el modelo final muestrea aproximadamente **25% de `CONTINUA` por semilla**. Promedia las predicciones de **cinco semillas**: `101, 202, 303, 404, 505`. El primer nivel usa dos semillas por rama y conserva aproximadamente **15%** de `CONTINUA` en la ventana de 6 meses y **30%** en la de 3 meses. El scoring incluye a toda la cartera del mes. |
+| **Búsqueda de hiperparámetros** | La BO original del M3 final usó **100 trials de Optuna**, maximizó el AUC promedio de `BAJA+2` en agosto y octubre de 2019 y usó aproximadamente **15% de `CONTINUA`** en entrenamiento. Buscó, entre otros, complejidad, regularización, rondas, decaimiento temporal y el peso de `BAJA+2`. El M3 actual reutiliza los parámetros ganadores de esa búsqueda, con **475 rondas y hasta 12 meses elegibles**. **Optuna no se ejecuta en producción.** Las configuraciones de las dos ramas de nivel 1 son fijas. |
+
+## Flujo mensual
+
+Con la política por defecto `siempre`, M3 reentrena para el mes `t` con etiquetas maduras hasta `t−2`, omitiendo los meses bloqueados por calidad. Cuando llega una foto nueva, se evalúa el ranking guardado de `t−2`, si está disponible.
+
+El cupo se fija con la **mediana del 3,281% inicial y las fracciones óptimas de todos los rankings operativos ya maduros**. M3 ordena a los clientes del mes actual y el CSV marca `enviar = 1` para los primeros `N`. El HTML muestra las curvas de ganancia y distingue el cupo del mes puntuado de las bajas capturadas del mes que se cierra.
 
 ## Estructura (módulos simples)
 
 ```text
 pipeline_prod/
 ├── main.py            # Único script a ejecutar (entrenar_base | exportar_meses | procesar_pendientes | procesar | cerrar)
-├── config.py          # TODA la configuración (hiperparámetros, política auto, umbrales, corte)
+├── config.py          # TODA la configuración (hiperparámetros, política, umbrales y corte)
 ├── src/
 │   ├── datos.py       # Lectura segura CSV/Parquet, historia mensual y clase_ternaria causal
 │   ├── calidad.py     # Chequeos (rotas, faltantes, nuevas, duplicados), corrección a NaN y exclusión meses rotos
-│   ├── features.py    # FE 100% causal (base + historia 3m + percentiles + dominio bancario + curadas 4m)
+│   ├── features.py    # Features del mes y su historia (base + historia 3m + percentiles + dominio bancario + curadas 4m)
 │   ├── stacking.py    # Nivel 1 OOT dual (6m + 3m corto + shock) -> trayectorias de 4m (stk_*)
-│   ├── modelos.py     # Semilleríos LightGBM con candados anti-leak + ensemble por ranking
+│   ├── modelos.py     # Ensamble LightGBM por semillas y motivos del score
 │   ├── monitoreo.py   # PSI, alarmas, decisión automática (recalibrar vs score), corte R2 y métricas reales
 │   └── reporte.py     # Genera reporte_acumulado.csv + reporte_produccion.html
 ├── input/             # Copiar acá los <yyyymm>.csv mensuales sin clase
@@ -47,7 +50,7 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 2. Entrenar base con 2019 (una sola vez, sin leak)
+### 2. Entrenar la base con las 12 fotos de 2019
 ```bash
 python3 main.py entrenar_base --dataset /ruta/a/competencia_02_pq
 ```
@@ -57,7 +60,7 @@ python3 main.py entrenar_base --dataset /ruta/a/competencia_02_pq
 # Genera input/202001.csv .. input/202006.csv sin clase
 python3 main.py exportar_meses --dataset /ruta/a/competencia_02_pq --desde 202001 --hasta 202006
 
-# Procesa los 6 meses en orden (decide auto si recalibrar o scorear y cierra T-2)
+# Procesa los 6 meses en orden (reentrena M3 y cierra T-2 con la política por defecto)
 python3 main.py procesar_pendientes
 ```
 
@@ -70,7 +73,6 @@ python3 main.py procesar 202007
 
 ## Qué tocar si hace falta ajustar algo rápido
 - **Cambiar política de recalibración (`auto` / `siempre` / `nunca`):** `POLITICA_RECALIBRACION` en `config.py`.
-- **Cambiar el modelo oficial (`ensemble` / `stack_v2` / `stack_corto` / `fe_recal`):** `MODELO_OFICIAL` en `config.py`.
-- **Acelerar tiempo por mes:** bajar `SEMILLAS_OFICIAL` o `SEMILLAS_ALT` en `config.py`.
+- **Acelerar tiempo por mes:** ajustar `SEMILLAS_OFICIAL` en `config.py`.
 - **Excluir un mes roto a mano:** agregarlo a `MESES_EXCLUIDOS_MANUAL` en `config.py`.
-- **Si el CSV trae columnas faltantes o nuevas:** no hace falta tocar nada — el pipeline las maneja automáticamente sin fallar.
+- **Si el CSV trae columnas faltantes o nuevas:** el pipeline alinea las columnas al esquema esperado.
