@@ -179,7 +179,7 @@ def cmd_entrenar_base(ruta_dataset: str):
         excl_ref = {m for m in excl if m <= th_ref}
         mod_ref = modelos.entrenar_lgb(
             f"ref_{mes_ref}", matrices_stk, clases_2019, cols_stk, th_ref,
-            cfg.CFG_STACK_V2, cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_TRAIN,
+            cfg.CFG_STACK_V2, cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_M3,
             cfg.VENTANA_LARGA, excl_ref, mes_objetivo=mes_ref,
         )
         X_ref = matrices_stk.get(mes_ref)
@@ -207,7 +207,7 @@ def cmd_entrenar_base(ruta_dataset: str):
     carpeta_mods = cfg.ESTADO_DIR / "modelos"
     m3 = modelos.entrenar_lgb(
         "stack_v2", matrices_stk, clases_2019, cols_stk, ultimo_con_target,
-        cfg.CFG_STACK_V2, cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_TRAIN,
+        cfg.CFG_STACK_V2, cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_M3,
         cfg.VENTANA_LARGA, excl, mes_objetivo=cfg.TRAIN_INICIAL_HASTA,
     )
     modelos.guardar_modelo(m3, carpeta_mods)
@@ -443,7 +443,7 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
         m3 = modelos.entrenar_lgb(
             nombre="stack_v2", matrices_train=matrices_train, clases=clases,
             cols=bundle["cols_stk"], train_hasta=train_posible, cfg_modelo=cfg.CFG_STACK_V2,
-            semillas=cfg.SEMILLAS_OFICIAL, frac_continua=cfg.FRAC_CONTINUA_TRAIN,
+            semillas=cfg.SEMILLAS_OFICIAL, frac_continua=cfg.FRAC_CONTINUA_M3,
             ventana=cfg.VENTANA_LARGA, meses_excluidos=excluidos,
             num_hilos=cfg.NUM_HILOS, mes_objetivo=mes,
         )
@@ -520,6 +520,8 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     registro = dict(
         mes=mes,
         modelo_oficial="stack_v2",
+        n_semillas_m3=len(m3.boosters),
+        frac_continua_m3=m3.frac_continua,
         decision=decision["accion"],
         motivo_decision=decision["motivo"],
         train_hasta=int(train_efectivo),
