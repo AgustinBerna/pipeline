@@ -269,9 +269,19 @@ def cargar_config_n1(ruta):
         raise SystemExit(f"No se pudo cargar la BO de Nivel 1 ({ruta}): {exc}") from exc
 
 
-def ejecutar(variant, sampling, config_n1=Path("resultados/bo_nivel1_best.json")):
+BASES_MULTICLASE = ("n1_semillas", "n1_6m_lags")
+
+
+def ejecutar(variant, sampling, config_n1=Path("resultados/bo_nivel1_best.json"),
+             base_multiclase=None):
     marca = cfg.ESTADO_DIR / "experimento_senales.json"
     esperado = {"variante": variant, "frac_continua_m3": sampling, "semillas": [101, 202, 303]}
+    if variant == "n1_multiclase":
+        if base_multiclase not in BASES_MULTICLASE:
+            raise SystemExit("n1_multiclase requiere --base-multiclase n1_semillas o n1_6m_lags")
+        esperado["base_multiclase"] = base_multiclase
+    elif base_multiclase is not None:
+        raise SystemExit("--base-multiclase se usa solo con n1_multiclase")
     if variant == "n1_bo":
         stacking.CFG_N1_6M, stacking.CFG_N1_3M = cargar_config_n1(config_n1)
         configs = [stacking.CFG_N1_6M, stacking.CFG_N1_3M]
@@ -288,11 +298,12 @@ def ejecutar(variant, sampling, config_n1=Path("resultados/bo_nivel1_best.json")
     cfg.FRAC_CONTINUA_M3 = sampling
     cfg.SEMILLAS_OFICIAL = esperado["semillas"]
     cfg.PARAMS_NIVEL1 = {**cfg.PARAMS_NIVEL1, "metric": "auc"}
-    if variant in ("n1_semillas", "n1_bo", "n1_6m_lags"):
+    if variant in ("n1_semillas", "n1_bo", "n1_6m_lags", "n1_multiclase"):
         stacking.MUESTREO_POR_SEMILLA_N1 = True
         stacking.SEMILLAS_N1 = [101, 202, 303]
         stacking.FRAC_N1_6M, stacking.FRAC_N1_3M = 0.30, 0.45
-        stacking.USAR_LAGS_EN_6M = variant == "n1_6m_lags"
+        stacking.USAR_LAGS_EN_6M = (base_multiclase or variant) == "n1_6m_lags"
+        stacking.MULTICLASE_N1_6M = variant == "n1_multiclase"
     if variant == "baja2":
         stacking.POSITIVOS_NIVEL1 = ("BAJA+2",)
     if variant == "m3_b2_exacto":
@@ -319,7 +330,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="accion", required=True)
     run = sub.add_parser("correr")
-    run.add_argument("variante", choices=["control", "nuevas", "baja2", "m3_b2_exacto", "m3_b2_sin_b1", "m3_b2_peso3", "n1_semillas", "n1_bo", "n1_6m_lags"])
+    run.add_argument("variante", choices=["control", "nuevas", "baja2", "m3_b2_exacto", "m3_b2_sin_b1", "m3_b2_peso3", "n1_semillas", "n1_bo", "n1_6m_lags", "n1_multiclase"])
+    run.add_argument("--base-multiclase", choices=BASES_MULTICLASE)
     run.add_argument("--config-n1", type=Path, default=Path("resultados/bo_nivel1_best.json"))
     run.add_argument("sampling", type=float)
     run.add_argument("comando", nargs=argparse.REMAINDER)
@@ -334,4 +346,4 @@ if __name__ == "__main__":
         if not 0 < args.sampling <= 1:
             parser.error("sampling debe estar en (0, 1]")
         sys.argv = [sys.argv[0], *args.comando]
-        ejecutar(args.variante, args.sampling, args.config_n1)
+        ejecutar(args.variante, args.sampling, args.config_n1, args.base_multiclase)

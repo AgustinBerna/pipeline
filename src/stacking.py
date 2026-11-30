@@ -76,6 +76,7 @@ FRAC_N1_3M = None
 CFG_N1_6M = None
 CFG_N1_3M = None
 USAR_LAGS_EN_6M = False
+MULTICLASE_N1_6M = False
 
 
 def configuracion_n1(rama):
@@ -90,12 +91,14 @@ def configuracion_n1(rama):
 
 
 def predecir_n1_configurado(fotos, clases, meses, mes, configuracion, semillas, frac,
-                          seed_base, hilos, muestreo_por_semilla=True):
+                          seed_base, hilos, muestreo_por_semilla=True, multiclase=False):
     """Predice la foto completa con un ensamble de modelos entrenados fuera de tiempo."""
     assert meses and all(mes_menos(m, -cfg.GAP_CLASE) <= int(mes) for m in meses), (
         f"LEAK detectado en Nivel 1 para {mes}: {meses}"
     )
     params = {**configuracion["params"], "num_threads": hilos}
+    if multiclase:
+        params.update(objective="multiclass", num_class=3, metric="multi_logloss")
     rondas = int(configuracion["rondas"])
     decay = float(configuracion["decay"])
     peso_b2 = float(configuracion["peso_b2"])
@@ -105,8 +108,14 @@ def predecir_n1_configurado(fotos, clases, meses, mes, configuracion, semillas, 
         clase = clases[m].reindex(X.index)
         b2 = clase.eq("BAJA+2").to_numpy()
         bajas = clase.isin(["BAJA+1", "BAJA+2"]).to_numpy()
-        y = clase.isin(POSITIVOS_NIVEL1).to_numpy(dtype="int8")
-        entrenamiento.append((X, clase.notna().to_numpy(), bajas, b2, y, decay ** (len(meses) - 1 - i)))
+        if multiclase:
+            # El orden es parte del contrato de las columnas de predict().
+            y = clase.map({"CONTINUA": 0, "BAJA+1": 1, "BAJA+2": 2}).fillna(-1).to_numpy(dtype="int8")
+            ok = y >= 0
+        else:
+            y = clase.isin(POSITIVOS_NIVEL1).to_numpy(dtype="int8")
+            ok = clase.notna().to_numpy()
+        entrenamiento.append((X, ok, bajas, b2, y, decay ** (len(meses) - 1 - i)))
     preds = []
     for semilla in semillas:
         offset = 1000 * semilla if muestreo_por_semilla else 0
@@ -141,15 +150,25 @@ def _scores_configurados(mes, fuente_corr, clases, spec, ms6, ms3):
     semillas = cfg.SEMILLAS_NIVEL1 if SEMILLAS_N1 is None else SEMILLAS_N1
     frac6 = max(cfg.FRAC_CONTINUA_TRAIN, 0.15) if FRAC_N1_6M is None else FRAC_N1_6M
     frac3 = cfg.FRAC_CONTINUA_CORTO if FRAC_N1_3M is None else FRAC_N1_3M
-    p6 = predecir_n1_configurado(larga, clases, ms6, mes, configuracion_n1(6),
-                                semillas, frac6, 7, cfg.NUM_HILOS, MUESTREO_POR_SEMILLA_N1)
+    p6 = predecir_n1_configurado(
+        larga, clases, ms6, mes, configuracion_n1(6), semillas, frac6, 7,
+        cfg.NUM_HILOS, MUESTREO_POR_SEMILLA_N1, multiclase=MULTICLASE_N1_6M,
+    )
+    contraste = None
+    if MULTICLASE_N1_6M:
+        p1, p2 = p6[:, 1], p6[:, 2]
+        contraste = (np.log(np.clip(p2, 1e-6, 1)) - np.log(np.clip(p1, 1e-6, 1))).astype("float32")
+        p6 = p1 + p2
     p3 = predecir_n1_configurado(corta, clases, ms3, mes, configuracion_n1(3),
                                 semillas, frac3, 19, cfg.NUM_HILOS, MUESTREO_POR_SEMILLA_N1)
     idx = fuente_corr[mes].index
     rk6, z6 = _rank_y_logit(p6, idx)
     rk3, z3 = _rank_y_logit(p3, idx)
-    return pd.DataFrame({"rank": rk6, "zlogit": z6, "srank": rk3, "szlogit": z3,
-                         "shock": (z3 - z6).astype("float32")}, index=idx)
+    scores = pd.DataFrame({"rank": rk6, "zlogit": z6, "srank": rk3, "szlogit": z3,
+                           "shock": (z3 - z6).astype("float32")}, index=idx)
+    if contraste is not None:
+        scores["log_ratio_b2_b1"] = contraste
+    return scores
 
 
 def asegurar_nivel1_mes(
@@ -181,7 +200,7 @@ def asegurar_nivel1_mes(
     assert all(mes_menos(mt, -cfg.GAP_CLASE) <= int(mes) for mt in necesarios), f"LEAK detectado en Nivel 1 para {mes}: {necesarios}"
 
     opciones = (SEMILLAS_N1, FRAC_N1_6M, FRAC_N1_3M, CFG_N1_6M, CFG_N1_3M)
-    if MUESTREO_POR_SEMILLA_N1 or USAR_LAGS_EN_6M or any(x is not None for x in opciones):
+    if MUESTREO_POR_SEMILLA_N1 or USAR_LAGS_EN_6M or MULTICLASE_N1_6M or any(x is not None for x in opciones):
         df_n1 = _scores_configurados(mes, fuente_corr, clases, spec, ms6, ms3)
         dest.parent.mkdir(parents=True, exist_ok=True)
         temporal = dest.with_suffix(".tmp")
@@ -292,4 +311,6 @@ def construir_features_stack(mes: int, idx: pd.Index) -> pd.DataFrame:
     out["stk_shock_lag1"] = sh1
     out["stk_shock_delta1"] = (sh0 - sh1).astype("float32")
 
+    if MULTICLASE_N1_6M:
+        out["stk_log_ratio_b2_b1"] = get_col(mes, "log_ratio_b2_b1")
     return pd.DataFrame(out, index=idx, dtype="float32")

@@ -117,7 +117,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", required=True)
     parser.add_argument("--iniciar", action="store_true")
-    parser.add_argument("--experimento-senales", choices=("control", "nuevas", "baja2", "m3_b2_exacto", "m3_b2_sin_b1", "m3_b2_peso3", "n1_semillas", "n1_bo", "n1_6m_lags"))
+    parser.add_argument("--experimento-senales", choices=("control", "nuevas", "baja2", "m3_b2_exacto", "m3_b2_sin_b1", "m3_b2_peso3", "n1_semillas", "n1_bo", "n1_6m_lags", "n1_multiclase"))
+    parser.add_argument("--base-multiclase", choices=("n1_semillas", "n1_6m_lags"))
     parser.add_argument("--config-n1", type=Path, default=Path("resultados/bo_nivel1_best.json"))
     parser.add_argument("--sampling-experimento", type=float, default=0.15)
     parser.add_argument("--parquet-remoto", help="Parquet o prefijo inmutable en gs:// para entrenar_base")
@@ -132,6 +133,8 @@ def main():
         parser.error("--parquet-remoto reemplaza a --dataset en entrenar_base")
     if options.input_remoto and (options.command != "procesar" or not options.args):
         parser.error("--input-remoto requiere procesar AAAAMM")
+    if bool(options.base_multiclase) != (options.experimento_senales == "n1_multiclase"):
+        parser.error("--base-multiclase es obligatorio y exclusivo de n1_multiclase")
     options.config_n1 = options.config_n1.resolve()
     require_local_disk(ROOT)
     for name in (*DIRECTORIES, "input"):
@@ -179,8 +182,10 @@ def run(options, remote):
         comando = [sys.executable, str(ROOT / "main.py")]
         if options.experimento_senales:
             comando = [sys.executable, str(ROOT / "exp_senales.py"), "correr",
-                       "--config-n1", str(options.config_n1),
-                       options.experimento_senales, str(options.sampling_experimento)]
+                       "--config-n1", str(options.config_n1)]
+            if options.base_multiclase:
+                comando.extend(["--base-multiclase", options.base_multiclase])
+            comando.extend([options.experimento_senales, str(options.sampling_experimento)])
         subprocess.run([*comando, options.command, *args], cwd=ROOT, check=True)
         print(f"Pipeline e informe: {time.monotonic() - started:.1f}s", flush=True)
 

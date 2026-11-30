@@ -4,10 +4,8 @@ set -euo pipefail
 : "${BUCKET:?Definí BUCKET (nombre real del bucket, sin gs://)}"
 : "${PARQUET_REMOTO:?Definí PARQUET_REMOTO (archivo o prefijo gs://)}"
 : "${INPUTS_REMOTO:?Definí INPUTS_REMOTO (prefijo gs:// con 202001.csv a 202008.csv)}"
-TRIALS_BO="${TRIALS_BO:-60}"
 [[ "$BUCKET" =~ ^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$ ]] || { echo "BUCKET inválido"; exit 2; }
 [[ "$PARQUET_REMOTO" == gs://*/* && "$INPUTS_REMOTO" == gs://*/* ]] || { echo "Usá URIs gs:// para los datos"; exit 2; }
-[[ "$TRIALS_BO" =~ ^[1-9][0-9]*$ ]] || { echo "TRIALS_BO debe ser un entero positivo"; exit 2; }
 INPUTS_REMOTO="${INPUTS_REMOTO%/}"
 CONTROL_020_DIR="${CONTROL_020_DIR:-}"
 REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -16,18 +14,17 @@ cd "$REPO"
 REV="$(git rev-parse HEAD)"
 WORK="$HOME/churn_work"
 RESUMEN="$REPO/resumen_experimentos"
-BO_LOCAL="$WORK/exp_bo_nivel1"
+CACHE_LOCAL="$WORK/exp_cache_nivel1"
 REMOTO="gs://$BUCKET/pipeline/exp-nivel1-2019"
 if [[ -n "$CONTROL_020_DIR" && -d "$CONTROL_020_DIR" ]]; then
   CONTROL_020_DIR="$(cd "$CONTROL_020_DIR" && pwd -P)"
 fi
 python3 -c 'from pathlib import Path; from run_spot import require_local_disk; require_local_disk(Path.cwd()); require_local_disk(Path.home())'
-mkdir -p "$RESUMEN" "$BO_LOCAL" "$WORK"
+mkdir -p "$RESUMEN" "$CACHE_LOCAL" "$WORK"
 exec > >(tee -a "$RESUMEN/runner.log") 2>&1
-exec 9>"$BO_LOCAL/runner.lock"
+exec 9>"$CACHE_LOCAL/runner.lock"
 flock -n 9 || { echo "Ya hay un runner en esta VM"; exit 1; }
 command -v gcloud >/dev/null
-python3 -c 'import optuna' || { echo "Instalá Optuna en el entorno activo: pip install optuna"; exit 2; }
 
 # Distingue un objeto inexistente de un fallo de acceso, red o autenticación.
 generacion() {
@@ -44,7 +41,7 @@ generacion() {
 }
 
 # El Parquet se sincroniza una sola vez al disco local para todas las variantes.
-DATASET="$(python3 - "$PARQUET_REMOTO" "$BO_LOCAL" <<'PY'
+DATASET="$(python3 - "$PARQUET_REMOTO" "$CACHE_LOCAL" <<'PY'
 from pathlib import Path
 import sys
 import subprocess
@@ -61,7 +58,6 @@ run_spot.gcloud = gcloud_en_stderr
 print(run_spot.stage_parquet(sys.argv[1]))
 PY
 )"
-CONFIG_N1="$BO_LOCAL/bo_nivel1_best.json"
 
 estado_confirmado() {
   local uri="$1" gen="$2"
@@ -89,20 +85,26 @@ PY
 }
 
 correr() {
-  local nombre="$1" variante="$2" sampling="$3"
+  local nombre="$1" variante="$2" sampling="$3" base_multiclase="${4:-}"
   local dir="$WORK/exp_$nombre" ck="$REMOTO/$nombre/checkpoint.zip" gen mes modo
   local -a spot=(python3 -u run_spot.py --checkpoint "$ck"
                  --experimento-senales "$variante" --sampling-experimento "$sampling")
-  if [[ "$variante" == n1_bo ]]; then
-    spot+=(--config-n1 "$CONFIG_N1")
+  if [[ "$variante" == n1_multiclase ]]; then
+    spot+=(--base-multiclase "$base_multiclase")
   fi
   if [[ ! -d "$dir/.git" ]]; then
     git clone --no-hardlinks --no-checkout "$REPO" "$dir"
     git -C "$dir" checkout --detach "$REV"
+  elif [[ "$(git -C "$dir" rev-parse HEAD)" != "$REV" ]]; then
+    git -C "$dir" fetch "$REPO" "$REV"
+    git -C "$dir" merge-base --is-ancestor HEAD "$REV" || {
+      echo "Revisiones incompatibles en $dir"; return 1;
+    }
+    git -C "$dir" diff --quiet HEAD -- || {
+      echo "Hay cambios locales en $dir; revisalos antes de actualizar"; return 1;
+    }
+    git -C "$dir" checkout --detach "$REV"
   fi
-  [[ "$(git -C "$dir" rev-parse HEAD)" == "$REV" ]] || {
-    echo "Revisión distinta en $dir; retomá con el commit original"; return 1;
-  }
   cd "$dir"
   gen="$(generacion "$ck")"
   if [[ "$gen" == 0 ]]; then
@@ -114,19 +116,15 @@ correr() {
       "${spot[@]}" entrenar_base --dataset "$DATASET"
     fi
   fi
-  python3 - "$variante" "$sampling" "$CONFIG_N1" <<'PY'
-import hashlib, json, sys
+  python3 - "$variante" "$sampling" "$base_multiclase" <<'PY'
+import json, sys
 from pathlib import Path
-from exp_senales import cargar_config_n1
-variante, sampling, config = sys.argv[1:]
+variante, sampling, base_multiclase = sys.argv[1:]
 esperado = {"variante": variante, "frac_continua_m3": float(sampling), "semillas": [101, 202, 303]}
-if variante == "n1_bo":
-    params = cargar_config_n1(Path(config))
-    esperado["config_n1_sha256"] = hashlib.sha256(
-        json.dumps(params, sort_keys=True).encode("utf-8")
-    ).hexdigest()
+if variante == "n1_multiclase":
+    esperado["base_multiclase"] = base_multiclase
 if json.loads(Path("estado/experimento_senales.json").read_text()) != esperado:
-    raise SystemExit("El checkpoint no coincide con la variante, sampling o BO solicitados")
+    raise SystemExit("El checkpoint no coincide con la variante, sampling o base multiclase solicitados")
 PY
   for mes in 202001 202002 202003 202004 202005 202006 202007 202008; do
     if python3 - "$mes" <<'PY'
@@ -147,9 +145,10 @@ PY
 }
 
 comparar() {
-  python3 "$REPO/exp_senales.py" comparar "$CONTROL" "$WORK/exp_$1" \
-    --salida "$RESUMEN/$1.csv"
-  gcloud storage cp "$RESUMEN/$1.csv" "$RESUMEN/${1}_cierre_2019.csv" "$REMOTO/resultados/"
+  local nombre="$1" referencia="$2" etiqueta="$3"
+  python3 "$REPO/exp_senales.py" comparar "$referencia" "$WORK/exp_$nombre" \
+    --salida "$RESUMEN/$etiqueta.csv"
+  gcloud storage cp "$RESUMEN/$etiqueta.csv" "$RESUMEN/${etiqueta}_cierre_2019.csv" "$REMOTO/resultados/"
 }
 
 if [[ -n "$CONTROL_020_DIR" && -d "$CONTROL_020_DIR" ]]; then
@@ -175,28 +174,39 @@ else
   correr m3_control_020 control 0.20
 fi
 
-for par in m3_sampling_040:0.40 m3_sampling_100:1.00; do
-  nombre="${par%:*}"
-  correr "$nombre" control "${par#*:}"
-  comparar "$nombre"
-done
+correr n1_semillas n1_semillas 0.20
+comparar n1_semillas "$CONTROL" n1_semillas_vs_control_020
 
-DB="$BO_LOCAL/optuna_n1.db"
-BO_CHECKPOINT="$REMOTO/bo/optuna_n1.db"
-BO_GENERACION="$(generacion "$BO_CHECKPOINT")"
-if [[ "$BO_GENERACION" != 0 ]]; then
-  gcloud storage cp "$BO_CHECKPOINT#$BO_GENERACION" "$DB.part"
-  mv -f "$DB.part" "$DB"
-  rm -f -- "$DB-wal" "$DB-shm"
-fi
-BO_CHECKPOINT="$BO_CHECKPOINT" BO_GENERACION="$BO_GENERACION" \
-  python3 -u bo_nivel1.py --dataset "$DATASET" --storage "sqlite:///$DB" \
-  --trials "$TRIALS_BO" --salida "$CONFIG_N1"
-cp "$CONFIG_N1" "$BO_LOCAL/bo_nivel1_trials.csv" "$RESUMEN/"
-gcloud storage cp "$RESUMEN/bo_nivel1_best.json" "$RESUMEN/bo_nivel1_trials.csv" "$REMOTO/bo/"
+correr n1_6m_lags n1_6m_lags 0.20
+comparar n1_6m_lags "$WORK/exp_n1_semillas" n1_6m_lags_vs_n1_semillas
 
-for variante in n1_semillas n1_bo n1_6m_lags; do
-  correr "$variante" "$variante" 0.20
-  comparar "$variante"
-done
+correr m3_sampling_040 control 0.40
+comparar m3_sampling_040 "$CONTROL" m3_sampling_040_vs_control_020
+
+BASE_MULTICLASE="$(python3 - "$RESUMEN/n1_6m_lags_vs_n1_semillas.csv" "$RESUMEN/base_multiclase.json" <<'PY'
+import csv
+from decimal import Decimal
+import json
+from pathlib import Path
+import sys
+
+resultados, salida = map(Path, sys.argv[1:])
+with resultados.open(newline="", encoding="utf-8") as f:
+    filas = list(csv.DictReader(f))
+if sorted(int(f["mes"]) for f in filas) != list(range(202001, 202007)):
+    raise SystemExit("Se necesitan seis meses de comparación antes de elegir la base multiclase")
+delta = sum(Decimal(r["delta_M"]) for r in filas)
+ganadora = "n1_6m_lags" if delta > 0 else "n1_semillas"
+salida.write_text(json.dumps({"base": ganadora, "delta_lags_vs_semillas_M": float(delta),
+                              "criterio": "ganancia acumulada enero-junio al cupo de n1_semillas"},
+                             indent=2) + "\n", encoding="utf-8")
+print(ganadora)
+PY
+)"
+echo "Base seleccionada para n1_multiclase: $BASE_MULTICLASE"
+gcloud storage cp "$RESUMEN/base_multiclase.json" "$REMOTO/resultados/base_multiclase.json"
+NOMBRE_MULTI="n1_multiclase_${BASE_MULTICLASE}"
+correr "$NOMBRE_MULTI" n1_multiclase 0.20 "$BASE_MULTICLASE"
+comparar "$NOMBRE_MULTI" "$WORK/exp_$BASE_MULTICLASE" "n1_multiclase_vs_$BASE_MULTICLASE"
+
 echo "Resultados en $RESUMEN y $REMOTO/resultados/"
