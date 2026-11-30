@@ -304,8 +304,9 @@ def ejecutar(variant, sampling, config_n1=Path("resultados/bo_nivel1_best.json")
         stacking.FRAC_N1_6M, stacking.FRAC_N1_3M = 0.30, 0.45
         stacking.USAR_LAGS_EN_6M = (base_multiclase or variant) == "n1_6m_lags"
         stacking.MULTICLASE_N1_6M = variant == "n1_multiclase"
-    if variant == "ffill_rotas_100":
+    if variant in ("ffill_rotas_100", "ffill_solo_estado"):
         calidad.FFILL_ROTAS_100 = True
+        calidad.FFILL_SOLO_ESTADO = variant == "ffill_solo_estado"
     if variant == "junio_ffill":
         calidad.MES_FFILL_ROTAS = 202006
     if variant == "nulos_activas":
@@ -336,7 +337,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="accion", required=True)
     run = sub.add_parser("correr")
-    run.add_argument("variante", choices=["control", "nuevas", "baja2", "m3_b2_exacto", "m3_b2_sin_b1", "m3_b2_peso3", "n1_semillas", "n1_bo", "n1_6m_lags", "n1_multiclase", "nulos_activas", "junio_ffill", "ffill_rotas_100"])
+    run.add_argument("variante", choices=["control", "nuevas", "baja2", "m3_b2_exacto", "m3_b2_sin_b1", "m3_b2_peso3", "n1_semillas", "n1_bo", "n1_6m_lags", "n1_multiclase", "nulos_activas", "junio_ffill", "ffill_rotas_100", "ffill_solo_estado"])
     run.add_argument("--base-multiclase", choices=BASES_MULTICLASE)
     run.add_argument("--config-n1", type=Path, default=Path("resultados/bo_nivel1_best.json"))
     run.add_argument("sampling", type=float)

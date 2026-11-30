@@ -11,6 +11,8 @@ CONTROL_020_DIR="${CONTROL_020_DIR:-}"
 PROBAR_NULOS_ACTIVAS="${PROBAR_NULOS_ACTIVAS:-0}"
 PROBAR_JUNIO_FFILL="${PROBAR_JUNIO_FFILL:-0}"
 PROBAR_FFILL_ROTAS="${PROBAR_FFILL_ROTAS:-0}"
+PROBAR_FFILL_ESTADO="${PROBAR_FFILL_ESTADO:-0}"
+[[ "$PROBAR_FFILL_ESTADO" =~ ^[01]$ ]] || { echo "PROBAR_FFILL_ESTADO debe ser 0 o 1"; exit 2; }
 [[ "$PROBAR_FFILL_ROTAS" =~ ^[01]$ ]] || { echo "PROBAR_FFILL_ROTAS debe ser 0 o 1"; exit 2; }
 [[ "$PROBAR_JUNIO_FFILL" =~ ^[01]$ ]] || { echo "PROBAR_JUNIO_FFILL debe ser 0 o 1"; exit 2; }
 [[ "$PROBAR_NULOS_ACTIVAS" =~ ^[01]$ ]] || { echo "PROBAR_NULOS_ACTIVAS debe ser 0 o 1"; exit 2; }
@@ -228,6 +230,11 @@ fi
 if [[ "$PROBAR_FFILL_ROTAS" == 1 ]]; then
   correr m3_ffill_rotas_100 ffill_rotas_100 0.20
   comparar m3_ffill_rotas_100 "$CONTROL" ffill_rotas_100_vs_control_020
+fi
+
+if [[ "$PROBAR_FFILL_ESTADO" == 1 ]]; then
+  correr m3_ffill_solo_estado ffill_solo_estado 0.20
+  comparar m3_ffill_solo_estado "$CONTROL" ffill_solo_estado_vs_control_020
 fi
 
 echo "Resultados en $RESUMEN y $REMOTO/resultados/"

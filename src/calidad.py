@@ -179,6 +179,8 @@ def corregir_mes(df: pd.DataFrame, chequeo: dict, cols_base: list[str]) -> pd.Da
 # Activado solo por la ablación de junio; la política normal conserva los NaN.
 MES_FFILL_ROTAS = None
 FFILL_ROTAS_100 = False
+FFILL_SOLO_ESTADO = False
+ATR_COLUMNAS_FFILL = "columnas_ffill_solo_estado"
 
 
 def rellenar_rotas_desde_anterior(df, anterior, rotas):
@@ -220,4 +222,9 @@ def aplicar_ffill_de_rotas(original, corregida, chequeo, mes, mes_prev,
         return corregida
     salida, relleno = rellenar_rotas_desde_anterior(corregida, anterior, rotas)
     chequeo["ffill_rotas"] = {"mes_origen": origen, **relleno}
+    if FFILL_SOLO_ESTADO and relleno["celdas"]:
+        # La columna fue invalidada por completo antes del relleno. Ninguna de
+        # sus filas rescatadas equivale a una observación de este mes.
+        salida.attrs[ATR_COLUMNAS_FFILL] = tuple(rotas)
+        chequeo["ffill_rotas"]["solo_estado"] = True
     return salida

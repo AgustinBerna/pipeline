@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 import config as cfg
 from src.datos import mes_menos
-from src.calidad import columnas_fecha
+from src.calidad import ATR_COLUMNAS_FFILL, columnas_fecha
 
 
 def definir_spec(columnas: list[str]) -> dict:
@@ -218,6 +218,13 @@ def features_curadas_4m(fuente: dict[int, pd.DataFrame], spec: dict, mes: int) -
     return pd.DataFrame(out, index=idx, dtype="float32")
 
 
+
+def _sin_niveles_rellenados(foto, columnas):
+    """En una foto observada, una columna servida desde el pasado sigue faltante."""
+    faltantes = {c: np.float32(np.nan) for c in columnas if c in foto.columns}
+    return foto.assign(**faltantes) if faltantes else foto
+
+
 def construir_features_mes(fuente: dict[int, pd.DataFrame], spec: dict, mes: int, cache_pct: dict | None = None) -> pd.DataFrame:
     """Construye la matriz completa de features (sin stacking) para un mes `mes`."""
     cur = fuente[mes]
@@ -227,9 +234,16 @@ def construir_features_mes(fuente: dict[int, pd.DataFrame], spec: dict, mes: int
     # 1) Base
     X_base = cur.reindex(columns=spec["base"]).astype("float32")
 
-    # 2) Historia 3 meses (estrategia B/C)
-    f1, f2 = fuente.get(mes_menos(mes, 1)), fuente.get(mes_menos(mes, 2))
-    c0 = X_base[mag].to_numpy("float32")
+    # 2) Historia 3 meses (estrategia B/C). Las variaciones usan observaciones,
+    # no niveles que se sirvieron desde una foto anterior.
+    meses_hist = [mes_menos(mes, k) for k in range(4)]
+    observada = {
+        m: _sin_niveles_rellenados(fuente[m], fuente[m].attrs.get(ATR_COLUMNAS_FFILL, ()))
+        for m in meses_hist if m in fuente
+    }
+    f1, f2 = (observada.get(m) for m in meses_hist[1:3])
+    cols_rellenadas = cur.attrs.get(ATR_COLUMNAS_FFILL, ())
+    c0 = _sin_niveles_rellenados(X_base[mag], cols_rellenadas).to_numpy("float32")
     l1 = np.full_like(c0, np.nan) if f1 is None else f1.reindex(idx).reindex(columns=mag).to_numpy("float32")
     l2 = np.full_like(c0, np.nan) if f2 is None else f2.reindex(idx).reindex(columns=mag).to_numpy("float32")
     with warnings.catch_warnings():
@@ -265,14 +279,18 @@ def construir_features_mes(fuente: dict[int, pd.DataFrame], spec: dict, mes: int
     p0 = _pct(mes)
     m1 = mes_menos(mes, 1)
     if m1 in fuente:
-        p1 = _pct(m1).reindex(idx)
+        p1 = _sin_niveles_rellenados(_pct(m1).reindex(idx), fuente[m1].attrs.get(ATR_COLUMNAS_FFILL, ()))
     else:
         p1 = pd.DataFrame(np.nan, index=idx, columns=p0.columns, dtype="float32")
-    X_pct = pd.concat([p0.add_prefix("pct_"), (p0 - p1.values).add_prefix("pctdelta1_"), p1.add_prefix("pctlag1_")], axis=1).astype("float32")
+    p0_observado = _sin_niveles_rellenados(p0, cols_rellenadas)
+    X_pct = pd.concat([p0.add_prefix("pct_"), (p0_observado - p1.values).add_prefix("pctdelta1_"),
+                       p1.add_prefix("pctlag1_")], axis=1).astype("float32")
 
     # 4) Dominio bancario + 5) Curadas 4 meses
     X_dom = features_dominio_mes(X_base, spec, df_anterior=f1, incluir_delta=True)
-    X_cur = features_curadas_4m(fuente, spec, mes)
+    X_cur = features_curadas_4m(observada, spec, mes)
+    if cols_rellenadas:
+        X_cur = _sin_niveles_rellenados(X_cur, (f"cur_{c}_slope4" for c in cols_rellenadas))
 
     return pd.concat([X_base, X_h3, X_pct, X_dom, X_cur], axis=1)
 

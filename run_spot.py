@@ -117,7 +117,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", required=True)
     parser.add_argument("--iniciar", action="store_true")
-    parser.add_argument("--experimento-senales", choices=("control", "nuevas", "baja2", "m3_b2_exacto", "m3_b2_sin_b1", "m3_b2_peso3", "n1_semillas", "n1_bo", "n1_6m_lags", "n1_multiclase", "nulos_activas", "junio_ffill", "ffill_rotas_100"))
+    parser.add_argument("--experimento-senales", choices=("control", "nuevas", "baja2", "m3_b2_exacto", "m3_b2_sin_b1", "m3_b2_peso3", "n1_semillas", "n1_bo", "n1_6m_lags", "n1_multiclase", "nulos_activas", "junio_ffill", "ffill_rotas_100", "ffill_solo_estado"))
     parser.add_argument("--base-multiclase", choices=("n1_semillas", "n1_6m_lags"))
     parser.add_argument("--config-n1", type=Path, default=Path("resultados/bo_nivel1_best.json"))
     parser.add_argument("--sampling-experimento", type=float, default=0.15)
