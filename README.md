@@ -16,6 +16,25 @@ Resultados y decisiones de la rama experimental en [Experimentos de señales y c
 | **Sampling** | Se mantienen todos los positivos y el modelo final muestrea aproximadamente **25% de `CONTINUA` por semilla**. Promedia las predicciones de **cinco semillas**: `101, 202, 303, 404, 505`. El primer nivel usa dos semillas por rama y conserva aproximadamente **15%** de `CONTINUA` en la ventana de 6 meses y **30%** en la de 3 meses. El scoring incluye a toda la cartera del mes. |
 | **Búsqueda de hiperparámetros** | La BO original del M3 final usó **100 trials de Optuna**, maximizó el AUC promedio de `BAJA+2` en agosto y octubre de 2019 y usó aproximadamente **15% de `CONTINUA`** en entrenamiento. Buscó, entre otros, complejidad, regularización, rondas, decaimiento temporal y el peso de `BAJA+2`. El M3 actual reutiliza los parámetros ganadores de esa búsqueda, con **475 rondas y hasta 12 meses elegibles**. **Optuna no se ejecuta en producción.** Las configuraciones de las dos ramas de nivel 1 son fijas. |
 
+## Evidencia detrás de los targets y los pesos
+
+**Nivel 1.** Las dos ramas conservan el target binario combinado `BAJA+1 + BAJA+2` para construir una señal general de riesgo. En enero de 2020, la rama larga del control ordenó `BAJA+2` por encima de `CONTINUA` con AUC **0,9371**, y `BAJA+1` por encima de `CONTINUA` con AUC **0,9598**. La separación entre las dos bajas fue más débil (AUC **0,5844** con `BAJA+1` como positivo). La rama multiclase se probó para aportar esa distinción. Frente a `n1_semillas`, perdió **4,40 M** de enero a junio de 2020 al mismo cupo, pese a mejorar levemente el AUC global de octubre. La variante `baja2` aísla el target exclusivo en Nivel 1. Falta incorporar su CSV comparativo para cuantificar su efecto.
+
+**Nivel 2 (M3).** El control entrena con ambas bajas como positivas y pondera más a `BAJA+2`. Las ablaciones siguientes mantienen las señales combinadas de Nivel 1. Cada fila compara la variante contra el control combinado en los seis meses de enero a junio de 2020.
+
+| Variante de M3 | Cambio | Δ ganancia al mismo N | Δ ganancia con cupo propio de la variante | BAJA+1 evitadas al mismo N | AUC BAJA+2 vs. BAJA+1 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Control combinado | Peso de `BAJA+2` de 1,3952× | — | — | — | 0,4105 |
+| `m3_b2_exacto` | Solo `BAJA+2` positiva. `BAJA+1` queda como negativa con peso ajustado por el muestreo | −35,20 M | −8,33 M | 62 | 0,4528 |
+| `m3_b2_sin_b1` | Excluye `BAJA+1` del entrenamiento | −15,40 M | −9,57 M | 44 | 0,4340 |
+| `m3_b2_peso3` | Conserva ambas bajas positivas y sube el peso de `BAJA+2` a 3× | −2,20 M | −1,57 M | 19 | 0,4162 |
+
+El AUC de la última columna promedia los seis AUC mensuales calculados únicamente entre las dos bajas, con `BAJA+2` como positivo. Las tres alternativas mejoraron esa métrica y dejaron menos `BAJA+1` en el top N. Las tres perdieron ganancia, incluso con sus cupos operativos. Eso respalda mantener el target combinado y el peso vigente entre las configuraciones probadas.
+
+**Origen del peso 1,3952×.** Salió del trial **67 de 100** de Optuna para `M3_stack_v2`, con valor exacto **1,395211705451931** y AUC medio **0,92056** para `BAJA+2`. El peso por fila se optimizó conjuntamente con rondas, regularización, decaimiento temporal y otros parámetros. Se fija para los reentrenamientos mensuales. La comparación con 3× mide un cambio aislado de peso. Agosto y octubre de 2019 participaron en la selección del trial, por lo que octubre es validación para esa BO original.
+
+**Otras decisiones.** Se conserva el 20% de `CONTINUA` porque al subir a 40% la ganancia cayó **1,10 M** al mismo cupo en enero–junio. El pipeline usa percentiles monetarios mensuales junto con montos nominales. La evidencia reunida aquí no incluye una comparación controlada con deflactación por IPC. Los resultados de semillas, lags, nulos y forward fill están en [Experimentos de señales y calidad](EXPERIMENTOS.md).
+
 ## Cómo se generan las señales de riesgo del stacking
 
 M3 usa **dos LightGBM de primer nivel** para resumir la foto bancaria de cada cliente. Ambos reciben las variables originales corregidas, variables de negocio y percentiles del propio mes. Entrenan con `BAJA+1 + BAJA+2` como positivos y promedian dos semillas. La rama de **hasta 6 meses elegibles** aporta una referencia más larga y la de **hasta 3 meses elegibles** responde a cambios recientes.

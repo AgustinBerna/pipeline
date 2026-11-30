@@ -24,7 +24,7 @@ El control es M3 con stacking y retención del 20% de `CONTINUA` en el entrenami
 
 - `m3_ffill_solo_estado` prueba recuperar los niveles desde el último valor válido del mismo cliente y dejar en `NaN` las variaciones afectadas. La última captura mostraba el procesamiento de abril.
 - `m3_sin_stack` conserva el target, los hiperparámetros, el 20% de `CONTINUA` y las tres semillas de M3, y omite las 39 variables de stacking y el Nivel 1. Queda medir ganancia a igual cupo y tiempo. El resultado del ensamble se distingue de una comparación por semilla.
-- Las ablaciones `m3_b2_exacto`, `m3_b2_sin_b1` y `m3_b2_peso3` cambian el target o los pesos de M3 y conservan las señales combinadas de Nivel 1. La variante `baja2` cambia el target de Nivel 1. Los resultados de esas pruebas quedan fuera del cuadro porque las salidas usadas aquí corresponden a las variantes de la tabla.
+- La variante `baja2` cambia el target de Nivel 1 y queda pendiente incorporar su CSV comparativo. Las tres ablaciones del target y peso de M3 están resumidas en el [README](README.md#evidencia-detrás-de-los-targets-y-los-pesos).
 
 Enero–junio ya se usó para analizar y seleccionar variantes. Para confirmar una mejora, fijar la variante y la regla de cupo antes de evaluar meses posteriores que todavía no hayan influido en la elección.
 
