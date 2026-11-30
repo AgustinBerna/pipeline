@@ -5,20 +5,25 @@ El control es M3 con stacking y retención del 20% de `CONTINUA` en el entrenami
 
 ## Qué evalúa cada experimento
 
-| Experimento | Qué compara | Punto del pipeline y pregunta |
-| --- | --- | --- |
-| `basal_b12` vs. `stack_b12` | Basal vs. stacking, cada uno con su propia optimización y regla de corte | Arquitectura completa. ¿Qué configuración da más ganancia con el modelo congelado o reentrenado? |
-| `n1_semillas` | Tres semillas y nuevas fracciones de muestreo en Nivel 1 vs. control 20% | Señales de riesgo. ¿Mejora la ganancia al cambiar cómo se generan los scores auxiliares? |
-| `n1_6m_lags` | Rama de seis meses con lags vs. `n1_semillas` | Features de Nivel 1. ¿Agrega valor incorporar historia a la rama larga? |
-| `n1_multiclase` | Rama larga multiclase vs. `n1_semillas` | Target de Nivel 1. ¿Separar las tres clases aporta una señal útil para el ranking de M3? |
-| `baja2` | `BAJA+2` exclusiva vs. target combinado en Nivel 1 | Target de Nivel 1. ¿Conviene que los modelos auxiliares se enfoquen solo en la baja a dos meses? Resultado comparativo pendiente. |
-| `m3_b2_exacto`, `m3_b2_sin_b1` | `BAJA+2` como única positiva, con `BAJA+1` negativa o excluida, vs. M3 combinado | Target de M3. ¿Mejora el ranking final al cambiar el tratamiento de `BAJA+1`? |
-| `m3_b2_peso3` | Peso 3× vs. 1,3952× para `BAJA+2` | Pesos de M3. ¿Aumenta la ganancia al darle más peso a esa clase? |
-| `m3_sampling_040` | Retener 40% vs. 20% de `CONTINUA` | Muestreo de M3. ¿Mejora la ganancia al usar más negativos? |
-| `m3_nulos_activas` | Features de nulos sobre columnas activas vs. control 20% | Feature engineering. ¿Mejora el ranking al ajustar el conteo de nulos por disponibilidad de columnas? |
-| `m3_junio_ffill`, `m3_ffill_rotas_100`, `m3_ffill_solo_estado` | Cada estrategia de reparación vs. control 20% | Calidad de datos en scoring. ¿Qué reparación recupera ganancia ante columnas rotas? |
-| Simulaciones de septiembre y octubre | Forward fill solo de estado vs. dejar las mismas columnas en `NaN`, con modelo y cupo fijos | Contingencia de scoring. ¿A partir de cuántas roturas mejora la reparación en las selecciones probadas? |
-| `m3_sin_stack` | M3 sin Nivel 1 ni variables de stacking vs. control 20% | Ablación de arquitectura. ¿Cuánto aportan las señales de stacking con los mismos hiperparámetros y al mismo cupo? Resultado comparativo pendiente. |
+El **control 20%** usa tres semillas (101, 202 y 303) y retiene el 20% de `CONTINUA` en M3. En Nivel 1 usa dos semillas (101 y 202) por rama, con una muestra compartida entre ellas. Retiene 15% de `CONTINUA` en la rama de seis meses y 30% en la de tres. En las comparaciones al mismo cupo, ambos rankings seleccionan el mismo número de clientes por mes.
+
+| Experimento | Referencia | Variante | Qué busca evaluar |
+| --- | --- | --- | --- |
+| `basal_b12` vs. `stack_b12` | Modelo basal sin stacking | Modelo con stacking. Ambos usan cinco semillas, con optimización y corte propios | Ganancia de las dos configuraciones completas en régimen congelado y reentrenado. |
+| `n1_semillas` | Control 20%. **2 semillas por rama**, con retención de **15% / 30%** en ramas de **6 / 3 meses** | **3 semillas por rama** (101, 202 y 303), con retención de **30% / 45%** y una muestra independiente por semilla. M3 conserva sus tres semillas y retención del 20% | Efecto conjunto de cambiar semillas y muestreo en Nivel 1. |
+| `n1_6m_lags` | `n1_semillas` con ambas ramas estáticas | Agrega lags solo a la rama larga. Conserva semillas y muestreo de la referencia | Aporte de la historia en la rama de seis meses. |
+| `n1_multiclase` | `n1_semillas` con rama larga binaria y ambas bajas positivas | Rama larga con tres clases. La rama corta sigue siendo binaria | Aporte de distinguir `BAJA+1` de `BAJA+2` en Nivel 1. |
+| `baja2` | Ambas bajas positivas en las dos ramas del Nivel 1 | Solo `BAJA+2` positiva en ambas ramas. `BAJA+1` queda como negativa. M3 conserva el target combinado | Efecto de enfocar los auxiliares en la baja a dos meses. Resultado pendiente. |
+| `m3_b2_exacto` | M3 con ambas bajas positivas y peso de 1,3952× para `BAJA+2` | Solo `BAJA+2` positiva. `BAJA+1` queda como negativa con peso ajustado. Nivel 1 combinado | Efecto de tratar `BAJA+1` como negativa en M3. |
+| `m3_b2_sin_b1` | M3 con ambas bajas positivas y peso de 1,3952× para `BAJA+2` | Solo `BAJA+2` positiva. Se excluye `BAJA+1` del entrenamiento de M3. Nivel 1 combinado | Efecto de excluir `BAJA+1` de M3. |
+| `m3_b2_peso3` | M3 combinado con peso de 1,3952× para `BAJA+2` | Mismo target y Nivel 1. Peso de 3× para `BAJA+2` | Efecto de subir solo el peso de `BAJA+2`. |
+| `m3_sampling_040` | Control con **20%** de `CONTINUA` en M3 | **40%** de `CONTINUA` en M3. Nivel 1 igual al control | Aporte de usar más negativos en M3. |
+| `m3_nulos_activas` | Control 20% con las variables de nulos originales | Fracción de nulos sobre columnas activas y cambio respecto al mes previo sobre columnas activas en ambos | Aporte de ajustar el conteo de nulos por disponibilidad. |
+| `m3_junio_ffill` | Control 20% con columnas rotas en `NaN` | Rellena desde el mes anterior solo en junio de 2020 | Ganancia recuperada en el mes con 47 rotas. |
+| `m3_ffill_rotas_100` | Control 20% con columnas rotas en `NaN` | Rellena las columnas rotas totalmente ausentes, nulas o en cero con valores del mismo cliente en el mes anterior | Ganancia acumulada al aplicar esa reparación durante la corrida. |
+| `m3_ffill_solo_estado` | Control 20% con columnas rotas en `NaN` | Rellena niveles de las mismas columnas elegibles y deja en `NaN` las variaciones afectadas | Si recuperar niveles mejora el ranking sin calcular variaciones sobre valores rellenados. |
+| Simulaciones de septiembre y octubre | Columnas elegidas en `NaN` | Las mismas columnas con forward fill solo de estado. Modelo fijo y 4.386 contactos en ambos tratamientos | Cuánto depende la mejora de la cantidad y selección de columnas rotas. |
+| `m3_sin_stack` | Control 20% con Nivel 1 y 39 variables de stacking | Omite el Nivel 1 y sus 39 variables. Conserva target, hiperparámetros, semillas y muestreo de M3 | Aporte de las señales al mismo cupo y tiempo necesario para generarlas. Resultado pendiente. |
 
 ## Evidencia detrás de los targets y los pesos
 
