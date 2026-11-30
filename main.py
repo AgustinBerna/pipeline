@@ -187,6 +187,12 @@ def cmd_entrenar_base(ruta_dataset: str):
             X_fe = features.construir_features_mes(fuente_corr, spec, mes_ref, cache_pct=cache_pct)
             X_ref = pd.concat([X_fe, stacking.construir_features_stack(mes_ref, X_fe.index)], axis=1)
         prob = mod_ref.predecir(X_ref)
+        if mes_ref in (201910, 201911, 201912):
+            temporal = dir_rankings / f"{mes_ref}.csv.tmp"
+            pd.DataFrame({cfg.ID_COL: X_ref.index, "probabilidad": prob}).to_csv(
+                temporal, index=False,
+            )
+            temporal.replace(dir_rankings / f"{mes_ref}.csv")
         if mes_ref <= ultimo_con_target:
             clase_ref = clases_2019[mes_ref].reindex(X_ref.index)
             ok = clase_ref.notna().to_numpy()
@@ -198,10 +204,6 @@ def cmd_entrenar_base(ruta_dataset: str):
             if mes_ref == ultimo_con_target:
                 auc_ref_2019 = metricas["auc"]
             print(f"   Referencia OOT {mes_ref}: AUC={metricas['auc']} | GanOpt={metricas['gan_opt_M']}M | Corte={metricas['frac_opt']:.2%}")
-        else:
-            pd.DataFrame({cfg.ID_COL: X_ref.index, "probabilidad": prob}).to_csv(
-                dir_rankings / f"{mes_ref}.csv", index=False
-            )
 
     # 9) Entrenar M3 con las etiquetas maduras de 2019.
     carpeta_mods = cfg.ESTADO_DIR / "modelos"

@@ -149,7 +149,7 @@ PY
 comparar() {
   python3 "$REPO/exp_senales.py" comparar "$CONTROL" "$WORK/exp_$1" \
     --salida "$RESUMEN/$1.csv"
-  gcloud storage cp "$RESUMEN/$1.csv" "$REMOTO/resultados/$1.csv"
+  gcloud storage cp "$RESUMEN/$1.csv" "$RESUMEN/${1}_cierre_2019.csv" "$REMOTO/resultados/"
 }
 
 if [[ -n "$CONTROL_020_DIR" && -d "$CONTROL_020_DIR" ]]; then

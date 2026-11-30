@@ -82,6 +82,98 @@ def construir_senales(mes, ids):
     }, index=ids)
 
 
+MESES_CIERRE_2019 = (201910, 201911, 201912)
+
+
+def comparar_cierre_2019(control, nuevas, salida):
+    """Evalúa los rankings OOT de 2019 sin sumarlos al resultado operativo de 2020."""
+    carpetas = (control / "estado", nuevas / "estado")
+    bundle_path = carpetas[0] / "bundle.json"
+    bundle = json.loads(bundle_path.read_text(encoding="utf-8")) if bundle_path.is_file() else {}
+    cortes = bundle.get("cortes_calibracion", [])
+    cortes_por_mes = {int(c["mes"]): c for c in cortes}
+    filas = []
+    for mes in MESES_CIERRE_2019:
+        rutas = [estado / "rankings_calibracion" / f"{mes}.csv" for estado in carpetas]
+        fotos = [carpetas[0] / "historia" / f"{datos.mes_menos(mes, -k)}.parquet"
+                 for k in (1, 2)]
+        faltantes = [str(p) for p in [*rutas, *fotos] if not p.is_file()]
+        if faltantes:
+            print(f"Cierre {mes} pendiente; faltan: {', '.join(faltantes)}")
+            continue
+
+        rankings = [pd.read_csv(p, usecols=[cfg.ID_COL, "probabilidad"])
+                    .sort_values("probabilidad", ascending=False, kind="stable") for p in rutas]
+        ids = [pd.Index(r[cfg.ID_COL]) for r in rankings]
+        if (not all(len(i) and i.is_unique and not i.hasnans for i in ids)
+                or set(ids[0]) != set(ids[1])):
+            raise ValueError(f"Carteras históricas distintas o inválidas en {mes}")
+        if not all(np.isfinite(r["probabilidad"]).all() for r in rankings):
+            raise ValueError(f"Scores históricos inválidos en {mes}")
+
+        presencia = []
+        for ruta in fotos:
+            foto = pd.read_parquet(ruta, columns=[cfg.ID_COL])[cfg.ID_COL]
+            if foto.empty or not foto.is_unique or foto.isna().any():
+                raise ValueError(f"Foto histórica inválida: {ruta}")
+            presencia.append(set(foto))
+
+        n = cortes_por_mes.get(mes, {}).get("n_simulado")
+        if n is None:
+            # Octubre no tiene campaña previa. Reconstruir el cupo histórico del
+            # control únicamente con cortes que ya habían madurado en ese cierre.
+            if not bundle:
+                print(f"Cierre {mes} pendiente; falta {bundle_path} para reconstruir el cupo")
+                continue
+            frac = monitoreo.elegir_fraccion_corte(
+                cortes, bundle["frac_inicial"], mes_actual=mes,
+            )
+            n = int(round(frac * len(ids[0])))
+            fuente_n = "regla_historica_control"
+        else:
+            n = int(n)
+            fuente_n = "cupo_simulado_control"
+        if not 0 <= n <= len(ids[0]):
+            raise ValueError(f"Cupo histórico inválido en {mes}: {n}")
+
+        fila = dict(bloque="cierre_2019", mes=mes, N=n, fuente_N=fuente_n)
+        for etiqueta, ranking, cartera in zip(("control", "nuevas"), rankings, ids):
+            b1 = ~cartera.isin(presencia[0])
+            b2 = ~b1 & ~cartera.isin(presencia[1])
+            seleccion = np.arange(len(cartera)) < n
+            metricas = monitoreo.calcular_metricas_reales(
+                b2, ranking["probabilidad"].to_numpy(), seleccion,
+            )
+            aciertos = int(b2[:n].sum())
+            ganancia = aciertos * cfg.GANANCIA_ACIERTO - (n - aciertos) * cfg.COSTO_ESTIMULO
+            fila.update({
+                f"baja1_{etiqueta}": int(b1[:n].sum()),
+                f"baja2_{etiqueta}": aciertos,
+                f"baja1_total_{etiqueta}": int(b1.sum()),
+                f"baja2_total_{etiqueta}": metricas["n_baja2"],
+                f"auc_{etiqueta}": metricas["auc"],
+                f"gan_{etiqueta}_M": ganancia / 1e6,
+                f"gan_opt_{etiqueta}_M": metricas["gan_opt_M"],
+            })
+        fila["delta_M"] = ((fila["baja2_nuevas"] - fila["baja2_control"])
+                           * (cfg.GANANCIA_ACIERTO + cfg.COSTO_ESTIMULO) / 1e6)
+        filas.append(fila)
+
+    columnas = ["bloque", "mes", "N", "fuente_N"] + [
+        f"{campo.format(etiqueta)}" for etiqueta in ("control", "nuevas") for campo in (
+            "baja1_{}", "baja2_{}", "baja1_total_{}", "baja2_total_{}", "auc_{}",
+            "gan_{}_M", "gan_opt_{}_M",
+        )
+    ] + ["delta_M"]
+    resultado = pd.DataFrame(filas, columns=columnas)
+    archivo = salida.with_name(f"{salida.stem}_cierre_2019.csv")
+    resultado.to_csv(archivo, index=False)
+    if not resultado.empty:
+        print("\nCierre 2019 (fuera del acumulado enero–junio 2020):")
+        print(resultado.to_string(index=False))
+    print(f"CSV complementario: {archivo}")
+
+
 def comparar(control, nuevas, salida):
     filas = []
     for mes in range(202001, 202007):
@@ -162,6 +254,7 @@ def comparar(control, nuevas, salida):
     print(f"BAJA+1 evitadas en el top N: {evitadas:+d}")
     print(f"AUC medio BAJA+2 vs. BAJA+1: control={resultado.auc_b2_vs_b1_control.mean():.4f}, "
           f"variante={resultado.auc_b2_vs_b1_nuevas.mean():.4f}")
+    comparar_cierre_2019(control, nuevas, salida)
 
 
 def cargar_config_n1(ruta):
