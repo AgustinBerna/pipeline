@@ -45,3 +45,7 @@ Se incorporó `bo_resultados.json`, sin cambios respecto del archivo compartido.
 - La pantalla de carga y progreso es una propuesta, todavía sin implementar.
 
 AUC adversarial y calibración son ampliaciones opcionales. Los warnings de pandas observados al copiar frames fragmentados y leer columnas de motivos con valores vacíos no impidieron la validación ni la publicación; se conservan en los logs, sin ocultarlos.
+
+## Guía visual del pipeline
+
+Se verificó en navegador la nueva explicación de Detalle técnico: diagrama de seis pasos a 1365 px y tarjetas equivalentes a 390 px, sin desborde horizontal ni errores de JavaScript. Se comprobó la apertura del detalle de modelos y etiquetas. La prueba existente de generación y escape del reporte pasó (1 prueba, 1,33 s). Se regeneraron los reportes de los dos entornos reales y el HTML portátil, verificando que modelos, historial y estado permanecen intactos. El benchmark de tiempos anterior corresponde al código registrado en su evidencia; este cambio solo agrega contenido al reporte y no vuelve a medir el pipeline completo.

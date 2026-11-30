@@ -45,6 +45,7 @@ def generar_reportes(historial, meses_excluidos, bundle=None):
                           causal_ok=bundle.get('causal_ok'), demo=bundle.get('demo', False),
                           validacion_muestra=bundle.get('validacion_muestra'),
                           politica=cfg.POLITICA_RECALIBRACION, limite=cfg.LIMITE_TIEMPO_SEG,
+                          max_rotas_train=cfg.MAX_ROTAS_PARA_TRAIN,
                           alertas=preparar_alertas(hist, eventos, demo=bundle.get('demo', False)),
                           catalogo_alertas=catalogo_alertas(),
                           imp_base=bundle.get('imp_base', {}),

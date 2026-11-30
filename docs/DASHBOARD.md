@@ -7,7 +7,7 @@ El reporte se reorganizó por público para que cada persona encuentre lo que ne
 | **Negocio** | Cartera y contactos del mes, resultados de campañas evaluables, ganancia y distribución por segmentos. |
 | **Marketing** | Cupo de campaña, distribución de scores, prioridades y explicación de los campos del CSV. |
 | **Alertas** | Qué pasó, qué efecto tuvo, qué hizo automáticamente el pipeline y qué debe revisar el operador. Los ejemplos están separados de los incidentes reales. |
-| **Detalle técnico** | Evolución y comparación del recalibrado y el congelado al mismo cupo, curvas de ganancia, métricas, drift y tiempos. |
+| **Detalle técnico** | Explicación del pipeline con un diagrama de seis pasos y decisiones ante fallas. Evolución y comparación del recalibrado y el congelado al mismo cupo, curvas de ganancia, métricas, drift y tiempos. |
 
 ## Captura de la solapa Negocio
 
@@ -27,3 +27,5 @@ En la carpeta local entregada:
 Conservar `tiempos.js` junto al HTML. Los reportes se generan localmente; clonar el repositorio no descarga los datos, modelos ni las salidas de la corrida.
 
 La pantalla para cargar un CSV y seguir los pasos en vivo está [propuesta por separado](PROPUESTA_INTERFAZ.md); aún no está implementada.
+
+El diagrama aparece al comienzo de Detalle técnico. Explica validación, corrección de calidad, evaluación de T−2, modelos, selección de contactos y publicación. En pantallas pequeñas se adapta a una secuencia de tarjetas con el mismo contenido. Es una guía del funcionamiento; la pantalla de progreso en vivo sigue siendo una propuesta.
