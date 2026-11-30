@@ -2,6 +2,8 @@
 
 El modelo productivo es **M3 (`stack_v2`)**. Genera un ranking mensual de riesgo y marca el top `N` para la campaña. El entrenamiento base usa las fotos de enero a diciembre de 2019 y etiquetas maduras hasta octubre.
 
+Resultados y decisiones de la rama experimental en [Experimentos de señales y calidad](EXPERIMENTOS.md).
+
 ## Cómo se construye el M3 actual
 
 | Decisión | Implementación |
