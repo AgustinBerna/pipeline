@@ -35,6 +35,8 @@ El AUC de la última columna promedia los seis AUC mensuales calculados únicame
 
 **Otras decisiones.** Se conserva el 20% de `CONTINUA` porque al subir a 40% la ganancia cayó **1,10 M** al mismo cupo en enero–junio. El pipeline usa percentiles monetarios mensuales junto con montos nominales. La evidencia reunida aquí no incluye una comparación controlada con deflactación por IPC. Los resultados de semillas, lags, nulos y forward fill están en [Experimentos de señales y calidad](EXPERIMENTOS.md).
 
+**Reparación de variables rotas.** El forward fill solo de estado ganó **12,10 M** al mismo cupo y **6,98 M** con su cupo operativo frente al control 20% entre enero y junio de 2020. En junio, con 47 rotas, sumó **8,80 M**. Sigue siendo una variante experimental de scoring. [Detalle](EXPERIMENTOS.md#forward-fill-solo-de-estado).
+
 ## Cómo se generan las señales de riesgo del stacking
 
 M3 usa **dos LightGBM de primer nivel** para resumir la foto bancaria de cada cliente. Ambos reciben las variables originales corregidas, variables de negocio y percentiles del propio mes. Entrenan con `BAJA+1 + BAJA+2` como positivos y promedian dos semillas. La rama de **hasta 6 meses elegibles** aporta una referencia más larga y la de **hasta 3 meses elegibles** responde a cambios recientes.
