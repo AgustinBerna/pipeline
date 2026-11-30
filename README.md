@@ -16,46 +16,6 @@ Resultados y decisiones de la rama experimental en [Experimentos de señales y c
 | **Sampling** | Se mantienen todos los positivos y el modelo final muestrea aproximadamente **25% de `CONTINUA` por semilla**. Promedia las predicciones de **cinco semillas**: `101, 202, 303, 404, 505`. El primer nivel usa dos semillas por rama y conserva aproximadamente **15%** de `CONTINUA` en la ventana de 6 meses y **30%** en la de 3 meses. El scoring incluye a toda la cartera del mes. |
 | **Búsqueda de hiperparámetros** | La BO original del M3 final usó **100 trials de Optuna**, maximizó el AUC promedio de `BAJA+2` en agosto y octubre de 2019 y usó aproximadamente **15% de `CONTINUA`** en entrenamiento. Buscó, entre otros, complejidad, regularización, rondas, decaimiento temporal y el peso de `BAJA+2`. El M3 actual reutiliza los parámetros ganadores de esa búsqueda, con **475 rondas y hasta 12 meses elegibles**. **Optuna no se ejecuta en producción.** Las configuraciones de las dos ramas de nivel 1 son fijas. |
 
-## Qué evalúa cada experimento
-
-| Experimento | Qué compara | Punto del pipeline y pregunta |
-| --- | --- | --- |
-| `basal_b12` vs. `stack_b12` | Basal vs. stacking, cada uno con su propia optimización y regla de corte | Arquitectura completa. ¿Qué configuración da más ganancia con el modelo congelado o reentrenado? |
-| `n1_semillas` | Tres semillas y nuevas fracciones de muestreo en Nivel 1 vs. control 20% | Señales de riesgo. ¿Mejora la ganancia al cambiar cómo se generan los scores auxiliares? |
-| `n1_6m_lags` | Rama de seis meses con lags vs. `n1_semillas` | Features de Nivel 1. ¿Agrega valor incorporar historia a la rama larga? |
-| `n1_multiclase` | Rama larga multiclase vs. `n1_semillas` | Target de Nivel 1. ¿Separar las tres clases aporta una señal útil para el ranking de M3? |
-| `baja2` | `BAJA+2` exclusiva vs. target combinado en Nivel 1 | Target de Nivel 1. ¿Conviene que los modelos auxiliares se enfoquen solo en la baja a dos meses? Resultado comparativo pendiente. |
-| `m3_b2_exacto`, `m3_b2_sin_b1` | `BAJA+2` como única positiva, con `BAJA+1` negativa o excluida, vs. M3 combinado | Target de M3. ¿Mejora el ranking final al cambiar el tratamiento de `BAJA+1`? |
-| `m3_b2_peso3` | Peso 3× vs. 1,3952× para `BAJA+2` | Pesos de M3. ¿Aumenta la ganancia al darle más peso a esa clase? |
-| `m3_sampling_040` | Retener 40% vs. 20% de `CONTINUA` | Muestreo de M3. ¿Mejora la ganancia al usar más negativos? |
-| `m3_nulos_activas` | Features de nulos sobre columnas activas vs. control 20% | Feature engineering. ¿Mejora el ranking al ajustar el conteo de nulos por disponibilidad de columnas? |
-| `m3_junio_ffill`, `m3_ffill_rotas_100`, `m3_ffill_solo_estado` | Cada estrategia de reparación vs. control 20% | Calidad de datos en scoring. ¿Qué reparación recupera ganancia ante columnas rotas? |
-| Simulaciones de septiembre y octubre | Forward fill solo de estado vs. dejar las mismas columnas en `NaN`, con modelo y cupo fijos | Contingencia de scoring. ¿A partir de cuántas roturas mejora la reparación en las selecciones probadas? |
-| `m3_sin_stack` | M3 sin Nivel 1 ni variables de stacking vs. control 20% | Ablación de arquitectura. ¿Cuánto aportan las señales de stacking con los mismos hiperparámetros y al mismo cupo? Resultado comparativo pendiente. |
-
-[Resultados y detalle del protocolo](EXPERIMENTOS.md).
-
-## Evidencia detrás de los targets y los pesos
-
-**Nivel 1.** Las dos ramas conservan el target binario combinado `BAJA+1 + BAJA+2` para construir una señal general de riesgo. En enero de 2020, la rama larga del control ordenó `BAJA+2` por encima de `CONTINUA` con AUC **0,9371**, y `BAJA+1` por encima de `CONTINUA` con AUC **0,9598**. La separación entre las dos bajas fue más débil (AUC **0,5844** con `BAJA+1` como positivo). La rama multiclase se probó para aportar esa distinción. Frente a `n1_semillas`, perdió **4,40 M** de enero a junio de 2020 al mismo cupo, pese a mejorar levemente el AUC global de octubre. La variante `baja2` aísla el target exclusivo en Nivel 1. Falta incorporar su CSV comparativo para cuantificar su efecto.
-
-**Nivel 2 (M3).** El control entrena con ambas bajas como positivas y pondera más a `BAJA+2`. Las ablaciones siguientes mantienen las señales combinadas de Nivel 1. Cada fila compara la variante contra el control combinado en los seis meses de enero a junio de 2020.
-
-| Variante de M3 | Cambio | Δ ganancia al mismo N | Δ ganancia con cupo propio de la variante | BAJA+1 evitadas al mismo N | AUC BAJA+2 vs. BAJA+1 |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Control combinado | Peso de `BAJA+2` de 1,3952× | — | — | — | 0,4105 |
-| [`m3_b2_exacto`](resultados/ablaciones_m3/m3_b2_exacto.csv) | Solo `BAJA+2` positiva. `BAJA+1` queda como negativa con peso ajustado por el muestreo | −35,20 M | −8,33 M | 62 | 0,4528 |
-| [`m3_b2_sin_b1`](resultados/ablaciones_m3/m3_b2_sin_b1.csv) | Excluye `BAJA+1` del entrenamiento | −15,40 M | −9,57 M | 44 | 0,4340 |
-| [`m3_b2_peso3`](resultados/ablaciones_m3/m3_b2_peso3.csv) | Conserva ambas bajas positivas y sube el peso de `BAJA+2` a 3× | −2,20 M | −1,57 M | 19 | 0,4162 |
-
-El AUC de la última columna promedia los seis AUC mensuales calculados únicamente entre las dos bajas, con `BAJA+2` como positivo. Las tres alternativas mejoraron esa métrica y dejaron menos `BAJA+1` en el top N. Las tres perdieron ganancia, incluso con sus cupos operativos. Eso respalda mantener el target combinado y el peso vigente entre las configuraciones probadas.
-
-**Origen del peso 1,3952×.** Salió del trial **67 de 100** de Optuna para `M3_stack_v2`, con valor exacto **1,395211705451931** y AUC medio **0,92056** para `BAJA+2`. El peso por fila se optimizó conjuntamente con rondas, regularización, decaimiento temporal y otros parámetros. Se fija para los reentrenamientos mensuales. La comparación con 3× mide un cambio aislado de peso. Agosto y octubre de 2019 participaron en la selección del trial, por lo que octubre es validación para esa BO original.
-
-**Otras decisiones.** Se conserva el 20% de `CONTINUA` porque al subir a 40% la ganancia cayó **1,10 M** al mismo cupo en enero–junio. El pipeline usa percentiles monetarios mensuales junto con montos nominales. La evidencia reunida aquí no incluye una comparación controlada con deflactación por IPC. Los resultados de semillas, lags, nulos y forward fill están en [Experimentos de señales y calidad](EXPERIMENTOS.md).
-
-**Reparación de variables rotas.** El forward fill solo de estado ganó **12,10 M** al mismo cupo y **6,98 M** con su cupo operativo frente al control 20% entre enero y junio de 2020. En junio, con 47 rotas, sumó **8,80 M**. En las simulaciones de septiembre y octubre de 2019, ganó los **36 pares** con **20 o más rotas** al mismo cupo. Ese nivel queda como gatillo candidato de scoring. [Detalle](EXPERIMENTOS.md#simulación-de-roturas-en-septiembre-y-octubre-de-2019).
-
 ## Cómo se generan las señales de riesgo del stacking
 
 M3 usa **dos LightGBM de primer nivel** para resumir la foto bancaria de cada cliente. Ambos reciben las variables originales corregidas, variables de negocio y percentiles del propio mes. Entrenan con `BAJA+1 + BAJA+2` como positivos y promedian dos semillas. La rama de **hasta 6 meses elegibles** aporta una referencia más larga y la de **hasta 3 meses elegibles** responde a cambios recientes.
