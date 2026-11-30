@@ -12,12 +12,30 @@ Esta reconstrucción supone que cada archivo es una foto completa del universo e
 
 La implementación actual usa `BAJA+1 + BAJA+2` como positivos. M3 asigna peso `1.395211705451931` a BAJA+2 frente a 1 para BAJA+1 del mismo mes, además del decaimiento temporal. No se cambió esa estrategia en esta mejora. Los auxiliares también usan ambos positivos, sin ese peso adicional.
 
-El README anterior atribuye los hiperparámetros a una búsqueda Optuna de 100 trials validada en agosto y octubre de 2019. Los archivos de trials originales no están incluidos en la evidencia revisada: la procedencia está reportada por el equipo, no reproducida aquí.
+El equipo confirmó que `peso_b2` se incluyó como hiperparámetro de Optuna. El [archivo de resultados compartido](evidencia/bo_resultados.json), incorporado el 30 de noviembre de 2026, registra para `M3_stack_v2`:
+
+| Dato del resumen de búsqueda | Valor |
+| --- | ---: |
+| Cantidad de trials reportada | 100 |
+| Trial ganador | 67 |
+| `peso_b2` elegido | 1.395211705451931 |
+| Rondas | 475 |
+| Decaimiento temporal | 0.9719384711523942 |
+| Mejor AUC reportado (`best_auc_bo`) | 0.9205625978993657 |
+| AUC de referencia reportado (`default_auc_bo`) | 0.9185943876206761 |
+
+Se verificó la coincidencia exacta de los nueve hiperparámetros LightGBM incluidos, las rondas, el decaimiento y el peso con `CFG_STACK_V2` en `config.py`. La fracción inicial `frac_2019` también coincide con `FRAC_CORTE_DEFAULT`. Por tanto, **el peso aproximado de 1,40 proviene de la configuración ganadora de la búsqueda**, ya utilizada en producción; no se eligió en esta mejora.
+
+La diferencia de AUC corresponde a la configuración completa: la búsqueda optimizó varios hiperparámetros a la vez. El JSON no identifica los parámetros de la referencia `default`, por lo que **no demuestra por separado la mejora atribuible al peso ni compara target combinado contra solo BAJA+2**.
+
+El archivo contiene el ganador y los tres mejores trials de cada estrategia (`M1_basal_b12`, `M2_fe_b12` y `M3_stack_v2`), no los 100 trials completos ni el código de la búsqueda. M1/M2 son comparadores experimentales, no los dos auxiliares del stacking. Los meses de validación agosto/octubre de 2019 y el muestreo aproximado del 15% proceden de la documentación previa del equipo: el JSON no permite verificar esos cortes ni reproducir el experimento. No se volvió a ejecutar Optuna.
+
+La copia se conserva sin modificaciones; SHA-256: `459dcad907f9f17810bf7e6cbc5efdc2e4de047bfcd161973b47ea6638cf4767`.
 
 | Comparación necesaria | Estado |
 | --- | --- |
 | Solo BAJA+2 vs. BAJA+1+BAJA+2 con pesos iguales | Pendiente: faltan resultados comparables. |
-| Combinado sin peso vs. combinado con peso 1,3952 | Pendiente: faltan resultados comparables. |
+| Combinado sin peso vs. combinado con peso 1,3952 | La procedencia del peso está respaldada por el JSON de Optuna. Sigue pendiente una comparación que cambie solo el peso para aislar su efecto. |
 | Producción con 20% de negativos vs. referencia con 15% | Pendiente de experimento controlado; el benchmark operativo usa 20% y no compara ambas fracciones. |
 | Recalibrado vs. stack totalmente congelado | Comparado con cartera completa, mismos meses y cupo. Ver benchmark y evidencia agregada; no se retocaron estrategias con 2020. |
 

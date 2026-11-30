@@ -9,6 +9,7 @@ Código y documentación para revisión en la rama `codex/robustez-reporte`. La 
 - [Operación y recuperación ante errores](docs/OPERACION.md).
 - [Pruebas realizadas](docs/VALIDACION.md).
 - [Alertas y ejemplos](docs/ALERTAS.md).
+- [Ejemplo del dashboard rehecho por público](docs/DASHBOARD.md).
 - [Propuesta de pantalla para cargar el CSV](docs/PROPUESTA_INTERFAZ.md).
 
 ## Resultados guardados en esta computadora
@@ -55,4 +56,4 @@ PROD_HILOS=4 .venv/bin/python -m pytest -q
 
 El entorno local ya preparado usa `uv` y no incluye `pip`; no necesita reinstalarse. La nueva versión de estado requiere inicializar desde 2019 si se parte de un clon vacío. La preparación ya está hecha en `benchmark_completo/` en esta computadora.
 
-La exclusión por importancia sigue en observación. La evidencia de target/peso e IPC continúa pendiente; ver [decisiones de modelado](docs/EVIDENCIA.md). La interfaz de carga es una propuesta para el equipo.
+La exclusión por importancia sigue en observación. Se incorporó el resultado de Optuna que respalda la procedencia del peso 1,3952. Siguen pendientes la comparación controlada de targets, aislar el efecto del peso y revisar el código/corte de IPC; ver [decisiones de modelado](docs/EVIDENCIA.md). La interfaz de carga es una propuesta para el equipo.

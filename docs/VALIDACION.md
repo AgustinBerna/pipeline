@@ -34,9 +34,13 @@ El HTML, CSS, JavaScript y SVG funcionan localmente. Conservar `tiempos.js` junt
 
 `demo/` usa datos sintéticos, incluido un fallo simulado de entrenamiento. `validacion_local/` usa una muestra reproducible por ID (módulo 31), de enero–agosto, con 4.586–5.008 clientes/mes. `validacion_local_recepcion/` probó septiembre de esa muestra en 21,411 s desde recepción. Esos tiempos no se usan como evidencia de escala completa; se conservan separados para diagnóstico.
 
+## Evidencia adicional, 30 de noviembre de 2026
+
+Se incorporó `bo_resultados.json`, sin cambios respecto del archivo compartido. Sus nueve parámetros LightGBM para M3, rondas, decaimiento, peso BAJA+2 y fracción inicial coinciden exactamente con la configuración vigente. Se añadió una captura del dashboard de cartera completa, ya revisado en navegador. Esta actualización modifica documentación y evidencia; conserva el código y los modelos de la medición anterior.
+
 ## Pendientes
 
-- Evidencia experimental comparable sobre target combinado y peso 1,3952; revisar código y cortes del resumen IPC encontrado.
+- Comparación controlada de targets y del efecto aislado del peso; el JSON de Optuna ya respalda la procedencia de 1,3952. Verificar el código/cortes de la búsqueda y del resumen IPC encontrado.
 - Validar en 2019 el umbral que activaría la exclusión por importancia; hoy permanece en observación.
 - La pantalla de carga y progreso es una propuesta, todavía sin implementar.
 
