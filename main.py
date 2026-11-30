@@ -75,23 +75,18 @@ def _preparar_fuente_corregida(meses: list[int], bundle: dict, imp_base: dict | 
     refs_2019 = bundle.get("refs_calidad_2019", {})
     raw = datos.cargar_historia(meses)
     fuente_corr, chequeos = {}, {}
-    prev, mes_prev = None, None
+    prev, previo_modelo, mes_prev = None, None, None
     for m in sorted(raw):
         df_m = calidad.normalizar_fechas(raw[m], spec["fechas"])
         ch = calidad.chequear_mes(df_m, refs_2019.get(str(m), ref_cal), spec["base"], mes=m, prev=prev, imp_base=imp_base)
         df_c = calidad.corregir_mes(df_m, ch, spec["base"])
-        foto_modelo = df_c
-        if m == calidad.MES_FFILL_ROTAS and ch["rotas"]:
-            origen = datos.mes_menos(m, 1)
-            if mes_prev == origen:
-                foto_modelo, relleno = calidad.rellenar_rotas_desde_anterior(df_c, prev, ch["rotas"])
-                ch["ffill_rotas"] = {"mes_origen": origen, **relleno}
-            else:
-                ch["ffill_rotas"] = {"mes_origen": origen, "motivo": "falta la foto anterior"}
+        foto_modelo = calidad.aplicar_ffill_de_rotas(
+            df_m, df_c, ch, m, mes_prev, prev, previo_modelo,
+        )
         fuente_corr[m] = foto_modelo
         chequeos[m] = ch
         # La detección del mes siguiente conserva la foto corregida sin imputar.
-        prev, mes_prev = df_c, m
+        prev, previo_modelo, mes_prev = df_c, foto_modelo, m
     return fuente_corr, chequeos
 
 
@@ -133,7 +128,7 @@ def cmd_entrenar_base(ruta_dataset: str):
 
     # 3) Chequeos y correcciones causales en 2019
     fuente_corr, meses_rotos = {}, []
-    prev = None
+    prev, previo_modelo, mes_prev = None, None, None
     refs_2019 = {}
     frames_previos = []
     for m in sorted(norm_2019):
@@ -141,10 +136,13 @@ def cmd_entrenar_base(ruta_dataset: str):
         refs_2019[str(m)] = ref_m
         frames_previos.append(norm_2019[m])
         ch = calidad.chequear_mes(norm_2019[m], ref_m, spec["base"], mes=m, prev=prev)
-        fuente_corr[m] = calidad.corregir_mes(norm_2019[m], ch, spec["base"])
+        corregida = calidad.corregir_mes(norm_2019[m], ch, spec["base"])
+        fuente_corr[m] = calidad.aplicar_ffill_de_rotas(
+            norm_2019[m], corregida, ch, m, mes_prev, prev, previo_modelo,
+        )
         if ch["excluir_de_train"]:
             meses_rotos.append(m)
-        prev = fuente_corr[m]
+        prev, previo_modelo, mes_prev = corregida, fuente_corr[m], m
     _escribir_json(cfg.ESTADO_DIR / "meses_rotos.json", sorted(set(meses_rotos)))
 
     # 4) Clases estrictamente causales a diciembre 2019 (201911 y 201912 quedan NaN)

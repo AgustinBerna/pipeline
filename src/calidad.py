@@ -25,6 +25,7 @@ Si queres cambiar algo:
 import numpy as np
 import pandas as pd
 import config as cfg
+from src.datos import mes_menos
 
 
 def columnas_fecha(columnas: list[str]) -> list[str]:
@@ -177,6 +178,7 @@ def corregir_mes(df: pd.DataFrame, chequeo: dict, cols_base: list[str]) -> pd.Da
 
 # Activado solo por la ablación de junio; la política normal conserva los NaN.
 MES_FFILL_ROTAS = None
+FFILL_ROTAS_100 = False
 
 
 def rellenar_rotas_desde_anterior(df, anterior, rotas):
@@ -196,3 +198,26 @@ def rellenar_rotas_desde_anterior(df, anterior, rotas):
     salida = df.copy()
     salida[columnas] = df[columnas].fillna(previo)
     return salida, auditoria
+
+
+def aplicar_ffill_de_rotas(original, corregida, chequeo, mes, mes_prev,
+                           previo_calidad, previo_modelo):
+    """Aplica la variante experimental sin cambiar el chequeo de calidad."""
+    if FFILL_ROTAS_100:
+        rotas = [c for c in chequeo["rotas"] if c not in original.columns
+                 or original[c].isna().all() or original[c].eq(0).fillna(False).all()]
+        anterior = previo_modelo
+    elif mes == MES_FFILL_ROTAS:
+        rotas = chequeo["rotas"]
+        anterior = previo_calidad
+    else:
+        return corregida
+    if not rotas:
+        return corregida
+    origen = mes_menos(mes, 1)
+    if mes_prev != origen:
+        chequeo["ffill_rotas"] = {"mes_origen": origen, "motivo": "falta la foto anterior"}
+        return corregida
+    salida, relleno = rellenar_rotas_desde_anterior(corregida, anterior, rotas)
+    chequeo["ffill_rotas"] = {"mes_origen": origen, **relleno}
+    return salida
