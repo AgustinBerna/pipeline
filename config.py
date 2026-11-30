@@ -39,22 +39,17 @@ PROB_EQUILIBRIO = COSTO_ESTIMULO / (GANANCIA_ACIERTO + COSTO_ESTIMULO)  # ~0.025
 LIMITE_TIEMPO_SEG = 15 * 60           # Limite maximo consigna: 15 minutos por mes
 
 # ------------------------------------------------------------------------------
-# 3. RECURSOS, PARALELISMO (3 MODELOS EN PARALELO) Y SUBMUESTREO
+# 3. RECURSOS Y SUBMUESTREO
 # ------------------------------------------------------------------------------
 NUM_HILOS = int(os.environ.get("PROD_HILOS", os.cpu_count() or 4))
 
-# Los 3 modelos (stack_v2, stack_corto, fe_recal) entrenan EN PARALELO compartiendo
-# matrices en memoria (LightGBM libera el GIL en C++). En 12 vCPU: 3 x 4 hilos = 12 vCPU
-# -> los 3 juntos tardan ~6-8 minutos en total cuando recalibra, y ~25 seg cuando solo scorea.
-EJECUTAR_MODELOS_EN_PARALELO = True
-MAX_WORKERS_PARALELO = 3
+# Entrenamientos secuenciales; LightGBM usa NUM_HILOS. Medir tiempos en el equipo final.
 
 FRAC_CONTINUA_M3 = 0.20               # Negativos por semilla en el modelo final M3.
-FRAC_CONTINUA_TRAIN = 0.15            # Negativos en train largo (12m); BAJA+1 y BAJA+2 siempre 100%
-FRAC_CONTINUA_CORTO = 0.30            # Negativos en train corto (5m)
+FRAC_CONTINUA_TRAIN = 0.15            # Negativos en auxiliar largo (6m); BAJA+1 y BAJA+2 siempre 100%
+FRAC_CONTINUA_CORTO = 0.30            # Negativos en auxiliar corto (3m)
 
 SEMILLAS_OFICIAL = [101, 202, 303]
-SEMILLAS_ALT = [101, 202, 303]
 SEMILLAS_NIVEL1 = [101, 202]
 
 # ------------------------------------------------------------------------------
@@ -62,9 +57,9 @@ SEMILLAS_NIVEL1 = [101, 202]
 # ------------------------------------------------------------------------------
 # Opciones:
 #   "auto"    -> decide mes a mes segun drift, caida de AUC en T-2, antiguedad del modelo
-#                y calidad de datos (si no hace falta recalibrar, solo scorea en ~25 seg)
+#                y calidad de datos
 #   "siempre" -> recalibra todos los meses (siempre excluyendo meses rotos)
-#   "nunca"   -> usa siempre los modelos iniciales de 2019 (congelados)
+#   "nunca"   -> mantiene el M3 vigente; los auxiliares siguen actualizándose
 POLITICA_RECALIBRACION = "siempre"
 
 # Umbrales de la politica "auto":
@@ -114,17 +109,10 @@ TOP_VARS_CURADAS_4M = [
 # 8. MODELOS, HIPERPARAMETROS GANADORES (BO 100 TRIALS) Y ENSEMBLE
 # ------------------------------------------------------------------------------
 # Que modelo entrega `probabilidad` y `enviar` en output/churn_<yyyymm>.csv:
-# Modelo productivo único.
+# Modelo que decide la campaña; el congelado es un comparador independiente.
 MODELO_OFICIAL = "stack_v2"
 
-PESOS_ENSEMBLE = {
-    "stack_v2": 0.55,       # Modelo 1: ventana 12m + stacking temporal v2 + FE 4m
-    "fe_recal": 0.25,       # Modelo 2: ventana 12m sin stacking (diversidad pura con FE 4m + dominio)
-    "stack_corto": 0.20,    # Modelo 3: ventana corta 5m (agil ante shocks / pandemia)
-}
-
 VENTANA_LARGA = 12
-VENTANA_CORTA = 5
 VENTANA_NIVEL1_6M = 6
 VENTANA_NIVEL1_3M = 3
 
@@ -142,7 +130,7 @@ PARAMS_NIVEL1 = dict(
 )
 RONDAS_NIVEL1 = 220
 
-# --- Modelo 1: M3_stack_v2 (ganador BO 100 trials: AUC BO 0.9206, Pandemia 397.8M) ---
+# --- Modelo 1: M3_stack_v2 (parámetros de BO reportados por el equipo; ver docs/EVIDENCIA.md) ---
 CFG_STACK_V2 = dict(
     params=dict(
         objective="binary",
@@ -163,27 +151,6 @@ CFG_STACK_V2 = dict(
     peso_b2=1.395211705451931,
 )
 
-# --- Modelo 2: M2_fe_b12 sin stacking (ganador BO 100 trials: AUC BO 0.9208) ---
-CFG_FE_RECAL = dict(
-    params=dict(
-        objective="binary",
-        learning_rate=0.0319,
-        num_leaves=33,
-        max_depth=8,
-        min_data_in_leaf=256,
-        min_gain_to_split=0.17,
-        feature_fraction=0.57,
-        bagging_fraction=0.92,
-        bagging_freq=1,
-        lambda_l1=0.14,
-        lambda_l2=79.5,
-        verbosity=-1,
-    ),
-    rondas=449,
-    decay=0.948,
-    peso_b2=1.69,
-)
-
 # ------------------------------------------------------------------------------
 # 9. PUNTO DE CORTE OPERATIVO (R2 CAUSAL)
 # ------------------------------------------------------------------------------
@@ -191,3 +158,11 @@ FRAC_CORTE_DEFAULT = 0.032808209921294816  # Mediana de agosto y octubre de 2019
 FRAC_CORTE_MIN = 0.005                # Nunca contactar menos de 0.5%
 FRAC_CORTE_MAX = 0.100                # Nunca contactar mas de 10%
 VENTANA_MESES_CORTE = 6               # Mediana de los ultimos 6 meses ya cerrados (T+2)
+
+# Controles operativos. Umbrales conservadores; validar en 2019 antes de cambiarlos.
+RESERVA_SALIDA_SEG = 120
+MAX_FRACCION_CLIENTES_AUSENTES = 0.10
+# Proporción del gain de features originales/derivadas directas afectado.
+# None mantiene la nueva regla en observación hasta validar el umbral en 2019.
+MAX_IMPORTANCIA_ROTA_PARA_TRAIN = None
+UMBRAL_ALERTA_IMPORTANCIA_ROTA = 0.20

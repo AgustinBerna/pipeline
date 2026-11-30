@@ -15,7 +15,7 @@ Flujo simple en 4 comandos:
 
   4) En clase: copiar el archivo nuevo en input/<yyyymm>.csv y procesarlo:
        python3 main.py procesar 202007
-       (Opciones: --modo auto|recalibrar|score, --forzar)
+       (Opciones: --modo auto|recalibrar|score)
 
 Que decide automaticamente en cada mes (modo `auto`, ver `config.py`):
   - Chequea calidad (columnas faltantes/nuevas/rotas/duplicados) y corrige a NaN.
@@ -29,18 +29,20 @@ Que decide automaticamente en cada mes (modo `auto`, ver `config.py`):
 ================================================================================
 """
 import argparse
+import shutil
+import datetime
 import json
 import sys
 import time
 import warnings
 from pathlib import Path
-warnings.filterwarnings("ignore")
+# Se conservan warnings: pueden revelar incompatibilidades o datos inesperados.
 
 import numpy as np
 import pandas as pd
 
 import config as cfg
-from src import datos, calidad, features, stacking, modelos, monitoreo, reporte
+from src import datos, calidad, features, stacking, modelos, monitoreo, reporte, operacion, comercial
 
 
 # ------------------------------------------------------------------------------
@@ -51,8 +53,7 @@ def _leer_json(path: Path, defecto):
 
 
 def _escribir_json(path: Path, obj):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2, default=float), encoding="utf-8")
+    operacion.json_atomico(path, obj)
 
 
 def _cargar_bundle() -> dict:
@@ -98,12 +99,20 @@ def _verificar_causalidad_features(fuente_corr: dict, spec: dict, mes_test: int)
 # ------------------------------------------------------------------------------
 # COMANDO 1: entrenar_base (SOLO 201901-201912, target estricto <= 201910)
 # ------------------------------------------------------------------------------
+@operacion.transaccional
 def cmd_entrenar_base(ruta_dataset: str):
+    if (cfg.ESTADO_DIR / "bundle.json").exists():
+        raise ValueError("La base ya existe. Para reinicializar usar otra carpeta de ejecución; conservar el estado previo.")
     t0 = time.time()
     print(f"=== [entrenar_base] Inicializando pipeline SOLO con 2019 ({cfg.TRAIN_INICIAL_DESDE}..{cfg.TRAIN_INICIAL_HASTA}) ===")
     meses_2019 = datos.rango_meses(cfg.TRAIN_INICIAL_DESDE, cfg.TRAIN_INICIAL_HASTA)
     fuente_raw = datos.leer_dataset_inicial(Path(ruta_dataset), meses_2019)
-    assert fuente_raw, "No se encontraron filas de 2019 en el dataset."
+    if set(fuente_raw) != set(meses_2019):
+        raise ValueError(f"Faltan fotos de 2019: {sorted(set(meses_2019) - set(fuente_raw))}")
+    prev_raw = None
+    for mes_raw in sorted(fuente_raw):
+        calidad.validar_padron(fuente_raw[mes_raw], prev_raw)
+        prev_raw = fuente_raw[mes_raw]
     assert max(fuente_raw) <= cfg.TRAIN_INICIAL_HASTA, "LEAK: se leyeron meses posteriores a 201912!"
 
     # 1) Guardar 201901..201912 crudos en estado/historia/ (sin clase fija)
@@ -199,9 +208,7 @@ def cmd_entrenar_base(ruta_dataset: str):
                 auc_ref_2019 = metricas["auc"]
             print(f"   Referencia OOT {mes_ref}: AUC={metricas['auc']} | GanOpt={metricas['gan_opt_M']}M | Corte={metricas['frac_opt']:.2%}")
         else:
-            pd.DataFrame({cfg.ID_COL: X_ref.index, "probabilidad": prob}).to_csv(
-                dir_rankings / f"{mes_ref}.csv", index=False
-            )
+            operacion.escribir_atomico(dir_rankings / f"{mes_ref}.csv", lambda p: pd.DataFrame({cfg.ID_COL: X_ref.index, "probabilidad": prob}).to_csv(p, index=False))
 
     # 9) Entrenar M3 con las etiquetas maduras de 2019.
     carpeta_mods = cfg.ESTADO_DIR / "modelos"
@@ -212,6 +219,13 @@ def cmd_entrenar_base(ruta_dataset: str):
     )
     modelos.guardar_modelo(m3, carpeta_mods)
     imp_base = m3.importancia_por_variable_base()
+    # Congelar el stack entero al corte de diciembre de 2019. Las señales
+    # históricas OOT anteriores al corte son las mismas en ambas estrategias.
+    congelado = cfg.ESTADO_DIR / "congelado"
+    modelos.guardar_modelo(m3, congelado)
+    for nombre in ("n1_largo", "n1_corto"):
+        modelos.guardar_modelo(modelos.cargar_modelo(nombre, cfg.ESTADO_DIR / "nivel1_modelos"), congelado)
+    shutil.copytree(cfg.ESTADO_DIR / "nivel1", cfg.ESTADO_DIR / "nivel1_congelado")
 
     # 10) Perfil de referencia de drift (SOLO 201901..201910)
     muestra_scores = np.concatenate([
@@ -225,6 +239,8 @@ def cmd_entrenar_base(ruta_dataset: str):
     )
 
     bundle = dict(
+        version_estado=2,
+        congelado_corte=cfg.TRAIN_INICIAL_HASTA,
         creado_en=time.strftime("%Y-%m-%d %H:%M:%S"),
         train_inicial=[cfg.TRAIN_INICIAL_DESDE, ultimo_con_target],
         auc_ref_2019=auc_ref_2019,
@@ -255,13 +271,14 @@ def cmd_exportar_meses(ruta_dataset: str, desde: int, hasta: int):
         d = df.reset_index()
         if cfg.CLASE_COL in d.columns:
             d = d.drop(columns=[cfg.CLASE_COL])
-        d.to_csv(out, sep=",", index=False)
+        operacion.escribir_atomico(out, lambda p: d.to_csv(p, sep=",", index=False))
         print(f"   Exportado {out} ({len(d):,} filas, sin clase)")
 
 
 # ------------------------------------------------------------------------------
 # COMANDO 4 (y automatico en procesar): cerrar mes T-2 cuando llega T
 # ------------------------------------------------------------------------------
+@operacion.transaccional
 def cmd_cerrar(mes: int, regenerar_rep: bool = True) -> bool:
     """Completa metricas reales (AUC, Ganancia entregada, Ganancia optima) de `mes`
     cuando ya existen `mes+1` y `mes+2` en estado/historia/."""
@@ -271,6 +288,9 @@ def cmd_cerrar(mes: int, regenerar_rep: bool = True) -> bool:
     if not ({mes, m1, m2} <= hist_meses):
         return False
 
+    fuente_validada = datos.cargar_historia([mes, m1, m2])
+    calidad.validar_padron(fuente_validada[m1], fuente_validada[mes])
+    calidad.validar_padron(fuente_validada[m2], fuente_validada[m1])
     hist_path = cfg.ESTADO_DIR / "historial.json"
     historial = _leer_json(hist_path, [])
     entrada = next((h for h in historial if int(h["mes"]) == mes), None)
@@ -312,7 +332,7 @@ def cmd_cerrar(mes: int, regenerar_rep: bool = True) -> bool:
 
     fuente_3 = datos.cargar_historia([mes, m1, m2])
     clase = datos.calcular_clase_ternaria(fuente_3, hasta_mes=m2)[mes]
-    df_out = pd.read_csv(csv_out).set_index(cfg.ID_COL)
+    df_out = comercial.leer_salida(csv_out).set_index(cfg.ID_COL)
     c_al = clase.reindex(df_out.index)
     ok = c_al.notna().to_numpy()
     if not ok.any():
@@ -325,10 +345,10 @@ def cmd_cerrar(mes: int, regenerar_rep: bool = True) -> bool:
     )
     k_of = int(df_out["enviar"].sum())
     for col in df_out.columns:
-        if col.startswith("prob_"):
+        if col.startswith("prob_") and col != "prob_stack_v2":
             nombre_alt = col[5:]
             p_alt = df_out[col].to_numpy()
-            ord_alt = np.argsort(-p_alt, kind="stable")
+            ord_alt = np.lexsort((df_out.index.to_numpy(), -p_alt))
             env_alt = np.zeros(len(p_alt), dtype=bool)
             env_alt[ord_alt[:k_of]] = True
             realizado[nombre_alt] = monitoreo.calcular_metricas_reales(y_b2[ok], p_alt[ok], env_alt[ok])
@@ -336,7 +356,7 @@ def cmd_cerrar(mes: int, regenerar_rep: bool = True) -> bool:
     entrada["realizado"] = realizado
     _escribir_json(hist_path, historial)
     r_of = realizado["oficial"]
-    print(f"   [Cierre automatico {mes}] AUC={r_of['auc']:.4f} | Gan entregada={r_of['gan_entregada_M']:.1f}M | Gan opt={r_of['gan_opt_M']:.1f}M")
+    print(f"   [Cierre automatico {mes}] AUC={r_of['auc']} | Gan entregada={r_of['gan_entregada_M']:.1f}M | Gan opt={r_of['gan_opt_M']:.1f}M")
 
     if regenerar_rep:
         bundle = _cargar_bundle()
@@ -347,11 +367,13 @@ def cmd_cerrar(mes: int, regenerar_rep: bool = True) -> bool:
 # ------------------------------------------------------------------------------
 # COMANDO 2: procesar <yyyymm> (decide auto si recalibrar o solo scorear)
 # ------------------------------------------------------------------------------
-def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
+def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     t0 = time.time()
     mes = int(mes)
     bundle = _cargar_bundle()
     spec = bundle["spec"]
+    if bundle.get('version_estado', 1) < 2:
+        raise ValueError("Estado anterior sin stack congelado. Inicializar esta versión en una copia nueva con las fotos de 2019.")
 
     # 1) Control de consigna: cada archivo se procesa UNA sola vez
     proc_path = cfg.ESTADO_DIR / "procesados.json"
@@ -359,28 +381,38 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     csv_in = cfg.INPUT_DIR / f"{mes}.csv"
     csv_out = cfg.OUTPUT_DIR / f"churn_{mes}.csv"
 
-    if mes in procesados and not forzar:
-        print(f"[AVISO] El mes {mes} YA fue procesado ({csv_out}). Usa --forzar solo si queres reprocesar.")
+    if mes in procesados:
+        if forzar:
+            raise ValueError("No se reprocesan meses confirmados contra modelos futuros. Restaurar un checkpoint previo en otra copia.")
+        print(f"[AVISO] El mes {mes} ya está completo; no se procesa nuevamente.")
         return None
+    operacion.validar_secuencia(mes, procesados)
     if not csv_in.exists():
         raise FileNotFoundError(f"No se encontro el archivo de entrada: {csv_in}")
 
     print(f"\n================ PROCESANDO MES {mes} ({csv_in.name}) ================")
 
     # 2) Leer input/<yyyymm>.csv (sin clase) y guardarlo crudo en estado/historia/
+    identidad_archivo = (csv_in.stat().st_size, csv_in.stat().st_mtime_ns)
     df_nuevo = datos.leer_csv_mes(csv_in, mes_esperado=mes)
+    anterior = datos.mes_menos(mes, 1)
+    prev = datos.cargar_historia([anterior]).get(anterior)
+    if prev is None:
+        raise ValueError(f"Falta la foto anterior {anterior}; no se puede validar el padrón.")
+    control_padron = calidad.validar_padron(df_nuevo.set_index(cfg.ID_COL), prev)
     datos.guardar_mes_historia(df_nuevo, mes)
     print(f"[{time.time()-t0:5.1f}s] Leido {csv_in.name}: {len(df_nuevo):,} clientes, {df_nuevo.shape[1]} columnas")
 
-    # 3) Cierre automatico de mes-2 (ahora que llego `mes`, ya conocemos BAJA+2 de `mes-2`)
-    cmd_cerrar(datos.mes_menos(mes, cfg.GAP_CLASE), regenerar_rep=False)
-    bundle = _cargar_bundle()
+    # El padrón ya fue validado; el cierre se realiza después del chequeo de variables.
 
     # 4) Cargar ventana de meses necesarios y aplicar chequeos + correcciones de calidad
     desde = datos.mes_menos(mes, cfg.VENTANA_LARGA + cfg.GAP_CLASE + 4)
     meses_ventana = [m for m in datos.rango_meses(desde, mes) if m in set(datos.meses_en_historia())]
     fuente_corr, chequeos = _preparar_fuente_corregida(meses_ventana, bundle, imp_base=bundle["imp_base"])
     ch_mes = chequeos[mes]
+    ch_mes['padron'] = control_padron
+    cmd_cerrar(datos.mes_menos(mes, cfg.GAP_CLASE), regenerar_rep=False)
+    bundle = _cargar_bundle()
 
     rotos_guardados = set(int(m) for m in _leer_json(cfg.ESTADO_DIR / "meses_rotos.json", []))
     if ch_mes["excluir_de_train"]:
@@ -397,8 +429,12 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     train_posible = datos.mes_menos(mes, cfg.GAP_CLASE)
 
     # 6) Actualizar Nivel 1 OOT para meses faltantes hasta `mes`
-    for m in sorted(fuente_corr):
-        stacking.asegurar_nivel1_mes(m, fuente_corr, clases, spec, excluidos, forzar=False)
+    recuperaciones = []
+    n1 = stacking.asegurar_nivel1_mes(mes, fuente_corr, clases, spec, excluidos, forzar=False)
+    if n1 is None:
+        raise ValueError("Sin señal de Nivel 1 para el mes actual.")
+    if n1.attrs.get('recuperacion'):
+        recuperaciones.append(n1.attrs['recuperacion'])
 
     # 7) Construir features del mes actual `mes`
     cache_pct = {}
@@ -432,26 +468,43 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     tm = time.time()
     m3 = mod_vigente
     if decision["accion"] != "score":
-        matrices_train = {}
-        meses_train_cand = [
-            m for m in sorted(fuente_corr)
-            if m <= train_posible and m not in excluidos and clases[m].notna().any()
-        ][-cfg.VENTANA_LARGA:]
-        for m in meses_train_cand:
-            X_fe = features.construir_features_mes(fuente_corr, spec, m, cache_pct=cache_pct)
-            matrices_train[m] = pd.concat([X_fe, stacking.construir_features_stack(m, X_fe.index)], axis=1)
-        m3 = modelos.entrenar_lgb(
-            nombre="stack_v2", matrices_train=matrices_train, clases=clases,
-            cols=bundle["cols_stk"], train_hasta=train_posible, cfg_modelo=cfg.CFG_STACK_V2,
-            semillas=cfg.SEMILLAS_OFICIAL, frac_continua=cfg.FRAC_CONTINUA_M3,
-            ventana=cfg.VENTANA_LARGA, meses_excluidos=excluidos,
-            num_hilos=cfg.NUM_HILOS, mes_objetivo=mes,
-        )
-        modelos.guardar_modelo(m3, carpeta_mods)
+        try:
+            operacion.verificar_presupuesto()
+            matrices_train = {}
+            meses_train_cand = [
+                m for m in sorted(fuente_corr)
+                if m <= train_posible and m not in excluidos and clases[m].notna().any()
+            ][-cfg.VENTANA_LARGA:]
+            for m in meses_train_cand:
+                X_fe = features.construir_features_mes(fuente_corr, spec, m, cache_pct=cache_pct)
+                matrices_train[m] = pd.concat([X_fe, stacking.construir_features_stack(m, X_fe.index)], axis=1)
+            m3 = modelos.entrenar_lgb(
+                nombre="stack_v2", matrices_train=matrices_train, clases=clases,
+                cols=bundle["cols_stk"], train_hasta=train_posible, cfg_modelo=cfg.CFG_STACK_V2,
+                semillas=cfg.SEMILLAS_OFICIAL, frac_continua=cfg.FRAC_CONTINUA_M3,
+                ventana=cfg.VENTANA_LARGA, meses_excluidos=excluidos,
+                num_hilos=cfg.NUM_HILOS, mes_objetivo=mes,
+            )
+            prueba = m3.predecir(X_mes)
+            if not (np.isfinite(prueba) & (prueba >= 0) & (prueba <= 1)).all():
+                raise ValueError("El modelo recalibrado devolvió scores inválidos.")
+        except (TimeoutError, ValueError, modelos.lgb.basic.LightGBMError, MemoryError) as e:
+            m3 = mod_vigente
+            recuperaciones.append(f"M3: se usó el último modelo válido. {type(e).__name__}: {e}")
+            decision = {**decision, "accion": "respaldo", "motivo": recuperaciones[-1]}
+        else:
+            modelos.guardar_modelo(m3, carpeta_mods)
 
     prob_oficial = m3.predecir(X_mes)
-    preds = {"stack_v2": prob_oficial}
-    tiempos_modelos = {"stack_v2": round(time.time() - tm, 1)}
+    tf = time.monotonic()
+    stack_fijo = stacking.puntuar_congelado(mes, fuente_corr, spec)
+    m3_fijo = modelos.cargar_modelo("stack_v2", cfg.ESTADO_DIR / "congelado")
+    if m3_fijo.train_hasta > datos.mes_menos(cfg.TRAIN_INICIAL_HASTA, cfg.GAP_CLASE):
+        raise ValueError("M3 congelado supera el corte inicial.")
+    prob_fijo = m3_fijo.predecir(pd.concat([X_fe_mes, stack_fijo], axis=1))
+    preds = {"congelado_2019": prob_fijo}
+    tiempo_fijo = time.monotonic() - tf
+    tiempos_modelos = {"stack_v2": round(time.time() - tm - tiempo_fijo, 2), "congelado_2019": round(tiempo_fijo, 2)}
     meses_usados = {"stack_v2": m3.meses_train}
     train_efectivo = m3.train_hasta
 
@@ -471,7 +524,7 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     k_envios = int(round(frac_corte * n_clientes))
 
     # 11) Exportar output/churn_<yyyymm>.csv (formato consigna + valor comercial)
-    orden = np.argsort(-prob_oficial, kind="stable")
+    orden = np.lexsort((X_mes.index.to_numpy(), -prob_oficial))
     enviar = np.zeros(n_clientes, dtype="int8")
     enviar[orden[:k_envios]] = 1
 
@@ -479,20 +532,20 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     rank_pos[orden] = np.arange(1, n_clientes + 1)
     pct_riesgo = rank_pos / max(n_clientes, 1)
     segmento = np.where(
-        pct_riesgo <= frac_corte * 0.5, "Critico",
-        np.where(pct_riesgo <= frac_corte, "Alto",
+        rank_pos <= int(np.ceil(k_envios / 2)), "Critico",
+        np.where(rank_pos <= k_envios, "Alto",
                  np.where(pct_riesgo <= 0.10, "Medio", "Bajo"))
     )
     d1_rk = X_stk_only["stk_rank_delta1"].to_numpy("float32") if "stk_rank_delta1" in X_stk_only.columns else np.full(n_clientes, np.nan)
-    tendencia = np.where(np.isnan(d1_rk), "Sin_historia", np.where(d1_rk > 0.05, "Acelerando", np.where(d1_rk < -0.05, "Bajando", "Estable")))
-    saldo = fuente_corr[mes]["mcuentas_saldo"].fillna(0).to_numpy("float64") if "mcuentas_saldo" in fuente_corr[mes].columns else np.zeros(n_clientes)
+    tendencia = np.where(np.isnan(d1_rk), "Sin_historia", np.where(d1_rk > 0.05, "Subiendo", np.where(d1_rk < -0.05, "Bajando", "Estable")))
+    saldo = fuente_corr[mes]["mcuentas_saldo"].reindex(X_mes.index).to_numpy("float64") if "mcuentas_saldo" in fuente_corr[mes].columns else np.full(n_clientes, np.nan)
 
     inicio_motivos = time.time()
     motivos = m3.motivos_contacto(X_mes.iloc[orden[:k_envios]], spec["base"]).reindex(X_mes.index)
     print(f"   Motivos del score para {k_envios:,} contactos: {time.time()-inicio_motivos:.1f}s")
     df_out = pd.DataFrame({
         cfg.ID_COL: X_mes.index.to_numpy(),
-        "probabilidad": np.round(prob_oficial, 6),
+        "probabilidad": prob_oficial,
         "enviar": enviar,
         "rank_riesgo": rank_pos,
         "segmento_riesgo": segmento,
@@ -500,24 +553,33 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
         "stk_rank": X_stk_only["stk_rank"].to_numpy(),
         "stk_rank_lag1": X_stk_only["stk_rank_lag1"].to_numpy(),
         "stk_rank_delta1": d1_rk,
-        "prioridad_saldo_en_riesgo": np.round(prob_oficial * np.maximum(saldo, 0.0), 2),
+        "saldo_cuentas": saldo,
+        "prioridad_comercial": np.where(enviar == 1, np.where(segmento == "Critico", "1 · Alta", "2 · Media"), "Sin contacto"),
+        "indice_score_saldo": np.round(prob_oficial * np.maximum(saldo, 0.0), 2),
         **{col: motivos[col].to_numpy() for col in motivos},
-        **{f"prob_{k}": np.round(v, 6) for k, v in preds.items()},
+        **{f"prob_{k}": v for k, v in preds.items()},
     }).sort_values("rank_riesgo").reset_index(drop=True)
 
     cfg.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    df_out.to_csv(csv_out, sep=",", index=False)
+    comercial.validar_salida(df_out, X_mes.index, k_envios)
+    operacion.escribir_atomico(csv_out, lambda p: df_out.to_csv(p, sep=",", index=False))
+    comercial.validar_salida(comercial.leer_salida(csv_out), X_mes.index, k_envios)
 
     # 12) Solapamiento y reporte acumulativo
     top_of = set(df_out.loc[df_out["enviar"] == 1, cfg.ID_COL])
     solape = {
-        k: round(len(top_of & set(X_mes.index[np.argsort(-v, kind="stable")[:k_envios]])) / max(k_envios, 1), 4)
+        k: round(len(top_of & set(X_mes.index[np.lexsort((X_mes.index.to_numpy(), -v))[:k_envios]])) / max(k_envios, 1), 4)
         for k, v in preds.items()
     }
 
     tiempo_total = round(time.time() - t0, 1)
     registro = dict(
         mes=mes,
+        recuperaciones=recuperaciones,
+        comercial=comercial.resumir(df_out),
+        salida_validada=True,
+        nivel1_train_hasta=n1.attrs.get('train_hasta'),
+        congelado_train_hasta=m3_fijo.train_hasta,
         modelo_oficial="stack_v2",
         n_semillas_m3=len(m3.boosters),
         frac_continua_m3=m3.frac_continua,
@@ -545,14 +607,81 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     historial.sort(key=lambda h: int(h["mes"]))
     _escribir_json(hist_path, historial)
 
+    csv_rep, html_rep = reporte.generar_reportes(historial, sorted(excluidos), bundle)
+    if not csv_rep.exists() or not html_rep.exists() or html_rep.stat().st_size == 0:
+        raise RuntimeError("No se generaron todos los reportes.")
+    # Este tiempo ya incluye la primera generación de CSV y HTML; la recepción
+    # final agrega también la publicación y se muestra en tiempos.js.
+    registro['tiempo_s'] = round(time.time() - t0, 3)
+    registro['dentro_del_limite'] = registro['tiempo_s'] <= cfg.LIMITE_TIEMPO_SEG
+    _escribir_json(hist_path, historial)
+    reporte.generar_reportes(historial, sorted(excluidos), bundle)
+    if (csv_in.stat().st_size, csv_in.stat().st_mtime_ns) != identidad_archivo:
+        raise ValueError("El archivo de entrada cambió durante la ejecución. Reintentar con una copia estable.")
     procesados.add(mes)
     _escribir_json(proc_path, sorted(procesados))
-
-    csv_rep, html_rep = reporte.generar_reportes(historial, sorted(excluidos), bundle)
-    print(f"=== MES {mes} COMPLETADO en {tiempo_total}s ({decision['accion'].upper()} | {'OK < 15m' if registro['dentro_del_limite'] else 'EXCEDE 15m'}) ===")
-    print(f"    Salida   : {csv_out} ({k_envios:,} envios = {100*frac_corte:.2f}%)")
-    print(f"    Reportes : {html_rep} | {csv_rep}")
+    print(f"=== MES {mes}: salidas validadas; publicando ===")
+    print(f"    Salida: churn_{mes}.csv ({k_envios:,} envíos) + reporte_produccion.html + reporte_acumulado.csv")
     return registro
+
+
+def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
+    inicio = time.monotonic()
+    registro = None
+    recibo = _leer_json(cfg.INPUT_DIR / f"{mes}.recepcion.json", {})
+    entrada = cfg.INPUT_DIR / f"{mes}.csv"
+    if recibo and (not entrada.exists() or [entrada.stat().st_size, entrada.stat().st_mtime_ns] != recibo.get('identidad_archivo')):
+        recibo = {}  # Archivo reemplazado: no atribuirle la recepción de otro contenido.
+    espera = max(0, time.time() - recibo['inicio_copia_epoch']) if recibo else 0
+
+    def finalizar():
+        if registro is None:
+            return
+        tiempos = _leer_json(cfg.OUTPUT_DIR / 'tiempos.json', {})
+        total = time.monotonic() - inicio + espera
+        tiempos[str(mes)] = dict(tiempo_s=round(total, 3), origen='inicio de copia' if recibo else 'inicio del comando',
+                                 dentro_del_limite=total <= cfg.LIMITE_TIEMPO_SEG,
+                                 recepcion_registrada=bool(recibo))
+        operacion.json_atomico(cfg.OUTPUT_DIR / 'tiempos.json', tiempos)
+        operacion.escribir_atomico(cfg.OUTPUT_DIR / 'tiempos.js', lambda p: p.write_text('window.TIEMPOS=' + json.dumps(tiempos) + ';', encoding='utf-8'))
+        registro['tiempo_total_publicacion'] = tiempos[str(mes)]
+
+    try:
+        with operacion.presupuesto(inicio - espera), operacion.transaccion(finalizar=finalizar):
+            registro = _procesar_mes(mes, modo, forzar)
+    except Exception as e:
+        # El fallo no confirma el mes ni modifica sus etiquetas/modelos. Se
+        # conserva un evento separado, visible en el último reporte válido.
+        try:
+            with operacion.transaccion():
+                eventos = _leer_json(cfg.ESTADO_DIR / 'eventos.json', [])
+                eventos.append(dict(mes=int(mes), fecha=datetime.datetime.now().isoformat(timespec='seconds'),
+                                    nivel='critica', detalle=f'{type(e).__name__}: {e}',
+                                    accion='Mes sin confirmar. Corregir la causa y repetir el comando. Estado anterior conservado.'))
+                _escribir_json(cfg.ESTADO_DIR / 'eventos.json', eventos)
+            # El evento ya quedó guardado. Regenerar en otra transacción;
+            # si vuelve a fallar el HTML, conservar el último reporte íntegro.
+            with operacion.transaccion():
+                reporte.generar_reportes(_leer_json(cfg.ESTADO_DIR / 'historial.json', []), sorted(_meses_excluidos()), _leer_json(cfg.ESTADO_DIR / 'bundle.json', {}))
+        except Exception as error_reporte:
+            print(f'No se pudo actualizar el reporte de fallo: {error_reporte}', file=sys.stderr)
+        raise
+    if registro is not None:
+        t = registro['tiempo_total_publicacion']
+        print(f"MES {mes} COMPLETO: {t['tiempo_s']:.1f}s desde {t['origen']}." )
+    return registro
+
+
+def cmd_recibir(archivo: str, mes: int, modo=None):
+    """Copia controlada para medir la consigna desde el inicio de recepción."""
+    origen = Path(archivo)
+    destino = cfg.INPUT_DIR / f'{mes}.csv'
+    if destino.exists():
+        raise ValueError(f'Ya existe {destino}; procesarlo o corregirlo explícitamente.')
+    inicio = time.time()
+    operacion.escribir_atomico(destino, lambda p: shutil.copyfile(origen, p))
+    operacion.json_atomico(cfg.INPUT_DIR / f'{mes}.recepcion.json', dict(inicio_copia_epoch=inicio, identidad_archivo=[destino.stat().st_size, destino.stat().st_mtime_ns]))
+    return cmd_procesar(mes, modo=modo)
 
 
 # ------------------------------------------------------------------------------
@@ -585,7 +714,7 @@ def main():
     p2 = sub.add_parser("procesar", help="Procesa un mes puntual desde input/<yyyymm>.csv")
     p2.add_argument("mes", type=int, help="Mes AAAAMM (ej. 202007)")
     p2.add_argument("--modo", choices=["auto", "recalibrar", "score"], default=None, help="Pisa POLITICA_RECALIBRACION")
-    p2.add_argument("--forzar", action="store_true", help="Permite reprocesar un mes ya corrido")
+    p2.add_argument("--forzar", action="store_true", help="Obsoleto: no permite reprocesar meses confirmados")
 
     p3 = sub.add_parser("procesar_pendientes", help="Procesa en orden todos los input/<yyyymm>.csv aun no procesados")
     p3.add_argument("--modo", choices=["auto", "recalibrar", "score"], default=None)
@@ -593,8 +722,14 @@ def main():
     p4 = sub.add_parser("cerrar", help="Calcula metricas reales de un mes ya procesado cuando ya llego T+2")
     p4.add_argument("mes", type=int, help="Mes AAAAMM a cerrar (ej. 202005)")
 
+    pr = sub.add_parser('recibir', help='Copia el archivo y procesa midiendo desde inicio de copia')
+    pr.add_argument('mes', type=int)
+    pr.add_argument('--archivo', required=True)
+    pr.add_argument('--modo', choices=['auto', 'recalibrar', 'score'])
     args = ap.parse_args()
-    if args.cmd == "entrenar_base":
+    if args.cmd == "recibir":
+        cmd_recibir(args.archivo, args.mes, args.modo)
+    elif args.cmd == "entrenar_base":
         cmd_entrenar_base(args.dataset)
     elif args.cmd == "exportar_meses":
         cmd_exportar_meses(args.dataset, args.desde, args.hasta)

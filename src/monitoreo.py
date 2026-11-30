@@ -53,6 +53,8 @@ def construir_perfil_drift(frames_2019: list[pd.DataFrame], cols_base: list[str]
 
     sc = np.asarray(score_ref, dtype="float64")
     se = np.unique(np.quantile(sc, np.linspace(0, 1, bins + 1)))
+    if len(se) < 2:
+        se = np.array([-np.inf, np.inf])
     se[0], se[-1] = -np.inf, np.inf
     sp = (np.histogram(sc, se)[0] / len(sc)).tolist()
 
@@ -89,6 +91,8 @@ def calcular_drift(df_mes: pd.DataFrame, score_mes: np.ndarray, perfil: dict, im
         n_vars=int(len(ps)),
         n_psi25=int((ps > 0.25).sum()) if len(ps) else 0,
         n_top_movidas=len(top_movidas),
+        # Permite mapas de calor completos en nuevos meses sin recalcular drift.
+        psi_por_variable={k: round(float(v), 4) for k, v in ps.items()},
         top_movidas=top_movidas,
         top_psi=[[k, round(float(v), 3)] for k, v in ps.sort_values(ascending=False).head(15).items()],
     )
@@ -125,8 +129,7 @@ def decidir_recalibracion(
     meses_excluidos: set[int],
     modo_override: str | None = None,
 ) -> dict:
-    """Politica transparente y causal para decidir si recalibrar los 3 modelos o
-    reutilizar los vigentes (`score` rapido en ~25 seg).
+    """Política causal para decidir si recalibrar M3 o reutilizar el vigente.
 
     Reglas en modo 'auto':
       1) Si el mes nuevo disponible (mes - 2) esta en `meses_excluidos` (ej. 202006 roto)
@@ -191,7 +194,7 @@ def decidir_recalibracion(
             nuevos_sanos=len(nuevos_sanos),
         )
 
-    # 5) Todo estable -> reutilizar modelos vigentes (~25 seg)
+    # 5) Todo estable -> reutilizar M3 vigente
     return dict(
         accion="score",
         motivo=f"Sin drift ni caida de AUC y ultimo entrenamiento reciente (hasta {ultimo_train_hasta}): se reutilizan modelos vigentes.",

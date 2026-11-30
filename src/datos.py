@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import config as cfg
+from src.operacion import escribir_atomico
 
 
 # ------------------------------------------------------------------------------
@@ -48,9 +49,15 @@ def _limpiar_tipos(df: pd.DataFrame) -> pd.DataFrame:
     Si una columna vino con texto inesperado, convierte errores a NaN sin romper."""
     if cfg.ID_COL not in df.columns:
         raise ValueError(f"Falta la columna obligatoria '{cfg.ID_COL}' en el archivo.")
-    df[cfg.ID_COL] = pd.to_numeric(df[cfg.ID_COL], errors="raise").astype("int64")
+    ids = pd.to_numeric(df[cfg.ID_COL], errors="raise")
+    if not (np.isfinite(ids) & (ids % 1 == 0) & (ids > 0) & (ids < 2**63)).all():
+        raise ValueError("Los IDs deben ser enteros positivos, finitos y sin nulos.")
+    df[cfg.ID_COL] = ids.astype("int64")
     if cfg.MES_COL in df.columns:
-        df[cfg.MES_COL] = pd.to_numeric(df[cfg.MES_COL], errors="raise").astype("int32")
+        meses = pd.to_numeric(df[cfg.MES_COL], errors="raise")
+        if not (np.isfinite(meses) & (meses % 1 == 0) & meses.mod(100).between(1, 12)).all():
+            raise ValueError("foto_mes debe contener meses AAAAMM válidos.")
+        df[cfg.MES_COL] = meses.astype("int32")
 
     for c in df.columns:
         if c in (cfg.ID_COL, cfg.MES_COL, cfg.CLASE_COL):
@@ -68,7 +75,12 @@ def leer_csv_mes(ruta: Path, mes_esperado: int | None = None) -> pd.DataFrame:
         df[cfg.MES_COL] = int(mes_esperado)
     df = _limpiar_tipos(df)
     if mes_esperado is not None:
-        df = df[df[cfg.MES_COL] == int(mes_esperado)].copy()
+        if not df[cfg.MES_COL].eq(int(mes_esperado)).all():
+            raise ValueError(f"El archivo contiene filas de otro mes; se esperaba {mes_esperado}.")
+    if cfg.CLASE_COL in df:
+        raise ValueError("El archivo mensual debe venir sin clase_ternaria.")
+    if df[cfg.ID_COL].duplicated().any():
+        raise ValueError("Hay clientes duplicados; corregir el archivo antes de procesarlo.")
     if df.empty:
         raise ValueError(f"El archivo {ruta} no tiene filas para el mes {mes_esperado}.")
     return df
@@ -98,7 +110,9 @@ def leer_dataset_inicial(ruta: Path, meses: list[int]) -> dict[int, pd.DataFrame
             df = pd.concat(partes, ignore_index=True)
 
     df = _limpiar_tipos(df)
-    return {int(m): g.drop_duplicates(subset=[cfg.ID_COL]).set_index(cfg.ID_COL) for m, g in df.groupby(cfg.MES_COL)}
+    if df.duplicated([cfg.MES_COL, cfg.ID_COL]).any():
+        raise ValueError("El dataset tiene clientes duplicados dentro de un mes.")
+    return {int(m): g.set_index(cfg.ID_COL) for m, g in df.groupby(cfg.MES_COL)}
 
 
 # ------------------------------------------------------------------------------
@@ -117,7 +131,7 @@ def guardar_mes_historia(df_mes: pd.DataFrame, mes: int) -> Path:
     # Nunca guardamos clase_ternaria fija en historia cruda: se calcula dinamicamente sin leak
     if cfg.CLASE_COL in d.columns:
         d = d.drop(columns=[cfg.CLASE_COL])
-    d.to_parquet(dest, index=False)
+    escribir_atomico(dest, lambda p: d.to_parquet(p, index=False))
     return dest
 
 
@@ -136,7 +150,9 @@ def cargar_historia(meses: list[int]) -> dict[int, pd.DataFrame]:
         p = ruta_historia(m)
         if p.exists():
             df = _limpiar_tipos(pd.read_parquet(p))
-            fuente[m] = df.drop_duplicates(subset=[cfg.ID_COL]).set_index(cfg.ID_COL)
+            if df[cfg.ID_COL].duplicated().any():
+                raise ValueError(f"Historia {m} con clientes duplicados.")
+            fuente[m] = df.set_index(cfg.ID_COL)
     return fuente
 
 

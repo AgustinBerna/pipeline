@@ -12,7 +12,7 @@ El modelo productivo es **M3 (`stack_v2`)**. Genera un ranking mensual de riesgo
 | **Features históricas** | Al modelo final entran variables originales corregidas, lags y cambios de 3 meses, variables bancarias, percentiles del mes y resúmenes de 4 meses. El stacking agrega 39 variables derivadas de dos señales LightGBM, entrenadas con ventanas de **6 y 3 meses**, más sus trayectorias y su diferencia. Cada score histórico se genera respetando su propio corte de entrenamiento hasta `t−2`. |
 | **PSI, drift e inflación** | El pipeline mide PSI por variable, PSI ponderado por importancia y PSI del score contra un perfil base de 2019. Reporta alarmas de deriva. Con la política actual `siempre`, el entrenamiento mensual no depende de que se dispare una alarma. Los percentiles monetarios dentro de cada foto aportan una señal relativa al mes. **No se deflactan los montos por IPC** y el modelo también recibe variables monetarias nominales. |
 | **Sampling** | Se mantienen todos los positivos y el modelo final muestrea aproximadamente **20% de `CONTINUA` por semilla**. Promedia las predicciones de **tres semillas**: `101, 202, 303`. El primer nivel usa dos semillas por rama y conserva aproximadamente **15%** de `CONTINUA` en la ventana de 6 meses y **30%** en la de 3 meses. El scoring incluye a toda la cartera del mes. |
-| **Búsqueda de hiperparámetros** | La BO original del M3 final usó **100 trials de Optuna**, maximizó el AUC promedio de `BAJA+2` en agosto y octubre de 2019 y usó aproximadamente **15% de `CONTINUA`** en entrenamiento. Buscó, entre otros, complejidad, regularización, rondas, decaimiento temporal y el peso de `BAJA+2`. El M3 actual reutiliza los parámetros ganadores de esa búsqueda, con **475 rondas y hasta 12 meses elegibles**. **Optuna no se ejecuta en producción.** Las configuraciones de las dos ramas de nivel 1 son fijas. |
+| **Búsqueda de hiperparámetros** | El [resumen original de Optuna](docs/evidencia/bo_resultados.json) reporta **100 trials** para M3; el ganador, **trial 67**, eligió `peso_b2 = 1.395211705451931` y **475 rondas**, junto con complejidad, regularización y decaimiento. Los parámetros guardados coinciden exactamente con el M3 actual, que usa hasta 12 meses elegibles. Según la documentación del equipo, se optimizó el AUC promedio de `BAJA+2` en agosto/octubre de 2019, con aproximadamente 15% de `CONTINUA`; el JSON no incluye el código ni los cortes para verificarlo. **Optuna no se ejecuta en producción.** Las dos ramas de nivel 1 tienen configuraciones fijas. El archivo conserva los tres mejores trials, no el historial completo; ver [alcance de la evidencia](docs/EVIDENCIA.md). |
 
 ## Cómo se generan las señales de riesgo del stacking
 
@@ -27,7 +27,7 @@ La columna `tendencia_riesgo` del CSV se explica con el cambio mensual del perce
 
 ## Evidencia experimental
 
-La comparación de señales está en [la rama experimental](../../tree/experimento-senales), con su [CSV agregado](../../blob/experimento-senales/resultados/comparacion_senales_enero_junio.csv). Al mismo cupo, el stacking de referencia ganó 1.112,35 millones entre enero y junio de 2020, frente a 1.095,85 millones de las señales nuevas. Ambos se midieron con tres semillas y 15% de `CONTINUA` en el modelo final. El 20% configurado en producción queda por medir.
+La comparación de señales está en [la rama experimental](https://github.com/AgustinBerna/pipeline/tree/experimento-senales), con su [CSV agregado](https://github.com/AgustinBerna/pipeline/blob/216414c7ed3cabbc545c33853a5e8fb51bf29328/resultados/comparacion_senales_enero_junio.csv). Al mismo cupo, el stacking de referencia ganó 1.112,35 millones entre enero y junio de 2020, frente a 1.095,85 millones de las señales nuevas. Ambos se midieron con tres semillas y 15% de `CONTINUA` en el modelo final. El benchmark operativo de esta entrega mantiene el 20% de producción. No constituye un experimento controlado de 15% frente a 20%; esa comparación sigue pendiente.
 
 ## Flujo mensual
 
@@ -39,7 +39,7 @@ El cupo se fija con la **mediana del 3,281% inicial y las fracciones óptimas de
 
 ```text
 pipeline_prod/
-├── main.py            # Único script a ejecutar (entrenar_base | exportar_meses | procesar_pendientes | procesar | cerrar)
+├── main.py            # Único script a ejecutar (entrenar_base | recibir | exportar_meses | procesar_pendientes | procesar | cerrar)
 ├── config.py          # TODA la configuración (hiperparámetros, política, umbrales y corte)
 ├── src/
 │   ├── datos.py       # Lectura segura CSV/Parquet, historia mensual y clase_ternaria causal
@@ -48,10 +48,13 @@ pipeline_prod/
 │   ├── stacking.py    # Nivel 1 OOT dual (6m + 3m corto + shock) -> trayectorias de 4m (stk_*)
 │   ├── modelos.py     # Ensamble LightGBM por semillas y motivos del score
 │   ├── monitoreo.py   # PSI, alarmas, decisión automática (recalibrar vs score), corte R2 y métricas reales
-│   └── reporte.py     # Genera reporte_acumulado.csv + reporte_produccion.html
+│   ├── operacion.py   # Presupuesto, lock, escrituras atómicas y recuperación
+│   ├── comercial.py   # Contrato del CSV y agregados comerciales
+│   ├── alertas.py     # Incidentes comprensibles y catálogo de ejemplos
+│   └── reporte.py     # Reportes acumulados desde la plantilla reporte.html
 ├── input/             # Copiar acá los <yyyymm>.csv mensuales sin clase
 ├── output/            # Salen churn_<yyyymm>.csv + reporte_acumulado.csv + reporte_produccion.html
-└── requirements.txt   # Solo 6 librerías estándar de Data Science
+└── requirements-lock.txt # Versiones exactas del entorno validado
 ```
 
 ## Cómo correrlo (paso a paso)
@@ -61,13 +64,13 @@ pipeline_prod/
 git clone https://github.com/AgustinBerna/pipeline.git pipeline_prod
 cd pipeline_prod
 python3 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+source .venv/bin/activate          # macOS / Linux
+pip install -r requirements-lock.txt
 ```
 
 ### 2. Entrenar la base con las 12 fotos de 2019
 ```bash
-python3 main.py entrenar_base --dataset /ruta/a/competencia_02_pq
+PROD_HILOS=4 python3 main.py entrenar_base --dataset /ruta/a/competencia_02_pq
 ```
 
 ### 3. Correr la secuencia `202001 → 202006` (antes de la clase)
@@ -76,18 +79,57 @@ python3 main.py entrenar_base --dataset /ruta/a/competencia_02_pq
 python3 main.py exportar_meses --dataset /ruta/a/competencia_02_pq --desde 202001 --hasta 202006
 
 # Procesa los 6 meses en orden (reentrena M3 y cierra T-2 con la política por defecto)
-python3 main.py procesar_pendientes
+PROD_HILOS=4 python3 main.py procesar_pendientes
 ```
 
 ### 4. En clase (`202007`, `202008`, `202009`)
-Copiá el archivo que entrega la cátedra en `input/<yyyymm>.csv` y corré:
+Recibí el archivo que entrega la cátedra con este comando, que mide desde el inicio de copia hasta las salidas publicadas:
 ```bash
-python3 main.py procesar 202007
+PROD_HILOS=4 python3 main.py recibir 202007 --archivo /ruta/202007.csv --modo recalibrar
 ```
-*(Para forzar una acción puntual en un mes: `--modo recalibrar` o `--modo score`. Para reprocesar un mes ya corrido: `--forzar`.)*
+Si ya está en `input/`, usar `python3 main.py procesar 202007`; sin un recibo previo, ese comando mide desde su inicio. El entorno debe conservar el estado confirmado hasta junio.
+*(Para forzar una acción puntual en un mes: `--modo recalibrar` o `--modo score`. Los meses confirmados no se reprocesan; los intentos fallidos pueden repetirse.)*
+
+Esta versión está validada en macOS. Las transacciones requieren `fcntl` y hardlinks; no se declara soporte nativo para Windows ni para carpetas en red.
 
 ## Qué tocar si hace falta ajustar algo rápido
 - **Cambiar política de recalibración (`auto` / `siempre` / `nunca`):** `POLITICA_RECALIBRACION` en `config.py`.
 - **Acelerar tiempo por mes:** ajustar `SEMILLAS_OFICIAL` en `config.py`.
 - **Excluir un mes roto a mano:** agregarlo a `MESES_EXCLUIDOS_MANUAL` en `config.py`.
 - **Si el CSV trae columnas faltantes o nuevas:** el pipeline alinea las columnas al esquema esperado.
+
+## Mejoras operativas y dashboard por público
+
+Esta rama agrega un **stack congelado completo de 2019** como comparador del M3 recalibrado. Se mantienen fijos el M3 inicial y sus dos auxiliares; cada mes recibe datos nuevos y se evalúa al mismo cupo que la campaña oficial.
+
+El dashboard se rehízo con cuatro solapas para distintos públicos: **Negocio**, **Marketing**, **Alertas** y **Detalle técnico**. Muestra el mes de la campaña separado del último mes evaluado, acciones tomadas ante errores, métricas comparables, curvas y tiempos. Ver [el ejemplo y la explicación de cada solapa](docs/DASHBOARD.md).
+
+![Ejemplo real del dashboard: solapa Negocio](docs/imagenes/dashboard-negocio.png)
+
+Se valida el padrón antes de calcular bajas, se exige el orden mensual, se valida la campaña antes y después de escribirla y se confirman estado y salidas con recuperación ante interrupciones. Si falla un entrenamiento, se conservan modelos anteriores válidos. Las alertas por importancia están en observación hasta validar el umbral en 2019.
+
+**Esta versión requiere una inicialización nueva; no reutilizar un estado anterior sin comparador congelado.**
+
+```bash
+# Recepción y procesamiento con medición desde el inicio de copia
+python main.py recibir 202001 --archivo /ruta/202001.csv
+
+# Pruebas funcionales (no benchmark de ganancia)
+pip install -r requirements-dev.txt
+python -m pytest -q
+
+# Demo sintética del dashboard y de recuperación
+python scripts/generar_demo.py
+```
+
+- [Operación, recuperación y medición de tiempo](docs/OPERACION.md)
+- [Diccionario de la campaña](docs/CAMPANA.md)
+- [Evidencia y experimentos pendientes](docs/EVIDENCIA.md)
+- [Requisitos de la consigna](docs/CONSIGNA.md)
+- [Validaciones realizadas](docs/VALIDACION.md)
+
+## Tiempo medido con cartera completa
+
+Nueve CSV mensuales (202001–202009), con reentrenamiento de M3 y ambos auxiliares: **3 min 27 s–3 min 59 s por mes**, sin recuperaciones por fallas. Equipo: Apple M4 Pro, 48 GiB, cuatro hilos. Preparación inicial de 2019: 14 min 15 s, una sola vez. En esta Mac y con la configuración probada, no hace falta crear un entorno en la nube para cumplir el límite. Conservar el entorno preparado y los cuatro hilos.
+
+Ver [tiempos y comandos reproducibles](docs/BENCHMARK.md), [estado de compromisos](docs/ESTADO_ENTREGA.md) y [propuesta de pantalla de seguimiento](docs/PROPUESTA_INTERFAZ.md). Los modelos y datos de prueba se conservan localmente, fuera de GitHub.
