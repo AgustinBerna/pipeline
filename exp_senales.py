@@ -1,6 +1,7 @@
 """Ablación de señales OOT. Ejecutar en un clon y checkpoint por variante."""
 import argparse
 import json
+import hashlib
 from pathlib import Path
 
 import numpy as np
@@ -138,6 +139,20 @@ def comparar(control, nuevas, salida):
             gan_opt_control_M=controles_opt[0]["gan_opt_M"], gan_opt_nuevas_M=controles_opt[1]["gan_opt_M"],
         ))
     resultado = pd.DataFrame(filas)
+    for etiqueta, carpeta in (("control", control), ("nuevas", nuevas)):
+        fuente = carpeta / "estado" / "historial.json"
+        if not fuente.is_file():
+            continue
+        historial = json.loads(fuente.read_text(encoding="utf-8"))
+        por_mes = {int(h["mes"]): h["tiempo_s"] for h in historial if h.get("tiempo_s") is not None}
+        tiempos = resultado["mes"].map(por_mes)
+        resultado[f"tiempo_{etiqueta}_s"] = tiempos
+        if tiempos.notna().any():
+            media, maximo = tiempos.mean(), tiempos.max()
+            resultado[f"tiempo_medio_{etiqueta}_s"] = media
+            resultado[f"tiempo_max_{etiqueta}_s"] = maximo
+            print(f"Tiempo {etiqueta} ({tiempos.count()} meses): medio={media:.1f}s, "
+                  f"máximo={maximo:.1f}s, todos <900s={bool(maximo < 900)}")
     salida.parent.mkdir(parents=True, exist_ok=True)
     resultado.to_csv(salida, index=False)
     print(resultado.to_string(index=False))
@@ -149,9 +164,27 @@ def comparar(control, nuevas, salida):
           f"variante={resultado.auc_b2_vs_b1_nuevas.mean():.4f}")
 
 
-def ejecutar(variant, sampling):
+def cargar_config_n1(ruta):
+    try:
+        config = json.loads(ruta.read_text(encoding="utf-8"))
+        ramas = [config[k] for k in ("rama_6m", "rama_3m")]
+        if any(not isinstance(c["params"], dict) or int(c["rondas"]) < 1
+               or not 0 < float(c["decay"]) <= 1 or float(c["peso_b2"]) <= 0 for c in ramas):
+            raise ValueError("parámetros, rondas, decay o pesos inválidos")
+        return [{k: c[k] for k in ("params", "rondas", "decay", "peso_b2")} for c in ramas]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise SystemExit(f"No se pudo cargar la BO de Nivel 1 ({ruta}): {exc}") from exc
+
+
+def ejecutar(variant, sampling, config_n1=Path("resultados/bo_nivel1_best.json")):
     marca = cfg.ESTADO_DIR / "experimento_senales.json"
     esperado = {"variante": variant, "frac_continua_m3": sampling, "semillas": [101, 202, 303]}
+    if variant == "n1_bo":
+        stacking.CFG_N1_6M, stacking.CFG_N1_3M = cargar_config_n1(config_n1)
+        configs = [stacking.CFG_N1_6M, stacking.CFG_N1_3M]
+        esperado["config_n1_sha256"] = hashlib.sha256(
+            json.dumps(configs, sort_keys=True).encode("utf-8")
+        ).hexdigest()
     if marca.exists():
         if json.loads(marca.read_text(encoding="utf-8")) != esperado:
             raise SystemExit("La variante o el sampling no coinciden con este checkpoint")
@@ -162,6 +195,11 @@ def ejecutar(variant, sampling):
     cfg.FRAC_CONTINUA_M3 = sampling
     cfg.SEMILLAS_OFICIAL = esperado["semillas"]
     cfg.PARAMS_NIVEL1 = {**cfg.PARAMS_NIVEL1, "metric": "auc"}
+    if variant in ("n1_semillas", "n1_bo", "n1_6m_lags"):
+        stacking.MUESTREO_POR_SEMILLA_N1 = True
+        stacking.SEMILLAS_N1 = [101, 202, 303]
+        stacking.FRAC_N1_6M, stacking.FRAC_N1_3M = 0.30, 0.45
+        stacking.USAR_LAGS_EN_6M = variant == "n1_6m_lags"
     if variant == "baja2":
         stacking.POSITIVOS_NIVEL1 = ("BAJA+2",)
     if variant == "m3_b2_exacto":
@@ -188,7 +226,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="accion", required=True)
     run = sub.add_parser("correr")
-    run.add_argument("variante", choices=["control", "nuevas", "baja2", "m3_b2_exacto", "m3_b2_sin_b1", "m3_b2_peso3"])
+    run.add_argument("variante", choices=["control", "nuevas", "baja2", "m3_b2_exacto", "m3_b2_sin_b1", "m3_b2_peso3", "n1_semillas", "n1_bo", "n1_6m_lags"])
+    run.add_argument("--config-n1", type=Path, default=Path("resultados/bo_nivel1_best.json"))
     run.add_argument("sampling", type=float)
     run.add_argument("comando", nargs=argparse.REMAINDER)
     audit = sub.add_parser("comparar")
@@ -202,4 +241,4 @@ if __name__ == "__main__":
         if not 0 < args.sampling <= 1:
             parser.error("sampling debe estar en (0, 1]")
         sys.argv = [sys.argv[0], *args.comando]
-        ejecutar(args.variante, args.sampling)
+        ejecutar(args.variante, args.sampling, args.config_n1)

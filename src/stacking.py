@@ -25,7 +25,7 @@ import lightgbm as lgb
 
 import config as cfg
 from src.datos import mes_menos
-from src.features import features_dominio_mes, percentiles_mes, pendiente_4m, div_segura
+from src.features import construir_features_mes, features_dominio_mes, percentiles_mes, pendiente_4m, div_segura
 
 
 def _ruta_n1(mes: int) -> Path:
@@ -69,6 +69,89 @@ def _fit_predict_n1(tr_dict: dict, X_pred: pd.DataFrame, meses_tr: list[int], ro
 POSITIVOS_NIVEL1 = ("BAJA+1", "BAJA+2")
 
 
+MUESTREO_POR_SEMILLA_N1 = False
+SEMILLAS_N1 = None
+FRAC_N1_6M = None
+FRAC_N1_3M = None
+CFG_N1_6M = None
+CFG_N1_3M = None
+USAR_LAGS_EN_6M = False
+
+
+def configuracion_n1(rama):
+    if rama not in (6, 3):
+        raise ValueError(f"Rama de Nivel 1 inválida: {rama}")
+    alterna = CFG_N1_6M if rama == 6 else CFG_N1_3M
+    rondas = cfg.RONDAS_NIVEL1 if rama == 6 else max(120, int(cfg.RONDAS_NIVEL1 * 0.85))
+    return alterna or {
+        "params": dict(cfg.PARAMS_NIVEL1), "rondas": rondas,
+        "decay": 0.88 if rama == 6 else 0.90, "peso_b2": 1.0,
+    }
+
+
+def predecir_n1_configurado(fotos, clases, meses, mes, configuracion, semillas, frac,
+                          seed_base, hilos, muestreo_por_semilla=True):
+    """Predice la foto completa con un ensamble de modelos entrenados fuera de tiempo."""
+    assert meses and all(mes_menos(m, -cfg.GAP_CLASE) <= int(mes) for m in meses), (
+        f"LEAK detectado en Nivel 1 para {mes}: {meses}"
+    )
+    params = {**configuracion["params"], "num_threads": hilos}
+    rondas = int(configuracion["rondas"])
+    decay = float(configuracion["decay"])
+    peso_b2 = float(configuracion["peso_b2"])
+    entrenamiento = []
+    for i, m in enumerate(meses):
+        X = fotos[m]
+        clase = clases[m].reindex(X.index)
+        b2 = clase.eq("BAJA+2").to_numpy()
+        bajas = clase.isin(["BAJA+1", "BAJA+2"]).to_numpy()
+        y = clase.isin(POSITIVOS_NIVEL1).to_numpy(dtype="int8")
+        entrenamiento.append((X, clase.notna().to_numpy(), bajas, b2, y, decay ** (len(meses) - 1 - i)))
+    preds = []
+    for semilla in semillas:
+        offset = 1000 * semilla if muestreo_por_semilla else 0
+        rng = np.random.default_rng(seed_base + offset + mes % 100)
+        xs, ys, ws = [], [], []
+        for X, ok, bajas, b2, y, w in entrenamiento:
+            keep = ok & (bajas | (rng.random(len(X)) < frac))
+            xs.append(X.iloc[keep])
+            ys.append(y[keep])
+            ws.append(np.where(b2[keep], w * peso_b2, w).astype("float32"))
+        dtrain = lgb.Dataset(pd.concat(xs), label=np.concatenate(ys), weight=np.concatenate(ws))
+        booster = lgb.train({**params, "seed": semilla}, dtrain, num_boost_round=rondas)
+        preds.append(booster.predict(fotos[mes], num_threads=hilos))
+    return np.mean(preds, axis=0)
+
+
+def _rank_y_logit(p, idx):
+    logits = _logit(p)
+    z = ((logits - logits.mean()) / max(float(logits.std()), 1e-6)).astype("float32")
+    return pd.Series(p, index=idx).rank(pct=True).to_numpy(dtype="float32"), z
+
+
+def _scores_configurados(mes, fuente_corr, clases, spec, ms6, ms3):
+    corta = {m: _foto_estatica(fuente_corr[m], spec) for m in [*ms3, mes]}
+    if USAR_LAGS_EN_6M:
+        cache_pct = {}
+        larga = {m: construir_features_mes(fuente_corr, spec, m, cache_pct=cache_pct)
+                 for m in [*ms6, mes]}
+    else:
+        larga = {m: corta[m] if m in corta else _foto_estatica(fuente_corr[m], spec)
+                 for m in [*ms6, mes]}
+    semillas = cfg.SEMILLAS_NIVEL1 if SEMILLAS_N1 is None else SEMILLAS_N1
+    frac6 = max(cfg.FRAC_CONTINUA_TRAIN, 0.15) if FRAC_N1_6M is None else FRAC_N1_6M
+    frac3 = cfg.FRAC_CONTINUA_CORTO if FRAC_N1_3M is None else FRAC_N1_3M
+    p6 = predecir_n1_configurado(larga, clases, ms6, mes, configuracion_n1(6),
+                                semillas, frac6, 7, cfg.NUM_HILOS, MUESTREO_POR_SEMILLA_N1)
+    p3 = predecir_n1_configurado(corta, clases, ms3, mes, configuracion_n1(3),
+                                semillas, frac3, 19, cfg.NUM_HILOS, MUESTREO_POR_SEMILLA_N1)
+    idx = fuente_corr[mes].index
+    rk6, z6 = _rank_y_logit(p6, idx)
+    rk3, z3 = _rank_y_logit(p3, idx)
+    return pd.DataFrame({"rank": rk6, "zlogit": z6, "srank": rk3, "szlogit": z3,
+                         "shock": (z3 - z6).astype("float32")}, index=idx)
+
+
 def asegurar_nivel1_mes(
     mes: int,
     fuente_corr: dict[int, pd.DataFrame],
@@ -96,6 +179,15 @@ def asegurar_nivel1_mes(
     necesarios = sorted(set(ms6) | set(ms3))
     # Candado anti-leak: ningun mes de train de Nivel 1 puede tener clase posterior a `mes`
     assert all(mes_menos(mt, -cfg.GAP_CLASE) <= int(mes) for mt in necesarios), f"LEAK detectado en Nivel 1 para {mes}: {necesarios}"
+
+    opciones = (SEMILLAS_N1, FRAC_N1_6M, FRAC_N1_3M, CFG_N1_6M, CFG_N1_3M)
+    if MUESTREO_POR_SEMILLA_N1 or USAR_LAGS_EN_6M or any(x is not None for x in opciones):
+        df_n1 = _scores_configurados(mes, fuente_corr, clases, spec, ms6, ms3)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        temporal = dest.with_suffix(".tmp")
+        df_n1.rename_axis(cfg.ID_COL).reset_index().to_parquet(temporal, index=False)
+        temporal.replace(dest)
+        return df_n1
 
     rng6 = np.random.default_rng(7 + mes % 100)
     rng3 = np.random.default_rng(19 + mes % 100)
