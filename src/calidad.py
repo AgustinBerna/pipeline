@@ -173,3 +173,26 @@ def corregir_mes(df: pd.DataFrame, chequeo: dict, cols_base: list[str]) -> pd.Da
     # Garantizar float32 en todas las columnas base
     out[cols_base] = out[cols_base].astype("float32")
     return out
+
+
+# Activado solo por la ablación de junio; la política normal conserva los NaN.
+MES_FFILL_ROTAS = None
+
+
+def rellenar_rotas_desde_anterior(df, anterior, rotas):
+    """Rellena faltantes de columnas rotas por ID, con valores corregidos de t-1."""
+    columnas = [c for c in rotas if c in df.columns and c in anterior.columns]
+    if not columnas:
+        return df, {"columnas": 0, "celdas": 0, "clientes": 0}
+    previo = anterior[columnas].reindex(df.index)
+    sirve = df[columnas].isna() & previo.notna()
+    auditoria = {
+        "columnas": int(sirve.any(axis=0).sum()),
+        "celdas": int(sirve.to_numpy().sum()),
+        "clientes": int(sirve.any(axis=1).sum()),
+    }
+    if not auditoria["celdas"]:
+        return df, auditoria
+    salida = df.copy()
+    salida[columnas] = df[columnas].fillna(previo)
+    return salida, auditoria

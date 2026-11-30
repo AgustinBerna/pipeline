@@ -75,14 +75,23 @@ def _preparar_fuente_corregida(meses: list[int], bundle: dict, imp_base: dict | 
     refs_2019 = bundle.get("refs_calidad_2019", {})
     raw = datos.cargar_historia(meses)
     fuente_corr, chequeos = {}, {}
-    prev = None
+    prev, mes_prev = None, None
     for m in sorted(raw):
         df_m = calidad.normalizar_fechas(raw[m], spec["fechas"])
         ch = calidad.chequear_mes(df_m, refs_2019.get(str(m), ref_cal), spec["base"], mes=m, prev=prev, imp_base=imp_base)
         df_c = calidad.corregir_mes(df_m, ch, spec["base"])
-        fuente_corr[m] = df_c
+        foto_modelo = df_c
+        if m == calidad.MES_FFILL_ROTAS and ch["rotas"]:
+            origen = datos.mes_menos(m, 1)
+            if mes_prev == origen:
+                foto_modelo, relleno = calidad.rellenar_rotas_desde_anterior(df_c, prev, ch["rotas"])
+                ch["ffill_rotas"] = {"mes_origen": origen, **relleno}
+            else:
+                ch["ffill_rotas"] = {"mes_origen": origen, "motivo": "falta la foto anterior"}
+        fuente_corr[m] = foto_modelo
         chequeos[m] = ch
-        prev = df_c
+        # La detección del mes siguiente conserva la foto corregida sin imputar.
+        prev, mes_prev = df_c, m
     return fuente_corr, chequeos
 
 
@@ -393,6 +402,9 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
         f"[{time.time()-t0:5.1f}s] Calidad {mes}: {ch_mes['n_rotas']} rotas, {len(ch_mes['faltantes'])} faltantes, {len(ch_mes['nuevas'])} nuevas"
         + (" [EXCLUIDO de futuros trains]" if ch_mes["excluir_de_train"] else "")
     )
+
+    if "ffill_rotas" in ch_mes:
+        print(f"   Forward fill de variables rotas: {ch_mes['ffill_rotas']}", flush=True)
 
     # 5) Clases estrictamente causales usando SOLO meses <= mes (candado anti-leak)
     clases = datos.calcular_clase_ternaria(fuente_corr, hasta_mes=mes)

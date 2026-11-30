@@ -9,6 +9,8 @@ set -euo pipefail
 INPUTS_REMOTO="${INPUTS_REMOTO%/}"
 CONTROL_020_DIR="${CONTROL_020_DIR:-}"
 PROBAR_NULOS_ACTIVAS="${PROBAR_NULOS_ACTIVAS:-0}"
+PROBAR_JUNIO_FFILL="${PROBAR_JUNIO_FFILL:-0}"
+[[ "$PROBAR_JUNIO_FFILL" =~ ^[01]$ ]] || { echo "PROBAR_JUNIO_FFILL debe ser 0 o 1"; exit 2; }
 [[ "$PROBAR_NULOS_ACTIVAS" =~ ^[01]$ ]] || { echo "PROBAR_NULOS_ACTIVAS debe ser 0 o 1"; exit 2; }
 REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 cd "$REPO"
@@ -214,6 +216,11 @@ comparar "$NOMBRE_MULTI" "$WORK/exp_$BASE_MULTICLASE" "n1_multiclase_vs_$BASE_MU
 if [[ "$PROBAR_NULOS_ACTIVAS" == 1 ]]; then
   correr m3_nulos_activas nulos_activas 0.20
   comparar m3_nulos_activas "$CONTROL" nulos_activas_vs_control_020
+fi
+
+if [[ "$PROBAR_JUNIO_FFILL" == 1 ]]; then
+  correr m3_junio_ffill junio_ffill 0.20
+  comparar m3_junio_ffill "$CONTROL" junio_ffill_vs_control_020
 fi
 
 echo "Resultados en $RESUMEN y $REMOTO/resultados/"
