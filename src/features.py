@@ -86,8 +86,32 @@ def percentiles_mes(df_mes: pd.DataFrame, cols_montos: list[str]) -> pd.DataFram
     return (100.0 * (pos - neg)).where(d.notna()).astype("float32")
 
 
-def features_dominio_mes(df_mes: pd.DataFrame, spec: dict) -> pd.DataFrame:
-    """Features de negocio del propio mes t (sin lags). Si falta alguna columna, produce NaN sin fallar."""
+USAR_NULOS_ACTIVAS = False
+
+
+def _nulos_activas(df_mes, base, df_anterior=None, incluir_delta=False):
+    """Compara faltantes por cliente usando solo variables con datos en cada foto."""
+    actuales = df_mes[[c for c in base if c in df_mes.columns]].isna()
+    activas = actuales.columns[~actuales.all(axis=0)]
+    salida = {"dom_frac_nulos_activas": actuales[activas].mean(axis=1)}
+    if incluir_delta:
+        delta = pd.Series(np.nan, index=df_mes.index, dtype="float32")
+        if df_anterior is not None and len(activas):
+            compartidas = [c for c in activas if c in df_anterior.columns]
+            previos = df_anterior[compartidas].isna()
+            comunes = previos.columns[~previos.all(axis=0)]
+            if len(comunes):
+                # El reindexado de fracciones conserva NaN para clientes nuevos.
+                fraccion_previa = previos[comunes].mean(axis=1).reindex(df_mes.index)
+                delta = actuales[comunes].mean(axis=1) - fraccion_previa
+        salida["dom_delta_frac_nulos_activas"] = delta
+    return salida
+
+
+def features_dominio_mes(df_mes: pd.DataFrame, spec: dict, *,
+                         df_anterior: pd.DataFrame | None = None,
+                         incluir_delta: bool = False) -> pd.DataFrame:
+    """Features de negocio de t y, cuando se pide, cambio de faltantes contra t-1."""
     idx = df_mes.index
     out = {}
 
@@ -136,7 +160,9 @@ def features_dominio_mes(df_mes: pd.DataFrame, spec: dict) -> pd.DataFrame:
         out["dom_n_montos_pos"] = (M > 0).sum(axis=1).astype("float32")
         out["dom_n_montos_neg"] = (M < 0).sum(axis=1).astype("float32")
     base = [c for c in spec["base"] if c in df_mes.columns]
-    if base:
+    if USAR_NULOS_ACTIVAS:
+        out.update(_nulos_activas(df_mes, base, df_anterior, incluir_delta))
+    elif base:
         out["dom_n_nulos_fila"] = df_mes[base].isna().sum(axis=1).astype("float32").to_numpy()
 
     # 4) Ratios clave de cliente
@@ -245,7 +271,7 @@ def construir_features_mes(fuente: dict[int, pd.DataFrame], spec: dict, mes: int
     X_pct = pd.concat([p0.add_prefix("pct_"), (p0 - p1.values).add_prefix("pctdelta1_"), p1.add_prefix("pctlag1_")], axis=1).astype("float32")
 
     # 4) Dominio bancario + 5) Curadas 4 meses
-    X_dom = features_dominio_mes(X_base, spec)
+    X_dom = features_dominio_mes(X_base, spec, df_anterior=f1, incluir_delta=True)
     X_cur = features_curadas_4m(fuente, spec, mes)
 
     return pd.concat([X_base, X_h3, X_pct, X_dom, X_cur], axis=1)

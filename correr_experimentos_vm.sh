@@ -8,6 +8,8 @@ set -euo pipefail
 [[ "$PARQUET_REMOTO" == gs://*/* && "$INPUTS_REMOTO" == gs://*/* ]] || { echo "Usá URIs gs:// para los datos"; exit 2; }
 INPUTS_REMOTO="${INPUTS_REMOTO%/}"
 CONTROL_020_DIR="${CONTROL_020_DIR:-}"
+PROBAR_NULOS_ACTIVAS="${PROBAR_NULOS_ACTIVAS:-0}"
+[[ "$PROBAR_NULOS_ACTIVAS" =~ ^[01]$ ]] || { echo "PROBAR_NULOS_ACTIVAS debe ser 0 o 1"; exit 2; }
 REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 cd "$REPO"
 [[ "$(git branch --show-current)" == experimento-senales ]] || { echo "Ejecutá desde la rama experimento-senales"; exit 2; }
@@ -208,5 +210,10 @@ gcloud storage cp "$RESUMEN/base_multiclase.json" "$REMOTO/resultados/base_multi
 NOMBRE_MULTI="n1_multiclase_${BASE_MULTICLASE}"
 correr "$NOMBRE_MULTI" n1_multiclase 0.20 "$BASE_MULTICLASE"
 comparar "$NOMBRE_MULTI" "$WORK/exp_$BASE_MULTICLASE" "n1_multiclase_vs_$BASE_MULTICLASE"
+
+if [[ "$PROBAR_NULOS_ACTIVAS" == 1 ]]; then
+  correr m3_nulos_activas nulos_activas 0.20
+  comparar m3_nulos_activas "$CONTROL" nulos_activas_vs_control_020
+fi
 
 echo "Resultados en $RESUMEN y $REMOTO/resultados/"
