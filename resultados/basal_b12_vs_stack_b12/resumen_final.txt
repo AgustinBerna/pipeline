@@ -1,0 +1,33 @@
+================ RESUMEN FINAL: basal_b12 vs stack_b12 ================
+Meses validacion BO (2019): [201908, 201910] | Meses test: [202001, 202002, 202003, 202004, 202005, 202006] | Semillas: [101, 202, 303, 404, 505]
+  BO basal_b12: default=0.9169 -> best=0.9205 | rondas=561, decay=0.979, frac_2019=3.10%
+  BO stack_b12: default=0.9187 -> best=0.9222 | rondas=431, decay=0.944, frac_2019=2.97%
+
+--- REGIMEN: CONGELADO (6 meses) ---
+           auc_mean  auc_std_meses  auc_min  seed_auc_std  gan_opt_M  gan_R2_M  seed_ganR2_std
+modelo                                                                                        
+basal_b12    0.9354         0.0183   0.9005        0.0007   191.2533  178.5817          2.6800
+stack_b12    0.9376         0.0152   0.9094        0.0005   194.7400  185.0633          2.7183
+  Delta stack - basal | AUC: +0.0022 (gana 5/6 meses) | GanOpt: +3.49 M/mes (total +20.9 M, gana 4/6) | GanR2: +6.48 M/mes (total +38.9 M, gana 4/6)
+
+--- REGIMEN: REENTRENADO (6 meses) ---
+           auc_mean  auc_std_meses  auc_min  seed_auc_std  gan_opt_M  gan_R2_M  seed_ganR2_std
+modelo                                                                                        
+basal_b12    0.9379         0.0160   0.9077        0.0007   195.9767  182.2367           1.895
+stack_b12    0.9379         0.0142   0.9120        0.0006   199.1833  190.2283           2.445
+  Delta stack - basal | AUC: +0.0000 (gana 2/6 meses) | GanOpt: +3.21 M/mes (total +19.2 M, gana 4/6) | GanR2: +7.99 M/mes (total +48.0 M, gana 6/6)
+
+Peso total de features de stacking (stk_*) en stack_b12 reentrenado: 82.54%
+Top 10 features de stacking:
+  stk_rank_riesgo                42.09%
+  stk_zlogit_riesgo              29.76%
+  stk_rank_riesgo_max4           4.31%
+  stk_zlogit_riesgo_max4         3.38%
+  stk_zlogit_riesgo_avg3         0.72%
+  stk_zlogit_riesgo_diff_avg4    0.33%
+  stk_zlogit_riesgo_delta3       0.29%
+  stk_zlogit_riesgo_avg4         0.25%
+  stk_rank_riesgo_diff_avg4      0.17%
+  stk_zlogit_riesgo_rango4       0.14%
+
+Tiempo total: 182.7 min | Resultados en: /home/ds/churn_work/exp_b12_vs_stack
