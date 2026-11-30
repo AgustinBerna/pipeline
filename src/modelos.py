@@ -8,8 +8,8 @@ Que hace:
   - `entrenar_lgb`: entrena un semillerio de LightGBM sobre target combinado
     `BAJA+1 + BAJA+2` (con peso opcional `peso_b2` para BAJA+2 y decay temporal),
     excluyendo automaticamente los meses rotos.
-  - `combinar_ensemble`: promedia rankings percentiles segun `PESOS_ENSEMBLE`
-    (config.py) y escala a una probabilidad calibrada de referencia.
+  - `combinar_ensemble`: utilidad opcional para promediar rankings percentiles.
+    No se usa en la recomendación oficial.
   - `guardar_modelo` / `cargar_modelo`: guarda/lee modelos en `estado/modelos/`.
 
 Si queres agregar otro modelo (ej. CatBoost o XGBoost):
@@ -26,6 +26,7 @@ import lightgbm as lgb
 
 import config as cfg
 from src.datos import mes_menos
+from src.operacion import escribir_atomico, json_atomico, verificar_presupuesto
 from src.features import alinear_columnas
 
 
@@ -102,7 +103,7 @@ class ModeloLGB:
     def predecir(self, X: pd.DataFrame) -> np.ndarray:
         """Predice alineando automaticamente columnas (si falta alguna, pone NaN)."""
         Xa = alinear_columnas(X, self.cols)
-        p_raw = np.mean([b.predict(Xa) for b in self.boosters], axis=0)
+        p_raw = np.mean([b.predict(Xa, num_threads=cfg.NUM_HILOS) for b in self.boosters], axis=0)
         return corregir_probabilidad(p_raw, self.frac_continua)
 
 
@@ -127,7 +128,7 @@ class ModeloLGB:
         aportes = np.zeros((len(X), len(nombres) + 1))
         filas = np.arange(len(X))
         for booster in self.boosters:
-            hojas = np.asarray(booster.predict(alineado, pred_leaf=True)).reshape(len(X), -1)
+            hojas = np.asarray(booster.predict(alineado, pred_leaf=True, num_threads=cfg.NUM_HILOS)).reshape(len(X), -1)
             for i, arbol in enumerate(booster.dump_model()["tree_info"]):
                 indices, valores = _caminos_por_hoja(arbol["tree_structure"], grupos)
                 for posicion in range(indices.shape[1]):
@@ -198,7 +199,7 @@ def entrenar_lgb(
     ]
     meses = disponibles[-ventana:]
     if not meses:
-        meses = [m for m in sorted(matrices_train) if m <= train_hasta and m in clases and clases[m].notna().any()][-ventana:]
+        raise ValueError(f"No hay meses sanos elegibles para entrenar {nombre}.")
     assert meses, f"No hay meses con clase conocida <= {train_hasta} para entrenar {nombre}."
     # Candado anti-leak: verifica con aritmetica real de meses que m + GAP <= mes_objetivo
     if mes_objetivo is not None:
@@ -212,6 +213,7 @@ def entrenar_lgb(
 
     boosters = []
     for s in semillas:
+        verificar_presupuesto()
         rng = np.random.default_rng(s)
         Xs, ys, ws = [], [], []
         for i, m in enumerate(meses):
@@ -228,7 +230,7 @@ def entrenar_lgb(
             ws.append(np.where(is_b2[keep], w_mes * peso_b2, w_mes).astype("float32"))
 
         dtr = lgb.Dataset(pd.concat(Xs), label=np.concatenate(ys), weight=np.concatenate(ws))
-        bst = lgb.train({**params, "seed": s}, dtr, num_boost_round=rondas)
+        bst = lgb.train({**params, "seed": s}, dtr, num_boost_round=rondas, callbacks=[verificar_presupuesto])
         boosters.append(bst)
 
     return ModeloLGB(
@@ -257,7 +259,7 @@ def combinar_ensemble(preds_por_modelo: dict[str, np.ndarray], pesos: dict[str, 
 def guardar_modelo(modelo: ModeloLGB, carpeta: Path):
     carpeta.mkdir(parents=True, exist_ok=True)
     for i, b in enumerate(modelo.boosters):
-        (carpeta / f"{modelo.nombre}_{i}.txt").write_text(b.model_to_string(), encoding="utf-8")
+        escribir_atomico(carpeta / f"{modelo.nombre}_{i}.txt", lambda p: p.write_text(b.model_to_string(), encoding="utf-8"))
     meta = dict(
         nombre=modelo.nombre,
         cols=modelo.cols,
@@ -266,7 +268,7 @@ def guardar_modelo(modelo: ModeloLGB, carpeta: Path):
         meses_train=modelo.meses_train,
         n_boosters=len(modelo.boosters),
     )
-    (carpeta / f"{modelo.nombre}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    json_atomico(carpeta / f"{modelo.nombre}.json", meta)
 
 
 def cargar_modelo(nombre: str, carpeta: Path) -> ModeloLGB:

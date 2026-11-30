@@ -27,3 +27,20 @@ output/*.json
 Thumbs.db
 .vscode/
 .idea/
+
+# Validaciones locales y recepción de archivos
+validacion_local*/
+demo/
+.pipeline-transaccion/
+.pipeline.lock
+input/*.recepcion.json
+output/tiempos.js
+
+output/verificacion_visual/
+datos/
+contexto/
+output/verificacion_estados/
+
+# Benchmarks y capturas locales
+benchmark_completo*/
+output/verificacion_visual_muestra/

@@ -137,16 +137,36 @@ def chequear_mes(
     alertas.sort(key=lambda a: (orden[a["nivel"]], not a["importante"]))
     rotas_unicas = sorted(set(rotas))
 
+    total_imp = sum(max(0, (imp_base or {}).get(c, 0)) for c in cols_base)
+    importancia_rota = (sum(max(0, (imp_base or {}).get(c, 0)) for c in rotas_unicas) / total_imp) if total_imp else None
+    umbral = cfg.MAX_IMPORTANCIA_ROTA_PARA_TRAIN
+    por_importancia = importancia_rota is not None and umbral is not None and importancia_rota > umbral
+    motivos_exclusion = []
+    if len(rotas_unicas) > cfg.MAX_ROTAS_PARA_TRAIN:
+        motivos_exclusion.append("cantidad de variables rotas")
+    if int(mes) in cfg.MESES_EXCLUIDOS_MANUAL:
+        motivos_exclusion.append("exclusión manual")
+    if por_importancia:
+        motivos_exclusion.append("importancia acumulada de variables rotas")
+    if importancia_rota is not None and importancia_rota > cfg.UMBRAL_ALERTA_IMPORTANCIA_ROTA:
+        agregar("critica", "importancia afectada", "-", f"{importancia_rota:.1%} del gain directo; regla de exclusión {'activa' if umbral is not None else 'en observación'}")
+    for a in alertas:
+        a["accion"] = "Variable convertida a NaN" if a["variable"] in rotas_unicas else "Revisar origen de datos; sin corrección automática"
+        if a['tipo'] == 'columnas nuevas':
+            a['accion'] = 'Ignoradas por el esquema del modelo'
     return dict(
+        importancia_rota=importancia_rota,
+        motivos_exclusion=motivos_exclusion,
+        regla_importancia_activa=umbral is not None,
         mes=int(mes),
         n_rotas=len(rotas_unicas),
         rotas=rotas_unicas,
         faltantes=faltantes,
         nuevas=nuevas,
-        excluir_de_train=(len(rotas_unicas) > cfg.MAX_ROTAS_PARA_TRAIN) or (int(mes) in cfg.MESES_EXCLUIDOS_MANUAL),
+        excluir_de_train=bool(motivos_exclusion),
         n_critica=sum(a["nivel"] == "critica" for a in alertas),
         n_importantes=sum(a["importante"] for a in alertas),
-        alertas=alertas[:60],
+        alertas=alertas,
         resumen=dict(
             filas=int(len(df)),
             nulos_medio=float(nul.mean()) if len(nul) else 0.0,
@@ -160,11 +180,11 @@ def corregir_mes(df: pd.DataFrame, chequeo: dict, cols_base: list[str]) -> pd.Da
     """Aplica correcciones seguras sobre una copia del mes:
       - Si faltan columnas de `cols_base`, las crea con NaN.
       - Si una variable llego rota, la pisa con NaN (LightGBM maneja NaN nativamente).
-      - Si habia clientes duplicados, conserva la ultima ocurrencia.
+      - Rechaza clientes duplicados; no los corrige silenciosamente.
     """
     out = df.copy()
     if out.index.duplicated().any():
-        out = out[~out.index.duplicated(keep="last")]
+        raise ValueError("No se corrigen duplicados silenciosamente.")
     for c in cols_base:
         if c not in out.columns:
             out[c] = np.nan
@@ -173,3 +193,20 @@ def corregir_mes(df: pd.DataFrame, chequeo: dict, cols_base: list[str]) -> pd.Da
     # Garantizar float32 en todas las columnas base
     out[cols_base] = out[cols_base].astype("float32")
     return out
+
+
+def validar_padron(df, prev):
+    """Bloquea pérdidas anómalas antes de convertir ausencias en bajas.
+
+    Detecta también reemplazos de IDs con el mismo número de filas. Es una
+    alarma heurística: no puede certificar que una extracción esté completa.
+    """
+    if len(df) == 0 or df.index.duplicated().any():
+        raise ValueError("Foto vacía o con clientes duplicados.")
+    if prev is None or len(prev) == 0:
+        return dict(clientes_ausentes=None, fraccion_ausentes=None, validado=True)
+    ausentes = int((~prev.index.isin(df.index)).sum())
+    fraccion = ausentes / len(prev)
+    if fraccion > cfg.MAX_FRACCION_CLIENTES_AUSENTES:
+        raise ValueError(f"Foto posiblemente incompleta: faltan {ausentes} clientes ({fraccion:.1%}) del mes anterior; límite {cfg.MAX_FRACCION_CLIENTES_AUSENTES:.1%}. Revisar extracción antes de calcular bajas.")
+    return dict(clientes_ausentes=ausentes, fraccion_ausentes=fraccion, validado=True)

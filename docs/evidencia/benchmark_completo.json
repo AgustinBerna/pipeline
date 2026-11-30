@@ -1,0 +1,608 @@
+{
+  "fecha_local": "2026-11-29",
+  "equipo": {
+    "cpu": "Apple M4 Pro",
+    "ram_gib": 48,
+    "nucleos_logicos": 14,
+    "hilos_lightgbm": 4
+  },
+  "python": "3.11.8 (v3.11.8:db85d51d3e, Feb  6 2024, 18:02:37) [Clang 13.0.0 (clang-1300.0.29.30)]",
+  "plataforma": "macOS-26.7.1-arm64-arm-64bit",
+  "fuente_sha256": "6c3ec2fb4d94521c0c3cc72988c4019c8b65a157d81e0f3b6d7e1b87e0c306f4",
+  "codigo_sha256": {
+    "main.py": "e480db725785d027fd34f180f7daf5ff0a69c3af075169fc4652828b289ee556",
+    "config.py": "8245bda21dd682232e1c08771ed65028489477740dd8d249089d8226ab67ecda",
+    "src/__init__.py": "73a79d5230ba5bbde54cbdbcda55339f3dfab57cf5f0b333005c6cea0ff46d0b",
+    "src/alertas.py": "9650768a2760ef1a371cb914bc04afaa5646473e62a223bf5438b1ab6b618d9a",
+    "src/calidad.py": "6f6a9016d30bf98b9c7390307d8aeba3cbfa157b9ee7a52817af8b1b9fefa8c4",
+    "src/comercial.py": "db789b272ebc7dd4f93cbfa8728b46049777631b37ee35e043239cb5582e71fb",
+    "src/datos.py": "2a9564ff88db6a0bf263ff9aa0f9b53b5c1cdc13b25faaf9a81d0a673bae5651",
+    "src/features.py": "01c6f9e8e71c8f1f1b77d20332faedca005cef07cbe694178ff9fb58d50e443b",
+    "src/modelos.py": "de0635fef88c40e8b55a37eb2605e708d9117f4c8f27b2a13961c3c77387b546",
+    "src/monitoreo.py": "ff12479339a04704af6de053b86894d058703d2b81926bce9c261dc21a65c9d2",
+    "src/operacion.py": "f5c42842e6c9311885ba54f3a4afef25279bf211502c849c07ace09e34882a09",
+    "src/reporte.py": "c216aeef44ea6ee1f2f8a0f1985831c00520b8b2bd273e23cb87369bb7c10205",
+    "src/stacking.py": "a62f05a88b38ad285b17b70a8b2a1da79ff65a7023cc3bffb9ea4c862122eea5",
+    "src/reporte.html": "d1a0e00fe3cab6e9fba4a5f7f11075958346d28fb1ecc5561f162a8a8d6a801c"
+  },
+  "universo": "Todos los clientes mensuales. Sin muestreo de IDs; submuestreo de negativos de producción sin cambios.",
+  "inicializacion_s": 855.371,
+  "preparacion_inicial_s": 51.167,
+  "meses": [
+    {
+      "mes": 202001,
+      "n_clientes": 142929,
+      "n_envios": 4689,
+      "decision": "recalibrar",
+      "recuperaciones": [],
+      "tiempo": {
+        "tiempo_s": 207.395,
+        "origen": "inicio de copia",
+        "dentro_del_limite": true,
+        "recepcion_registrada": true
+      },
+      "tiempo_llamada_completa_s": 207.403,
+      "salida_validada": true,
+      "train_hasta": 201911,
+      "nivel1_train_hasta": 201911,
+      "meses_train": [
+        201901,
+        201902,
+        201903,
+        201904,
+        201905,
+        201906,
+        201907,
+        201908,
+        201909,
+        201910,
+        201911
+      ],
+      "n_rotas": 0,
+      "excluido_de_train": false
+    },
+    {
+      "mes": 202002,
+      "n_clientes": 146184,
+      "n_envios": 4796,
+      "decision": "recalibrar",
+      "recuperaciones": [],
+      "tiempo": {
+        "tiempo_s": 223.03,
+        "origen": "inicio de copia",
+        "dentro_del_limite": true,
+        "recepcion_registrada": true
+      },
+      "tiempo_llamada_completa_s": 223.041,
+      "salida_validada": true,
+      "train_hasta": 201912,
+      "nivel1_train_hasta": 201912,
+      "meses_train": [
+        201901,
+        201902,
+        201903,
+        201904,
+        201905,
+        201906,
+        201907,
+        201908,
+        201909,
+        201910,
+        201911,
+        201912
+      ],
+      "n_rotas": 6,
+      "excluido_de_train": false
+    },
+    {
+      "mes": 202003,
+      "n_clientes": 148313,
+      "n_envios": 4100,
+      "decision": "recalibrar",
+      "recuperaciones": [],
+      "tiempo": {
+        "tiempo_s": 225.625,
+        "origen": "inicio de copia",
+        "dentro_del_limite": true,
+        "recepcion_registrada": true
+      },
+      "tiempo_llamada_completa_s": 225.634,
+      "salida_validada": true,
+      "train_hasta": 202001,
+      "nivel1_train_hasta": 202001,
+      "meses_train": [
+        201902,
+        201903,
+        201904,
+        201905,
+        201906,
+        201907,
+        201908,
+        201909,
+        201910,
+        201911,
+        201912,
+        202001
+      ],
+      "n_rotas": 0,
+      "excluido_de_train": false
+    },
+    {
+      "mes": 202004,
+      "n_clientes": 148831,
+      "n_envios": 3346,
+      "decision": "recalibrar",
+      "recuperaciones": [],
+      "tiempo": {
+        "tiempo_s": 224.939,
+        "origen": "inicio de copia",
+        "dentro_del_limite": true,
+        "recepcion_registrada": true
+      },
+      "tiempo_llamada_completa_s": 224.953,
+      "salida_validada": true,
+      "train_hasta": 202002,
+      "nivel1_train_hasta": 202002,
+      "meses_train": [
+        201903,
+        201904,
+        201905,
+        201906,
+        201907,
+        201908,
+        201909,
+        201910,
+        201911,
+        201912,
+        202001,
+        202002
+      ],
+      "n_rotas": 0,
+      "excluido_de_train": false
+    },
+    {
+      "mes": 202005,
+      "n_clientes": 150267,
+      "n_envios": 3001,
+      "decision": "recalibrar",
+      "recuperaciones": [],
+      "tiempo": {
+        "tiempo_s": 230.951,
+        "origen": "inicio de copia",
+        "dentro_del_limite": true,
+        "recepcion_registrada": true
+      },
+      "tiempo_llamada_completa_s": 230.965,
+      "salida_validada": true,
+      "train_hasta": 202003,
+      "nivel1_train_hasta": 202003,
+      "meses_train": [
+        201904,
+        201905,
+        201906,
+        201907,
+        201908,
+        201909,
+        201910,
+        201911,
+        201912,
+        202001,
+        202002,
+        202003
+      ],
+      "n_rotas": 0,
+      "excluido_de_train": false
+    },
+    {
+      "mes": 202006,
+      "n_clientes": 152712,
+      "n_envios": 3433,
+      "decision": "recalibrar",
+      "recuperaciones": [],
+      "tiempo": {
+        "tiempo_s": 231.877,
+        "origen": "inicio de copia",
+        "dentro_del_limite": true,
+        "recepcion_registrada": true
+      },
+      "tiempo_llamada_completa_s": 231.893,
+      "salida_validada": true,
+      "train_hasta": 202004,
+      "nivel1_train_hasta": 202004,
+      "meses_train": [
+        201905,
+        201906,
+        201907,
+        201908,
+        201909,
+        201910,
+        201911,
+        201912,
+        202001,
+        202002,
+        202003,
+        202004
+      ],
+      "n_rotas": 47,
+      "excluido_de_train": true
+    },
+    {
+      "mes": 202007,
+      "n_clientes": 154772,
+      "n_envios": 4279,
+      "decision": "recalibrar",
+      "recuperaciones": [],
+      "tiempo": {
+        "tiempo_s": 235.925,
+        "origen": "inicio de copia",
+        "dentro_del_limite": true,
+        "recepcion_registrada": true
+      },
+      "tiempo_llamada_completa_s": 235.935,
+      "salida_validada": true,
+      "train_hasta": 202005,
+      "nivel1_train_hasta": 202005,
+      "meses_train": [
+        201906,
+        201907,
+        201908,
+        201909,
+        201910,
+        201911,
+        201912,
+        202001,
+        202002,
+        202003,
+        202004,
+        202005
+      ],
+      "n_rotas": 0,
+      "excluido_de_train": false,
+      "meses_train_auxiliares": {
+        "n1_largo": [
+          201912,
+          202001,
+          202002,
+          202003,
+          202004,
+          202005
+        ],
+        "n1_corto": [
+          202003,
+          202004,
+          202005
+        ]
+      }
+    },
+    {
+      "mes": 202008,
+      "n_clientes": 156234,
+      "n_envios": 3537,
+      "decision": "recalibrar",
+      "recuperaciones": [],
+      "tiempo": {
+        "tiempo_s": 235.397,
+        "origen": "inicio de copia",
+        "dentro_del_limite": true,
+        "recepcion_registrada": true
+      },
+      "tiempo_llamada_completa_s": 235.407,
+      "salida_validada": true,
+      "train_hasta": 202006,
+      "nivel1_train_hasta": 202005,
+      "meses_train": [
+        201906,
+        201907,
+        201908,
+        201909,
+        201910,
+        201911,
+        201912,
+        202001,
+        202002,
+        202003,
+        202004,
+        202005
+      ],
+      "n_rotas": 0,
+      "excluido_de_train": false,
+      "meses_train_auxiliares": {
+        "n1_largo": [
+          201912,
+          202001,
+          202002,
+          202003,
+          202004,
+          202005
+        ],
+        "n1_corto": [
+          202003,
+          202004,
+          202005
+        ]
+      }
+    },
+    {
+      "mes": 202009,
+      "n_clientes": 157519,
+      "n_envios": 3554,
+      "decision": "recalibrar",
+      "recuperaciones": [],
+      "tiempo": {
+        "tiempo_s": 239.163,
+        "origen": "inicio de copia",
+        "dentro_del_limite": true,
+        "recepcion_registrada": true
+      },
+      "tiempo_llamada_completa_s": 239.181,
+      "salida_validada": true,
+      "train_hasta": 202007,
+      "nivel1_train_hasta": 202007,
+      "meses_train": [
+        201907,
+        201908,
+        201909,
+        201910,
+        201911,
+        201912,
+        202001,
+        202002,
+        202003,
+        202004,
+        202005,
+        202007
+      ],
+      "n_rotas": 6,
+      "excluido_de_train": false,
+      "meses_train_auxiliares": {
+        "n1_largo": [
+          202001,
+          202002,
+          202003,
+          202004,
+          202005,
+          202007
+        ],
+        "n1_corto": [
+          202004,
+          202005,
+          202007
+        ]
+      }
+    }
+  ],
+  "maximo_mes_s": 239.181,
+  "minimo_mes_s": 207.403,
+  "todos_dentro_15_min": true,
+  "todos_recalibrados_sin_respaldo": true,
+  "congelado_intacto": true,
+  "checkpoint_junio_intacto": true,
+  "junio_excluido_de_m3_y_auxiliares_en_agosto": true,
+  "duracion_ejecuciones_con_preparacion_s": 3015.544,
+  "comparacion": [
+    {
+      "mes": 202001,
+      "n_envios": 4689,
+      "oficial": {
+        "n": 142929,
+        "n_baja2": 521,
+        "tasa_baja2": 0.00365,
+        "auc": 0.94022,
+        "ap": 0.1426,
+        "lift10": 8.311,
+        "gan_opt_M": 274.21,
+        "frac_opt": 0.02248,
+        "frac_meseta_99": 0.01975806169496743,
+        "gan_entregada_M": 261.55,
+        "n_envios": 4689,
+        "n_baja2_contactados": 355
+      },
+      "congelado": {
+        "n": 142929,
+        "n_baja2": 521,
+        "tasa_baja2": 0.00365,
+        "auc": 0.94056,
+        "ap": 0.14058,
+        "lift10": 8.369,
+        "gan_opt_M": 271.09,
+        "frac_opt": 0.02035,
+        "frac_meseta_99": 0.017239328617705295,
+        "gan_entregada_M": 262.65,
+        "n_envios": 4689,
+        "n_baja2_contactados": 356
+      }
+    },
+    {
+      "mes": 202002,
+      "n_envios": 4796,
+      "oficial": {
+        "n": 146184,
+        "n_baja2": 213,
+        "tasa_baja2": 0.00146,
+        "auc": 0.95394,
+        "ap": 0.05026,
+        "lift10": 8.78,
+        "gan_opt_M": 63.02,
+        "frac_opt": 0.01324,
+        "frac_meseta_99": 0.01269632791550375,
+        "gan_entregada_M": 26.51,
+        "n_envios": 4796,
+        "n_baja2_contactados": 144
+      },
+      "congelado": {
+        "n": 146184,
+        "n_baja2": 213,
+        "tasa_baja2": 0.00146,
+        "auc": 0.95277,
+        "ap": 0.0474,
+        "lift10": 8.827,
+        "gan_opt_M": 56.56,
+        "frac_opt": 0.01159,
+        "frac_meseta_99": 0.01071936737262628,
+        "gan_entregada_M": 23.21,
+        "n_envios": 4796,
+        "n_baja2_contactados": 141
+      }
+    },
+    {
+      "mes": 202003,
+      "n_envios": 4100,
+      "oficial": {
+        "n": 148313,
+        "n_baja2": 398,
+        "tasa_baja2": 0.00268,
+        "auc": 0.94612,
+        "ap": 0.10906,
+        "lift10": 8.543,
+        "gan_opt_M": 164.24,
+        "frac_opt": 0.01746,
+        "frac_meseta_99": 0.016020173551880144,
+        "gan_entregada_M": 164.45,
+        "n_envios": 4100,
+        "n_baja2_contactados": 252
+      },
+      "congelado": {
+        "n": 148313,
+        "n_baja2": 398,
+        "tasa_baja2": 0.00268,
+        "auc": 0.94588,
+        "ap": 0.1043,
+        "lift10": 8.417,
+        "gan_opt_M": 163.92,
+        "frac_opt": 0.02083,
+        "frac_meseta_99": 0.01912846480079292,
+        "gan_entregada_M": 157.85,
+        "n_envios": 4100,
+        "n_baja2_contactados": 246
+      }
+    },
+    {
+      "mes": 202004,
+      "n_envios": 3346,
+      "oficial": {
+        "n": 148831,
+        "n_baja2": 524,
+        "tasa_baja2": 0.00352,
+        "auc": 0.93531,
+        "ap": 0.10444,
+        "lift10": 7.996,
+        "gan_opt_M": 199.63,
+        "frac_opt": 0.03345,
+        "frac_meseta_99": 0.02939575760426255,
+        "gan_entregada_M": 185.19,
+        "n_envios": 3346,
+        "n_baja2_contactados": 252
+      },
+      "congelado": {
+        "n": 148831,
+        "n_baja2": 524,
+        "tasa_baja2": 0.00352,
+        "auc": 0.93514,
+        "ap": 0.1053,
+        "lift10": 7.958,
+        "gan_opt_M": 194.73,
+        "frac_opt": 0.03469,
+        "frac_meseta_99": 0.03256042088005859,
+        "gan_entregada_M": 180.78,
+        "n_envios": 3346,
+        "n_baja2_contactados": 248
+      }
+    },
+    {
+      "mes": 202005,
+      "n_envios": 3001,
+      "oficial": {
+        "n": 150267,
+        "n_baja2": 566,
+        "tasa_baja2": 0.00377,
+        "auc": 0.93909,
+        "ap": 0.13038,
+        "lift10": 8.357,
+        "gan_opt_M": 254.21,
+        "frac_opt": 0.03512,
+        "frac_meseta_99": 0.02631316257062429,
+        "gan_entregada_M": 241.97,
+        "n_envios": 3001,
+        "n_baja2_contactados": 295
+      },
+      "congelado": {
+        "n": 150267,
+        "n_baja2": 566,
+        "tasa_baja2": 0.00377,
+        "auc": 0.93778,
+        "ap": 0.13038,
+        "lift10": 8.216,
+        "gan_opt_M": 248.39,
+        "frac_opt": 0.0391,
+        "frac_meseta_99": 0.037459987888225625,
+        "gan_entregada_M": 223.27,
+        "n_envios": 3001,
+        "n_baja2_contactados": 278
+      }
+    },
+    {
+      "mes": 202006,
+      "n_envios": 3433,
+      "oficial": {
+        "n": 152712,
+        "n_baja2": 610,
+        "tasa_baja2": 0.00399,
+        "auc": 0.91423,
+        "ap": 0.1109,
+        "lift10": 7.377,
+        "gan_opt_M": 246.25,
+        "frac_opt": 0.02264,
+        "frac_meseta_99": 0.020116297344020116,
+        "gan_entregada_M": 247.69,
+        "n_envios": 3433,
+        "n_baja2_contactados": 311
+      },
+      "congelado": {
+        "n": 152712,
+        "n_baja2": 610,
+        "tasa_baja2": 0.00399,
+        "auc": 0.90465,
+        "ap": 0.11932,
+        "lift10": 7.115,
+        "gan_opt_M": 228.39,
+        "frac_opt": 0.01831,
+        "frac_meseta_99": 0.01548011944051548,
+        "gan_entregada_M": 220.19,
+        "n_envios": 3433,
+        "n_baja2_contactados": 286
+      }
+    },
+    {
+      "mes": 202007,
+      "n_envios": 4279,
+      "oficial": {
+        "n": 154772,
+        "n_baja2": 541,
+        "tasa_baja2": 0.0035,
+        "auc": 0.91986,
+        "ap": 0.07225,
+        "lift10": 7.486,
+        "gan_opt_M": 192.7,
+        "frac_opt": 0.0207,
+        "frac_meseta_99": 0.01933166205773654,
+        "gan_entregada_M": 188.13,
+        "n_envios": 4279,
+        "n_baja2_contactados": 278
+      },
+      "congelado": {
+        "n": 154772,
+        "n_baja2": 541,
+        "tasa_baja2": 0.0035,
+        "auc": 0.91648,
+        "ap": 0.06125,
+        "lift10": 7.782,
+        "gan_opt_M": 168.97,
+        "frac_opt": 0.0418,
+        "frac_meseta_99": 0.03748093970485618,
+        "gan_entregada_M": 161.73,
+        "n_envios": 4279,
+        "n_baja2_contactados": 254
+      }
+    }
+  ]
+}

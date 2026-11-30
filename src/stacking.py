@@ -25,11 +25,13 @@ import lightgbm as lgb
 
 import config as cfg
 from src.datos import mes_menos
+from src import modelos
+from src.operacion import escribir_atomico, verificar_presupuesto
 from src.features import features_dominio_mes, percentiles_mes, pendiente_4m, div_segura
 
 
-def _ruta_n1(mes: int) -> Path:
-    return cfg.ESTADO_DIR / "nivel1" / f"{int(mes)}.parquet"
+def _ruta_n1(mes: int, carpeta=None) -> Path:
+    return (carpeta or cfg.ESTADO_DIR / "nivel1") / f"{int(mes)}.parquet"
 
 
 def _logit(p: np.ndarray) -> np.ndarray:
@@ -47,8 +49,9 @@ def _foto_estatica(df_mes: pd.DataFrame, spec: dict) -> pd.DataFrame:
 
 def _fit_predict_n1(tr_dict: dict, X_pred: pd.DataFrame, meses_tr: list[int], rondas: int, decay: float):
     params = {**cfg.PARAMS_NIVEL1, "num_threads": cfg.NUM_HILOS}
-    preds = []
+    preds, boosters = [], []
     for s in cfg.SEMILLAS_NIVEL1:
+        verificar_presupuesto()
         Xs, ys, ws = [], [], []
         for i, mt in enumerate(meses_tr):
             Xm, ym = tr_dict[mt]
@@ -56,13 +59,14 @@ def _fit_predict_n1(tr_dict: dict, X_pred: pd.DataFrame, meses_tr: list[int], ro
             ys.append(ym)
             ws.append(np.full(len(ym), decay ** (len(meses_tr) - 1 - i), dtype="float32"))
         dtr = lgb.Dataset(pd.concat(Xs), label=np.concatenate(ys), weight=np.concatenate(ws))
-        bst = lgb.train({**params, "seed": s}, dtr, num_boost_round=rondas)
-        preds.append(bst.predict(X_pred))
+        bst = lgb.train({**params, "seed": s}, dtr, num_boost_round=rondas, callbacks=[verificar_presupuesto])
+        boosters.append(bst)
+        preds.append(bst.predict(X_pred, num_threads=cfg.NUM_HILOS))
     p = np.mean(preds, axis=0)
     lg = _logit(p)
     zlg = ((lg - np.mean(lg)) / max(float(np.std(lg)), 1e-6)).astype("float32")
     rk = pd.Series(p, index=X_pred.index).rank(pct=True).astype("float32").to_numpy()
-    return rk, zlg
+    return rk, zlg, modelos.ModeloLGB("n1", boosters, list(X_pred.columns), 1.0, max(meses_tr), meses_tr)
 
 
 def asegurar_nivel1_mes(
@@ -110,8 +114,26 @@ def asegurar_nivel1_mes(
             tr3[mt] = (X_est.iloc[k3], y[k3])
 
     X_pred = _foto_estatica(fuente_corr[mes], spec)
-    rk6, z6 = _fit_predict_n1(tr6, X_pred, ms6, cfg.RONDAS_NIVEL1, decay=0.88)
-    rk3, z3 = _fit_predict_n1(tr3, X_pred, ms3, max(120, int(cfg.RONDAS_NIVEL1 * 0.85)), decay=0.90)
+    recuperacion = None
+    carpeta = cfg.ESTADO_DIR / "nivel1_modelos"
+    try:
+        rk6, z6, mod6 = _fit_predict_n1(tr6, X_pred, ms6, cfg.RONDAS_NIVEL1, decay=0.88)
+        rk3, z3, mod3 = _fit_predict_n1(tr3, X_pred, ms3, max(1, int(cfg.RONDAS_NIVEL1 * 0.85)), decay=0.90)
+    except (TimeoutError, ValueError, lgb.basic.LightGBMError, MemoryError) as e:
+        # Ambos modelos se recuperan juntos; nunca mezclar una rama nueva con otra fallida.
+        if mes <= cfg.TRAIN_INICIAL_HASTA:
+            raise
+        mod6 = modelos.cargar_modelo("n1_largo", carpeta)
+        mod3 = modelos.cargar_modelo("n1_corto", carpeta)
+        if max(mod6.train_hasta, mod3.train_hasta) > limite:
+            raise ValueError("El auxiliar de respaldo mira meses futuros.") from e
+        rk6, z6 = transformar_senales(mod6.predecir(X_pred))
+        rk3, z3 = transformar_senales(mod3.predecir(X_pred))
+        recuperacion = f"Nivel 1: se usó el último par válido. {type(e).__name__}: {e}"
+    else:
+        mod6.nombre, mod3.nombre = "n1_largo", "n1_corto"
+        modelos.guardar_modelo(mod6, carpeta)
+        modelos.guardar_modelo(mod3, carpeta)
 
     df_n1 = pd.DataFrame(
         {
@@ -124,23 +146,25 @@ def asegurar_nivel1_mes(
         index=X_pred.index,
     )
     dest.parent.mkdir(parents=True, exist_ok=True)
-    df_n1.reset_index().rename(columns={"index": cfg.ID_COL}).to_parquet(dest, index=False)
+    escribir_atomico(dest, lambda p: df_n1.reset_index().rename(columns={"index": cfg.ID_COL}).to_parquet(p, index=False))
+    df_n1.attrs["recuperacion"] = recuperacion
+    df_n1.attrs["train_hasta"] = max(mod6.train_hasta, mod3.train_hasta)
     return df_n1
 
 
-def cargar_nivel1(meses: list[int]) -> dict[int, pd.DataFrame]:
+def cargar_nivel1(meses: list[int], carpeta=None) -> dict[int, pd.DataFrame]:
     """Carga los scores Nivel 1 ya guardados en disco para los meses pedidos."""
     out = {}
     for m in sorted(set(int(x) for x in meses)):
-        p = _ruta_n1(m)
+        p = _ruta_n1(m, carpeta)
         if p.exists():
             out[m] = pd.read_parquet(p).set_index(cfg.ID_COL)
     return out
 
 
-def construir_features_stack(mes: int, idx: pd.Index) -> pd.DataFrame:
+def construir_features_stack(mes: int, idx: pd.Index, carpeta=None) -> pd.DataFrame:
     """Arma las 39 features causales de trayectoria de riesgo (mes..mes-3)."""
-    scores = cargar_nivel1([mes, mes_menos(mes, 1), mes_menos(mes, 2), mes_menos(mes, 3)])
+    scores = cargar_nivel1([mes, mes_menos(mes, 1), mes_menos(mes, 2), mes_menos(mes, 3)], carpeta)
 
     def get_col(m, col):
         if m not in scores:
@@ -196,3 +220,26 @@ def construir_features_stack(mes: int, idx: pd.Index) -> pd.DataFrame:
     out["stk_shock_delta1"] = (sh0 - sh1).astype("float32")
 
     return pd.DataFrame(out, index=idx, dtype="float32")
+
+
+def transformar_senales(p):
+    lg = _logit(p)
+    z = ((lg - np.mean(lg)) / max(float(np.std(lg)), 1e-6)).astype("float32")
+    return pd.Series(p).rank(pct=True).to_numpy("float32"), z
+
+
+def puntuar_congelado(mes, fuente_corr, spec):
+    """Auxiliares fijos al corte inicial. Historia independiente desde producción."""
+    carpeta = cfg.ESTADO_DIR / "congelado"
+    X = _foto_estatica(fuente_corr[mes], spec)
+    largo = modelos.cargar_modelo("n1_largo", carpeta)
+    corto = modelos.cargar_modelo("n1_corto", carpeta)
+    limite = mes_menos(cfg.TRAIN_INICIAL_HASTA, cfg.GAP_CLASE)
+    if max(largo.train_hasta, corto.train_hasta) > limite:
+        raise ValueError("El comparador congelado no respeta el corte de 2019.")
+    rk, z = transformar_senales(largo.predecir(X))
+    srk, sz = transformar_senales(corto.predecir(X))
+    senales = pd.DataFrame(dict(rank=rk, zlogit=z, srank=srk, szlogit=sz, shock=sz-z), index=X.index)
+    dest = _ruta_n1(mes, cfg.ESTADO_DIR / "nivel1_congelado")
+    escribir_atomico(dest, lambda p: senales.reset_index().to_parquet(p, index=False))
+    return construir_features_stack(mes, X.index, cfg.ESTADO_DIR / "nivel1_congelado")
