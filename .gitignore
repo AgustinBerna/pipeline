@@ -44,3 +44,6 @@ output/verificacion_estados/
 # Benchmarks y capturas locales
 benchmark_completo*/
 output/verificacion_visual_muestra/
+
+# Ejecuciones y entradas locales de la interfaz
+.interfaz/

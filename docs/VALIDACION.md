@@ -2,7 +2,7 @@
 
 ## Pruebas automáticas
 
-**38 pruebas aprobadas en 9,84 s** en la verificación previa a la PR, con Python 3.11.8 y las dependencias de `requirements-lock.txt`. Se ejecutaron antes de las mediciones mensuales para no competir con el benchmark.
+**47 pruebas aprobadas en 20,03 s** al cerrar la interfaz, con Python 3.11.8 y las dependencias de `requirements-lock.txt`. Se ejecutaron después de terminar la medición web para no competir con ella. La validación anterior tenía 38 pruebas aprobadas en 9,84 s.
 
 Cubren entradas inválidas, reemplazo de clientes aun con igual número de filas, madurez causal del target, exclusión de meses dañados, regla de importancia en observación/activa, secuencia mensual, integridad del CSV, recuperación de publicación interrumpida, fallas de M3 o de un auxiliar, presupuesto agotado, comparación al mismo cupo, congelado inmutable, medición desde copia, agrupación de alertas, separación de ejemplos y escape de HTML.
 
@@ -17,7 +17,7 @@ Se preparó la base con las doce fotos de 2019, usando etiquetas iniciales hasta
 - Entre 142.929 y 157.519 clientes por mes.
 - Reentrenamiento efectivo de M3 y ambos auxiliares en los nueve meses; ninguna recuperación por fallas.
 - CSV y HTML publicados, cupos y scores validados, comparador congelado intacto.
-- Máximo de recepción completa: **3 min 59 s**. Inicialización única: 14 min 15 s.
+- Máximo de la corrida anterior por comando: **3 min 59 s**. Prueba posterior desde la interfaz: **8 min 16 s**, detallada abajo. Inicialización única: 14 min 15 s.
 - Junio: 47 variables rotas; corregido para scoring y excluido del entrenamiento de M3 y auxiliares en agosto.
 - Checkpoint de junio preservado, listo para julio; julio–septiembre se probaron en una copia independiente.
 - Código de modelos y pipeline verificado con las huellas de la corrida.
@@ -40,12 +40,19 @@ Se incorporó `bo_resultados.json`, sin cambios respecto del archivo compartido.
 
 ## Pendientes
 
-- Comparación controlada de targets y del efecto aislado del peso; el JSON de Optuna ya respalda la procedencia de 1,3952. Verificar el código/cortes de la búsqueda y del resumen IPC encontrado.
+- Contraste aislado entre peso 1× y 1,3952×, resultado del target exclusivo en Nivel 1 y código/cortes de la búsqueda e IPC. Las ablaciones de M3 y peso 3× ya incorporadas se describen en [EVIDENCIA.md](EVIDENCIA.md).
 - Validar en 2019 el umbral que activaría la exclusión por importancia; hoy permanece en observación.
-- La pantalla de carga y progreso es una propuesta, todavía sin implementar.
 
 AUC adversarial y calibración son ampliaciones opcionales. Los warnings de pandas observados al copiar frames fragmentados y leer columnas de motivos con valores vacíos no impidieron la validación ni la publicación; se conservan en los logs, sin ocultarlos.
 
 ## Guía visual del pipeline
 
 Se verificó en navegador la nueva explicación de Detalle técnico: diagrama de seis pasos a 1365 px y tarjetas equivalentes a 390 px, sin desborde horizontal ni errores de JavaScript. Se comprobó la apertura del detalle de modelos y etiquetas. La prueba existente de generación y escape del reporte pasó (1 prueba, 1,33 s). Se regeneraron los reportes de los dos entornos reales y el HTML portátil, verificando que modelos, historial y estado permanecen intactos. El benchmark de tiempos anterior corresponde al código registrado en su evidencia; este cambio solo agrega contenido al reporte y no vuelve a medir el pipeline completo.
+
+## Interfaz de ejecución, 30 de noviembre de 2026
+
+Nueve pruebas nuevas cubren eventos de etapas reales, rollback, aviso de recuperación de M3, orden y concurrencia, carga interrumpida, fallo de un proceso hijo y liberación del bloqueo, recuperación del estado, acceso HTTP y rutas permitidas, publicación solo al confirmar, medición desde recepción y reemplazo explícito con archivo anterior conservado.
+
+Se subió el CSV completo de julio con el selector del navegador, se pulsó Iniciar y se recargó la página durante el entrenamiento. Terminó en **496,153 s**, con 154.772 clientes, 4.279 contactos, M3 y auxiliares entrenados hasta mayo, sin recuperación por fallas. CSV y HTML validados; el CSV descargado tiene la misma huella que el generado. Se probaron las cuatro solapas del reporte embebido y no se observaron errores JavaScript.
+
+La prueba usó una copia independiente del estado de junio. Los 86 archivos de estado y salida del entorno de clase mantienen su SHA-256; la pantalla de clase muestra junio confirmado y julio esperado. [Evidencia agregada](evidencia/interfaz.json). La variación respecto del benchmark anterior se documenta sin atribuirle una causa no medida.
