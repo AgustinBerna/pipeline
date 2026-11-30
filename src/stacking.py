@@ -69,6 +69,7 @@ def _fit_predict_n1(tr_dict: dict, X_pred: pd.DataFrame, meses_tr: list[int], ro
 POSITIVOS_NIVEL1 = ("BAJA+1", "BAJA+2")
 
 
+USAR_STACKING = True
 MUESTREO_POR_SEMILLA_N1 = False
 SEMILLAS_N1 = None
 FRAC_N1_6M = None
@@ -181,6 +182,8 @@ def asegurar_nivel1_mes(
 ) -> pd.DataFrame | None:
     """Garantiza que exista `estado/nivel1/<mes>.parquet` generado estrictamente
     out-of-time (usando SOLO meses <= mes - GAP). Si ya existe, lo lee de disco."""
+    if not USAR_STACKING:
+        return None
     dest = _ruta_n1(mes)
     if dest.exists() and not forzar:
         return pd.read_parquet(dest).set_index(cfg.ID_COL)
@@ -256,6 +259,8 @@ def cargar_nivel1(meses: list[int]) -> dict[int, pd.DataFrame]:
 
 def construir_features_stack(mes: int, idx: pd.Index) -> pd.DataFrame:
     """Arma las 39 features causales de trayectoria de riesgo (mes..mes-3)."""
+    if not USAR_STACKING:
+        return pd.DataFrame(index=idx)
     scores = cargar_nivel1([mes, mes_menos(mes, 1), mes_menos(mes, 2), mes_menos(mes, 3)])
 
     def get_col(m, col):

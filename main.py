@@ -160,7 +160,8 @@ def cmd_entrenar_base(ruta_dataset: str):
     excl = set(meses_rotos) | set(cfg.MESES_EXCLUIDOS_MANUAL)
     for m in sorted(fuente_corr):
         stacking.asegurar_nivel1_mes(m, fuente_corr, clases_2019, spec, excl, forzar=True)
-    print("   Scores Nivel 1 OOT generados para 2019.")
+    if stacking.USAR_STACKING:
+        print("   Scores Nivel 1 OOT generados para 2019.")
 
     # 7) Construir matrices de entrenamiento 201901..201910
     cache_pct, matrices_stk = {}, {}
@@ -509,8 +510,8 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
         "rank_riesgo": rank_pos,
         "segmento_riesgo": segmento,
         "tendencia_riesgo": tendencia,
-        "stk_rank": X_stk_only["stk_rank"].to_numpy(),
-        "stk_rank_lag1": X_stk_only["stk_rank_lag1"].to_numpy(),
+        "stk_rank": X_stk_only.reindex(columns=["stk_rank"])["stk_rank"].to_numpy(),
+        "stk_rank_lag1": X_stk_only.reindex(columns=["stk_rank_lag1"])["stk_rank_lag1"].to_numpy(),
         "stk_rank_delta1": d1_rk,
         "prioridad_saldo_en_riesgo": np.round(prob_oficial * np.maximum(saldo, 0.0), 2),
         **{col: motivos[col].to_numpy() for col in motivos},
