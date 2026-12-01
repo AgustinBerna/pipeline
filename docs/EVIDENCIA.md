@@ -202,4 +202,13 @@ Septiembre sin roturas simuladas capturó **340 BAJA+2** y ganó **253,38 M**. C
 
 Enero–junio ya se usó para analizar y seleccionar variantes. Para confirmar una mejora, fijar la variante y la regla de cupo antes de evaluar meses posteriores que todavía no hayan influido en la elección.
 
-La exclusión manual de octubre de 2019 del entrenamiento de M3 y Nivel 1 se planteó para puntuar noviembre y diciembre. Octubre sigue como foto histórica. Por maduración, noviembre ya entrena como máximo hasta septiembre, de modo que diciembre es el mes donde se espera observar el efecto. Resultado comparativo pendiente.
+### Exclusión de octubre de 2019 del entrenamiento
+
+La variante excluyó `201910` del entrenamiento de M3 y de los auxiliares de Nivel 1, conservando octubre como foto histórica para construir variables. El control y la variante usaron M3 con 20% de `CONTINUA` y el mismo cupo por mes, determinado con la regla histórica del control.
+
+| Mes | N | BAJA+2 control / sin octubre | BAJA+1 control / sin octubre | Ganancia control / sin octubre (M$) | Δ (M$) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Noviembre 2019 | 4.387 | 454 / 454 | 453 / 453 | 378,76 / 378,76 | 0,00 |
+| Diciembre 2019 | 4.536 | 387 / 384 | 558 / 565 | 300,96 / 297,66 | −3,30 |
+
+Noviembre empató, como se esperaba: en ambos casos el último mes elegible era septiembre. Diciembre fue el primer mes afectado. Excluir octubre capturó tres `BAJA+2` menos y el AUC pasó de 0,94177 a 0,94127. En esta corrida, la evidencia favorece conservar octubre con sus 14 roturas detectadas y el tratamiento habitual de calidad. La comparación mide la exclusión de la foto del entrenamiento. [CSV de la corrida local](evidencia/exclusion_octubre_cierre_2019.csv).

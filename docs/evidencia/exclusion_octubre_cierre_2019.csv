@@ -1,0 +1,3 @@
+bloque,mes,N,fuente_N,baja1_control,baja2_control,baja1_total_control,baja2_total_control,auc_control,gan_control_M,gan_opt_control_M,baja1_nuevas,baja2_nuevas,baja1_total_nuevas,baja2_total_nuevas,auc_nuevas,gan_nuevas_M,gan_opt_nuevas_M,delta_M
+cierre_2019,201911,4387,regla_historica_control,453,454,634,791,0.92942,378.7575,398.73,453,454,634,791,0.92942,378.7575,398.73,0.0
+cierre_2019,201912,4536,regla_historica_control,558,387,798,601,0.94177,300.96,305.11,565,384,798,601,0.94127,297.66,305.09,-3.3
