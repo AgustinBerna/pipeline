@@ -2,7 +2,17 @@
 
 Corrida local del 2026-11-29 en Apple M4 Pro, 48 GiB de RAM, macOS, Python 3.11.8 y **4 hilos LightGBM**. Dependencias exactas en `requirements-lock.txt`.
 
-## Resultado mensual
+## Prueba desde la interfaz, 30 de noviembre de 2026
+
+Se seleccionó el CSV completo de **julio de 2020** en el navegador y se pulsó **Iniciar pipeline**. Resultado: **496,153 s (8 min 16 s)** para 154.772 clientes y 4.279 contactos, incluidos recepción, arranque, reentrenamiento completo de M3 y ambos auxiliares, scoring, CSV y dashboard. No se recuperaron modelos anteriores por fallas. Margen frente al límite: **6 min 44 s**.
+
+La recepción y el arranque sumaron menos de 2 s; M3 ocupó **423,871 s**. Se verificaron las mismas huellas de configuración, modelos, stacking y features del benchmark previo. El tiempo mayor se concentró en el entrenamiento local: no se identificó una causa aislada ni se midió un efecto causal de batería, memoria o interfaz. No se necesita internet durante este recorrido con el entorno ya preparado.
+
+La prueba corrió en `benchmark_completo_interfaz/`, una copia independiente. Las huellas de **86 archivos de estado y salida** del entorno reservado para clase siguen iguales; conserva junio como último mes confirmado. Se verificaron recarga durante la ejecución, cuatro solapas del dashboard y descarga del CSV idéntica al archivo generado.
+
+**Las dos mediciones cumplen los 15 minutos en esta Mac. No hace falta crear un entorno en la nube con la configuración probada.** No se promete que todos los meses tarden menos de cuatro minutos: usar 8 min 16 s como la medición más reciente y repetir si cambian equipo o configuración. [Evidencia de la interfaz](evidencia/interfaz.json) y [guía de uso](PROPUESTA_INTERFAZ.md).
+
+## Benchmark previo por comando, 29 de noviembre de 2026
 
 Se procesaron **enero–septiembre de 2020**, sin muestrear clientes. En los nueve meses se reentrenaron M3 y ambos auxiliares con sus parámetros de producción; no hubo recuperación de modelos por fallas o tiempo agotado. El comparador congelado se mantuvo intacto.
 
@@ -18,7 +28,7 @@ Se procesaron **enero–septiembre de 2020**, sin muestrear clientes. En los nue
 | 202008 | 156.234 | 3.537 | 235,407 s | 3 min 55 s |
 | 202009 | 157.519 | 3.554 | 239,181 s | 3 min 59 s |
 
-Máximo: **3 min 59 s**; margen frente a 15 minutos: **11 min 01 s**. El rango observado fue 3 min 27 s–3 min 59 s. En esta Mac y con la configuración probada, no hace falta crear un entorno en la nube para cumplir el límite. Conservar el entorno preparado y los cuatro hilos. La medición corresponde a este equipo y a estos CSV; otro hardware requiere su propia prueba.
+Máximo de esa corrida por comando: **3 min 59 s**; margen frente a 15 minutos: **11 min 01 s**. El rango observado fue 3 min 27 s–3 min 59 s. En esta Mac y con la configuración probada, no hace falta crear un entorno en la nube para cumplir el límite. Conservar el entorno preparado y los cuatro hilos. La medición corresponde a este equipo y a estos CSV; otro hardware requiere su propia prueba.
 
 El reloj externo cubre toda la llamada a `cmd_recibir`, desde antes de copiar el archivo hasta que retorna con CSV y HTML publicados, validaciones y limpieza de la transacción incluidas. Los recibos del pipeline parten del inicio de copia y difieren solo por los últimos milisegundos de confirmación. Cada mes se ejecutó en un proceso Python nuevo. No se redujeron rondas, semillas, features ni parámetros para esta prueba. El submuestreo de negativos es el de producción: 20% en M3 y 15%/30% en los auxiliares.
 

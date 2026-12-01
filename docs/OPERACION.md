@@ -102,4 +102,6 @@ PROD_HILOS=4 .venv/bin/python scripts/operar_csv.py \
 
 Las salidas quedan en `benchmark_completo/output/`. Abrir `reporte_produccion.html` y conservarlo junto a `tiempos.js`; el archivo de campaña es `churn_202007.csv`. Un CSV nuevo no reemplaza la historia y los modelos iniciales: hay que conservar toda la carpeta del entorno.
 
-La posible pantalla para cargar el CSV y ver el avance se describe en [la propuesta de interfaz](PROPUESTA_INTERFAZ.md). Todavía no está implementada.
+## Operación desde el navegador
+
+La pantalla local permite cargar el CSV y seguir el mismo proceso con eventos reales. Abrir `Abrir pipeline.command` o ejecutar `PROD_HILOS=4 .venv/bin/python scripts/interfaz.py --entorno benchmark_completo --abrir`. Ver [guía de uso, reintentos y recuperación](PROPUESTA_INTERFAZ.md). La carpeta del entorno se elige al iniciar el servidor y se muestra en la pantalla.

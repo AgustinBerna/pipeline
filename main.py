@@ -42,7 +42,7 @@ import numpy as np
 import pandas as pd
 
 import config as cfg
-from src import datos, calidad, features, stacking, modelos, monitoreo, reporte, operacion, comercial
+from src import datos, calidad, features, stacking, modelos, monitoreo, reporte, operacion, comercial, progreso
 
 
 # ------------------------------------------------------------------------------
@@ -369,6 +369,7 @@ def cmd_cerrar(mes: int, regenerar_rep: bool = True) -> bool:
 # ------------------------------------------------------------------------------
 def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     t0 = time.time()
+    progreso.etapa("validacion", "Revisando el mes, los clientes y el formato del CSV.")
     mes = int(mes)
     bundle = _cargar_bundle()
     spec = bundle["spec"]
@@ -406,6 +407,7 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     # El padrón ya fue validado; el cierre se realiza después del chequeo de variables.
 
     # 4) Cargar ventana de meses necesarios y aplicar chequeos + correcciones de calidad
+    progreso.etapa("calidad", "Revisando variables y completando las etiquetas de T−2.")
     desde = datos.mes_menos(mes, cfg.VENTANA_LARGA + cfg.GAP_CLASE + 4)
     meses_ventana = [m for m in datos.rango_meses(desde, mes) if m in set(datos.meses_en_historia())]
     fuente_corr, chequeos = _preparar_fuente_corregida(meses_ventana, bundle, imp_base=bundle["imp_base"])
@@ -424,19 +426,26 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
         + (" [EXCLUIDO de futuros trains]" if ch_mes["excluir_de_train"] else "")
     )
 
+    if ch_mes["n_rotas"]:
+        progreso.aviso(f"Se detectaron {ch_mes['n_rotas']} variables rotas: se reemplazan por valores faltantes para puntuar."
+                       + (" Este mes queda excluido de futuros entrenamientos." if ch_mes["excluir_de_train"] else ""))
+
     # 5) Clases estrictamente causales usando SOLO meses <= mes (candado anti-leak)
     clases = datos.calcular_clase_ternaria(fuente_corr, hasta_mes=mes)
     train_posible = datos.mes_menos(mes, cfg.GAP_CLASE)
 
     # 6) Actualizar Nivel 1 OOT para meses faltantes hasta `mes`
+    progreso.etapa("auxiliares", "Actualizando los dos LightGBM auxiliares: ventanas de 6 y 3 meses elegibles.")
     recuperaciones = []
     n1 = stacking.asegurar_nivel1_mes(mes, fuente_corr, clases, spec, excluidos, forzar=False)
     if n1 is None:
         raise ValueError("Sin señal de Nivel 1 para el mes actual.")
     if n1.attrs.get('recuperacion'):
         recuperaciones.append(n1.attrs['recuperacion'])
+        progreso.aviso('No se pudieron actualizar los auxiliares. Se sigue con el último par válido; revisar el detalle antes del próximo mes.', n1.attrs['recuperacion'])
 
     # 7) Construir features del mes actual `mes`
+    progreso.etapa("features", "Construyendo historia y variables bancarias; midiendo cambios en los datos.")
     cache_pct = {}
     X_fe_mes = features.construir_features_mes(fuente_corr, spec, mes, cache_pct=cache_pct)
     X_stk_only = stacking.construir_features_stack(mes, X_fe_mes.index)
@@ -465,6 +474,8 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     print(f"[{time.time()-t0:5.1f}s] DECISION -> {decision['accion'].upper()}: {decision['motivo']}")
 
     # 9) Puntuar con M3 y reentrenarlo si la política lo indica.
+    progreso.etapa("m3", "Reentrenando el modelo final M3." if decision["accion"] != "score" else "La política conserva el M3 vigente: no corresponde reentrenarlo.")
+    progreso.emitir("decision", accion=decision["accion"], detalle=decision["motivo"])
     tm = time.time()
     m3 = mod_vigente
     if decision["accion"] != "score":
@@ -492,9 +503,11 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
             m3 = mod_vigente
             recuperaciones.append(f"M3: se usó el último modelo válido. {type(e).__name__}: {e}")
             decision = {**decision, "accion": "respaldo", "motivo": recuperaciones[-1]}
+            progreso.aviso("No se pudo completar el nuevo M3. Se calcularán los scores con el último M3 válido; la campaña puede continuar. Revisar la causa antes del próximo mes.", recuperaciones[-1])
         else:
             modelos.guardar_modelo(m3, carpeta_mods)
 
+    progreso.etapa("scores", "Calculando los scores oficiales y comparándolos con el stack congelado de 2019.")
     prob_oficial = m3.predecir(X_mes)
     tf = time.monotonic()
     stack_fijo = stacking.puntuar_congelado(mes, fuente_corr, spec)
@@ -524,6 +537,7 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     k_envios = int(round(frac_corte * n_clientes))
 
     # 11) Exportar output/churn_<yyyymm>.csv (formato consigna + valor comercial)
+    progreso.etapa("campana", "Priorizando clientes, explicando los scores y validando el CSV de campaña.")
     orden = np.lexsort((X_mes.index.to_numpy(), -prob_oficial))
     enviar = np.zeros(n_clientes, dtype="int8")
     enviar[orden[:k_envios]] = 1
@@ -565,6 +579,7 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     operacion.escribir_atomico(csv_out, lambda p: df_out.to_csv(p, sep=",", index=False))
     comercial.validar_salida(comercial.leer_salida(csv_out), X_mes.index, k_envios)
 
+    progreso.etapa("publicacion", "Generando el dashboard y publicando las salidas. El mes se confirma al terminar.")
     # 12) Solapamiento y reporte acumulativo
     top_of = set(df_out.loc[df_out["enviar"] == 1, cfg.ID_COL])
     solape = {
@@ -672,13 +687,13 @@ def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     return registro
 
 
-def cmd_recibir(archivo: str, mes: int, modo=None):
+def cmd_recibir(archivo: str, mes: int, modo=None, inicio_recepcion=None):
     """Copia controlada para medir la consigna desde el inicio de recepción."""
     origen = Path(archivo)
     destino = cfg.INPUT_DIR / f'{mes}.csv'
     if destino.exists():
         raise ValueError(f'Ya existe {destino}; procesarlo o corregirlo explícitamente.')
-    inicio = time.time()
+    inicio = time.time() if inicio_recepcion is None else inicio_recepcion
     operacion.escribir_atomico(destino, lambda p: shutil.copyfile(origen, p))
     operacion.json_atomico(cfg.INPUT_DIR / f'{mes}.recepcion.json', dict(inicio_copia_epoch=inicio, identidad_archivo=[destino.stat().st_size, destino.stat().st_mtime_ns]))
     return cmd_procesar(mes, modo=modo)

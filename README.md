@@ -39,7 +39,9 @@ El cupo se fija con la **mediana del 3,281% inicial y las fracciones óptimas de
 
 ```text
 pipeline_prod/
-├── main.py            # Único script a ejecutar (entrenar_base | recibir | exportar_meses | procesar_pendientes | procesar | cerrar)
+├── main.py            # Comandos del pipeline (entrenar_base | recibir | exportar_meses | procesar_pendientes | procesar | cerrar)
+├── Abrir pipeline.command # Lanzador de la pantalla local en macOS
+├── scripts/interfaz.py # Carga de CSV y seguimiento desde el navegador
 ├── config.py          # TODA la configuración (hiperparámetros, política, umbrales y corte)
 ├── src/
 │   ├── datos.py       # Lectura segura CSV/Parquet, historia mensual y clase_ternaria causal
@@ -56,6 +58,16 @@ pipeline_prod/
 ├── output/            # Salen churn_<yyyymm>.csv + reporte_acumulado.csv + reporte_produccion.html
 └── requirements-lock.txt # Versiones exactas del entorno validado
 ```
+
+## Operar desde una pantalla
+
+Con el entorno preparado, abrir `Abrir pipeline.command` o ejecutar:
+
+```bash
+PROD_HILOS=4 .venv/bin/python scripts/interfaz.py --entorno benchmark_completo --abrir
+```
+
+Permite seleccionar el CSV, iniciar el proceso, ver las etapas y el tiempo real, abrir el dashboard y descargar la campaña. Reutiliza el pipeline y sus controles. Ver [uso y recuperación de la pantalla](docs/PROPUESTA_INTERFAZ.md).
 
 ## Cómo correrlo (paso a paso)
 
@@ -130,6 +142,8 @@ python scripts/generar_demo.py
 
 ## Tiempo medido con cartera completa
 
-Nueve CSV mensuales (202001–202009), con reentrenamiento de M3 y ambos auxiliares: **3 min 27 s–3 min 59 s por mes**, sin recuperaciones por fallas. Equipo: Apple M4 Pro, 48 GiB, cuatro hilos. Preparación inicial de 2019: 14 min 15 s, una sola vez. En esta Mac y con la configuración probada, no hace falta crear un entorno en la nube para cumplir el límite. Conservar el entorno preparado y los cuatro hilos.
+**Última prueba desde la pantalla: 8 min 16 s**, con 154.772 clientes de julio y reentrenamiento completo de M3 y ambos auxiliares, sin recuperación por fallas. Incluye la carga hasta CSV y dashboard listos. El benchmark previo por comando de nueve CSV (202001–202009) dio **3 min 27 s–3 min 59 s por mes**. La causa de la diferencia de tiempo no se aisló; no se promete un tiempo fijo.
 
-Ver [tiempos y comandos reproducibles](docs/BENCHMARK.md), [estado de compromisos](docs/ESTADO_ENTREGA.md) y [propuesta de pantalla de seguimiento](docs/PROPUESTA_INTERFAZ.md). Los modelos y datos de prueba se conservan localmente, fuera de GitHub.
+Ambas mediciones cumplen los 15 minutos en la Mac Apple M4 Pro, 48 GiB y cuatro hilos probada: **no hace falta crear un entorno en la nube para esta configuración local**. Preparación inicial de 2019: 14 min 15 s, una sola vez. El checkpoint de junio se conserva para la clase; la prueba web usó una copia independiente.
+
+Ver [tiempos y comandos reproducibles](docs/BENCHMARK.md), [estado de compromisos](docs/ESTADO_ENTREGA.md) y [pantalla de seguimiento en vivo](docs/PROPUESTA_INTERFAZ.md). Los modelos y datos de prueba se conservan localmente, fuera de GitHub.

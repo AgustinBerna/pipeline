@@ -26,6 +26,6 @@ En la carpeta local entregada:
 
 Conservar `tiempos.js` junto al HTML. Los reportes se generan localmente; clonar el repositorio no descarga los datos, modelos ni las salidas de la corrida.
 
-La pantalla para cargar un CSV y seguir los pasos en vivo está [propuesta por separado](PROPUESTA_INTERFAZ.md); aún no está implementada.
+La pantalla para cargar un CSV y seguir los pasos en vivo ya está implementada. Ver [guía de uso y prueba completa](PROPUESTA_INTERFAZ.md).
 
-El diagrama aparece al comienzo de Detalle técnico. Explica validación, corrección de calidad, evaluación de T−2, modelos, selección de contactos y publicación. En pantallas pequeñas se adapta a una secuencia de tarjetas con el mismo contenido. Es una guía del funcionamiento; la pantalla de progreso en vivo sigue siendo una propuesta.
+El diagrama aparece al comienzo de Detalle técnico. Explica validación, corrección de calidad, evaluación de T−2, modelos, selección de contactos y publicación. En pantallas pequeñas se adapta a una secuencia de tarjetas con el mismo contenido. Es una guía del funcionamiento. La interfaz de operación muestra además las etapas reales mientras se procesa cada CSV.

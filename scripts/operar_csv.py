@@ -11,7 +11,7 @@ import config as cfg
 import main
 
 
-def recibir(entorno, mes, archivo=None, modo='recalibrar'):
+def recibir(entorno, mes, archivo=None, modo='recalibrar', inicio_recepcion=None):
     entorno = Path(entorno).expanduser().resolve()
     if not (entorno / 'estado/bundle.json').is_file():
         raise ValueError('El entorno debe estar inicializado y conservar su historia y modelos.')
@@ -19,7 +19,7 @@ def recibir(entorno, mes, archivo=None, modo='recalibrar'):
         setattr(cfg, clave, entorno / nombre)
     if archivo is None:
         return main.cmd_procesar(mes, modo=modo)
-    return main.cmd_recibir(str(Path(archivo).expanduser().resolve()), mes, modo)
+    return main.cmd_recibir(str(Path(archivo).expanduser().resolve()), mes, modo, inicio_recepcion=inicio_recepcion)
 
 
 if __name__ == '__main__':

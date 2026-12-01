@@ -1,0 +1,87 @@
+{
+  "fecha_local": "2026-11-30T20:38:57.695829-03:00",
+  "alcance": "Un CSV completo de julio, recibido con el selector e iniciado desde el navegador. Copia independiente del estado hasta junio.",
+  "equipo": {
+    "chip": "Apple M4 Pro",
+    "ram_gib": 48,
+    "plataforma": "macOS-26.7.1-arm64-arm-64bit",
+    "python": "3.11.8",
+    "hilos_lightgbm": 4
+  },
+  "mes": 202007,
+  "resultado": {
+    "estado": "completo",
+    "tiempo_total_s": 496.153,
+    "dentro_del_limite": true,
+    "tiempo_pipeline": {
+      "tiempo_s": 496.129,
+      "origen": "inicio de copia",
+      "dentro_del_limite": true,
+      "recepcion_registrada": true
+    },
+    "n_clientes": 154772,
+    "n_envios": 4279,
+    "decision": "recalibrar",
+    "recuperaciones": [],
+    "train_hasta": 202005,
+    "nivel1_train_hasta": 202005,
+    "salida_validada": true,
+    "n_rotas": 0
+  },
+  "margen_s": 403.847,
+  "etapas_s": {
+    "recepcion": 1.883,
+    "validacion": 1.236,
+    "calidad": 6.661,
+    "auxiliares": 29.085,
+    "features": 8.099,
+    "m3": 423.871,
+    "scores": 21.839,
+    "campana": 2.85,
+    "publicacion": 0.627
+  },
+  "medicion": "Reloj monotónico desde que el servidor empieza a recibir el cuerpo del archivo hasta CSV, HTML y copias de entrega web listos. Incluye arranque del proceso Python.",
+  "pruebas": {
+    "aprobadas": 47,
+    "duracion_s": 20.03,
+    "ejecutadas_despues_del_benchmark": true
+  },
+  "verificacion_ui": {
+    "inicio_desde_selector_real": true,
+    "recarga_durante_ejecucion": true,
+    "dashboard_embebido_cuatro_solapas": true,
+    "csv_descargado_identico": true,
+    "errores_js_observados": 0,
+    "clase_lista_para": 202007
+  },
+  "checkpoint_clase": {
+    "ultimo_mes": 202006,
+    "archivos_estado_y_output_verificados": 86,
+    "archivos_modificados": []
+  },
+  "comparacion_benchmark_previo": {
+    "misma_configuracion_y_codigo_de_modelos": [
+      "config.py",
+      "src/modelos.py",
+      "src/stacking.py",
+      "src/features.py"
+    ],
+    "causa_de_diferencia_de_tiempo": "No aislada. La recepción y el arranque sumaron menos de 2 s; el mayor tiempo se concentró en M3. No atribuir causalmente la diferencia a la interfaz, batería o memoria sin un experimento controlado."
+  },
+  "sha256_campana": "b51b8825a0a8b79e3289caec9d79fd3e4ea40b1851969510473e8728b2056338",
+  "fuentes_sha256": {
+    "main.py": "06587389db8410f472543844c56cdd05008311e7e50067f902b8c7ba11f023f2",
+    "scripts/operar_csv.py": "c0c49b76db088efd492b7ba90b123d7a10836154bd56f797e8a80e7bddca95b6",
+    "scripts/interfaz.py": "41c36172b9059a21946f286124304e67fefd4df1cac28888fd38b6ab9d1b04a3",
+    "scripts/interfaz_worker.py": "797fa0fd49f52d99b369c513749aba2100204ce516d2e33dc208d2eb3349f2ff",
+    "src/interfaz.py": "1b9175fe6f88f853d5319008be7028412dc1cf327c603fab030c581ce013e121",
+    "src/interfaz.html": "a8ec590f91fc56e37cedf1d93c65d74ce05de7cdaed1a1aeb02ea677f85509c4",
+    "src/progreso.py": "d0c103a38112cee6cbc7fb8c1e9e9eab8321e6a919731841e376aa75f6599d6a",
+    "Abrir pipeline.command": "432744de9a582bea262cc5c72c9d1387ca0c8cca02b7fc6f94d1ed1eb25ab056",
+    "requirements-lock.txt": "3bbc4449a5cb4671a39f19d3c0154e61b29a8e7143b53bb44797faf13050bfb6",
+    "config.py": "8245bda21dd682232e1c08771ed65028489477740dd8d249089d8226ab67ecda",
+    "src/modelos.py": "de0635fef88c40e8b55a37eb2605e708d9117f4c8f27b2a13961c3c77387b546",
+    "src/stacking.py": "a62f05a88b38ad285b17b70a8b2a1da79ff65a7023cc3bffb9ea4c862122eea5",
+    "src/features.py": "01c6f9e8e71c8f1f1b77d20332faedca005cef07cbe694178ff9fb58d50e443b"
+  }
+}
