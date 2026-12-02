@@ -36,7 +36,7 @@ La columna `tendencia_riesgo` del CSV se explica con el cambio mensual del perce
 </details>
 
 <details>
-<summary><b>Ver ejemplo de línea de tiempo causal sin fuga (GAP = 2, al puntuar 202001)</b></summary>
+<summary><b>Ver línea de tiempo causal (GAP = 2): scorear agosto (201908), test en octubre (201910) y reentrenamiento 202001–202006</b></summary>
 <br>
 
 ![Corte temporal causal GAP=2](docs/imagenes/m3_corte_causal.svg)
