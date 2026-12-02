@@ -23,7 +23,25 @@ M3 usa **dos LightGBM de primer nivel** para resumir la foto bancaria de cada cl
 3. **Guardar el riesgo y construir su historia.** El pipeline guarda una foto de esas señales por cliente y mes en `estado/nivel1/<yyyymm>.parquet`. En enero, los lags vienen de los scores que se generaron para diciembre, noviembre y octubre con sus propios cortes. Con ellos construye 39 variables de stacking, entre ellas lags, deltas, aceleración y resúmenes recientes. Si falta la foto o el cliente para un lag, ese valor queda en `NaN`.
 4. **Combinar las señales en M3.** El LightGBM final recibe las variables de stacking junto con las bancarias e históricas. Así puede aprender, por ejemplo, si un cliente con un percentil de riesgo alto y en ascenso merece más prioridad. **M1 y M2 eran modelos de comparación del benchmark.** Las entradas del stacking vienen de las ramas de 6 y 3 meses.
 
-La columna `tendencia_riesgo` del CSV se explica con el cambio mensual del percentil de la rama larga. El ranking final y la decisión de contacto salen del score de M3 y del cupo operativo. El diagrama interactivo completo (`Nivel 1 → Nivel 2`, las `1.554` features y el corte causal `GAP=2`) está en [`docs/diseno_m3.html`](docs/diseno_m3.html) y en la solapa **Detalle técnico** del dashboard (`output/reporte_produccion.html`).
+La columna `tendencia_riesgo` del CSV se explica con el cambio mensual del percentil de la rama larga. El ranking final y la decisión de contacto salen del score de M3 y del cupo operativo.
+
+![Arquitectura de dos niveles de M3](docs/imagenes/m3_arquitectura.svg)
+
+<details>
+<summary><b>Ver desglose exacto de las 1.554 features (Nivel 1 vs. Nivel 2)</b></summary>
+<br>
+
+![Composición de las 1.554 features de M3](docs/imagenes/m3_features_1554.svg)
+
+</details>
+
+<details>
+<summary><b>Ver ejemplo de línea de tiempo causal sin fuga (GAP = 2, al puntuar 202001)</b></summary>
+<br>
+
+![Corte temporal causal GAP=2](docs/imagenes/m3_corte_causal.svg)
+
+</details>
 
 ## Evidencia experimental
 
