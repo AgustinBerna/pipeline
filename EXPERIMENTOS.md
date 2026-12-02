@@ -23,6 +23,8 @@ El **control 20%** usa tres semillas (101, 202 y 303) y retiene el 20% de `CONTI
 | `m3_ffill_rotas_100` | Control 20% con columnas rotas en `NaN` | Rellena las columnas rotas totalmente ausentes, nulas o en cero con valores del mismo cliente en el mes anterior | Ganancia acumulada al aplicar esa reparación durante la corrida. |
 | `m3_ffill_solo_estado` | Control 20% con columnas rotas en `NaN` | Rellena niveles de las mismas columnas elegibles y deja en `NaN` las variaciones afectadas | Si recuperar niveles mejora el ranking sin calcular variaciones sobre valores rellenados. |
 | Simulaciones de septiembre y octubre | Columnas elegidas en `NaN` | Las mismas columnas con forward fill solo de estado. Modelo fijo y 4.386 contactos en ambos tratamientos | Cuánto depende la mejora de la cantidad y selección de columnas rotas. |
+| `ridge_oct_dic_2019` | Control 20% con `NaN` nativos en la entrada de M3 | `IterativeImputer(BayesianRidge)` congelado (ajustado en marzo–agosto 2019) y móvil (ventana de 6 meses), 3 semillas, mismo cupo causal | Si imputar toda la matriz final de M3 con Ridge mejora la ganancia en octubre–diciembre de 2019. |
+| `ridge_vs_ffill_2020` | Control 20% con `NaN` nativos (paridad exacta con `main`) | `ffill_solo_estado` vs. `ridge_congelado` (ajustado en mayo–octubre 2019 con `clip` a `[min, max]` del train, `0 inf`), 3 semillas, mismo cupo causal | Comparación directa entre imputación con Ridge y forward fill solo de estado en enero–junio de 2020. |
 | `m3_sin_stack` | Control 20% con Nivel 1 y 39 variables de stacking | Omite el Nivel 1 y sus 39 variables. Conserva target, hiperparámetros, semillas y muestreo de M3 | Aporte de las señales al mismo cupo y tiempo necesario para generarlas. Resultado pendiente. |
 
 ## Evidencia detrás de los targets y los pesos
@@ -102,6 +104,44 @@ Con **20 o más rotas**, forward fill ganó en los **36 pares evaluados** entre 
 Septiembre sin roturas simuladas capturó **340 BAJA+2** y ganó **253,38 M**. Con 80 rotas, aun reparando, capturó entre **313 y 324**. El delta positivo mide daño recuperado frente a dejar las columnas en NaN. Las corridas tardaron una mediana de **44,4 s por par** en septiembre y **44,7 s** en octubre. Septiembre terminó en **25,8 min**, con **5,5 min** de preparación.
 
 **Decisión respaldada.** El forward fill solo de estado es una contingencia de scoring para roturas numerosas. **20 o más** es un gatillo candidato, el menor nivel probado con mejoras en todas las selecciones de ambos meses. Entre 14 y 20 quedan niveles sin probar y el beneficio depende de qué columnas fallen. La evidencia cubre dos fotos de 2019, con roturas principalmente simuladas, y se complementa con junio de 2020, donde ganó **8,80 M** con 47 rotas reales. La exclusión del entrenamiento por más de 15 rotas se mantiene como decisión separada.
+
+## Imputación con Ridge vs. forward fill solo de estado
+
+Se evaluó imputar la matriz final de M3 (1.554 columnas) con `StandardScaler + IterativeImputer(BayesianRidge)` (`15.000` filas, `max_iter=3`, `15` vecinos, `skip_complete=True`), manteniendo intactos Nivel 1, hiperparámetros de M3, 20% de `CONTINUA` y las tres semillas (`101, 202, 303`) al mismo cupo causal del control.
+
+### 1. Cierre 2019 (`201910–201912`): `control` vs. `ridge_congelado` vs. `ridge_movil`
+
+En esta corrida local se contrastó `ridge_congelado` (ajustado una vez en marzo–agosto de 2019) contra `ridge_movil` (reajustado con ventana de 6 meses) y `control`. Archivos: [`oct_dic_2019_resumen.csv`](resultados/ridge_vs_ffill/oct_dic_2019_resumen.csv), [`oct_dic_2019_resumen_mensual.csv`](resultados/ridge_vs_ffill/oct_dic_2019_resumen_mensual.csv), [`oct_dic_2019_pareados.csv`](resultados/ridge_vs_ffill/oct_dic_2019_pareados.csv) y [`oct_dic_2019_metricas.csv`](resultados/ridge_vs_ffill/oct_dic_2019_metricas.csv).
+
+| Mes | `control` (ens) | `ridge_congelado` (ens) | `ridge_movil` (ens) | Δ `congelado − ctrl` | Δ `móvil − ctrl` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `201910` *(14 rotas)* | 286,22 M | **296,12 M** | **296,12 M** | +9,90 M | +9,90 M |
+| `201911` *(sano)* | 386,10 M | **392,70 M** | 387,20 M | +6,60 M | +1,10 M |
+| `201912` *(sano)* | **302,17 M** | 298,87 M | 299,97 M | −3,30 M | −2,20 M |
+| **Total 3 meses** | **974,49 M** | **987,69 M** | **983,29 M** | **+13,20 M** | **+8,80 M** |
+| **Gan. óptima 3m** | 1.002,71 M | **1.006,41 M** | 1.004,27 M | +3,70 M | +1,56 M |
+| **AUC medio 3m** | **0,9332** | 0,9323 | 0,9325 | −0,0009 | −0,0007 |
+
+**Hallazgo numérico en `ridge_movil`.** Sin acotar rangos, el ajuste móvil de `201911` produjo **`204.307` valores `inf`** por overflow al castear extrapolaciones a `float32`, lo que explicó su caída frente a `ridge_congelado` en ese mes (−5,13 M promedio entre semillas). En `201912`, ya sin infinitos, ambos Ridge perdieron frente al control (`−3,30 M` y `−2,20 M`).
+
+### 2. Backtest `202001–202006`: `control` vs. `ffill_solo_estado` vs. `ridge_congelado` (con `clip`)
+
+Para evaluar la generalización en 2020 sin riesgo de overflow, `ridge_congelado` se ajustó una sola vez en `201905–201910` acotando las imputaciones al rango `[min, max]` observado en train (**`0` infinitos** verificados en las 18 matrices `201901–202006`) y se comparó al mismo cupo causal de `main` contra `control` y `ffill_solo_estado`. El control reprodujo exactamente el benchmark de producción (`1.127,36 M` y `1.609 BAJA+2`). Archivos: [`ene_jun_2020_resumen_ensemble.csv`](resultados/ridge_vs_ffill/ene_jun_2020_resumen_ensemble.csv) y [`ene_jun_2020_metricas.csv`](resultados/ridge_vs_ffill/ene_jun_2020_metricas.csv).
+
+| Mes | `control` | `ffill_solo_estado` | `ridge_congelado` | `FF − ctrl` | `Ridge − ctrl` | `Ridge − FF` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `202001` | 261,55 M | **263,75 M** | 262,65 M | +2,20 M | +1,10 M | −1,10 M |
+| `202002` *(6 rotas)* | **26,51 M** | 25,41 M | 21,01 M | −1,10 M | −5,50 M | −4,40 M |
+| `202003` | 164,45 M | **165,55 M** | 161,15 M | +1,10 M | −3,30 M | −4,40 M |
+| `202004` | **185,18 M** | 182,98 M | **185,18 M** | −2,20 M | 0,00 M | +2,20 M |
+| `202005` | **241,97 M** | 238,67 M | 238,67 M | −3,30 M | −3,30 M | 0,00 M |
+| `202006` *(47 rotas)* | 247,69 M | **253,19 M** | 249,89 M | **+5,50 M** | +2,20 M | **−3,30 M** |
+| **Total 6 meses** | **1.127,36 M** | **1.129,56 M** | **1.118,56 M** | **+2,20 M** | **−8,80 M** | **−11,00 M** |
+| **Gan. óptima 6m** | 1.201,56 M | **1.210,35 M** | 1.208,74 M | **+8,79 M** | +7,18 M | −1,61 M |
+| **`BAJA+2` (6m)** | 1.609 | **1.611** | 1.601 | +2 | −8 | −10 |
+| **AUC medio 6m** | 0,9382 | **0,9407** | 0,9383 | **+0,0025** | +0,0001 | **−0,0024** |
+
+**Decisión respaldada.** Se descarta la imputación con Ridge sobre la matriz final de M3: la mejora observada en `201910–201911` no generalizó a `202001–202006`, donde perdió **8,80 M** frente al control y **11,00 M** frente a `ffill_solo_estado` (sumando además ~45–59 s por matriz transformada y riesgo de overflow sin acotación). En junio de 2020 (47 rotas), `ffill_solo_estado` superó a ambos (+5,50 M vs. control y AUC **0,9319** vs. 0,9142 del control y 0,9163 de Ridge) porque rescata también la foto estática de Nivel 1. En los cinco meses sanos o con pocas rotas (`202001–202005`), el control con `NaN` nativos rindió por encima de ambas imputaciones (`879,67 M` vs. `876,37 M` de `ffill` y `868,67 M` de Ridge), reforzando que `ffill_solo_estado` debe reservarse como contingencia de scoring ante roturas masivas (`>= 20` columnas rotas).
 
 ## Pruebas pendientes de resultados
 
