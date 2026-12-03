@@ -1,101 +1,229 @@
-# Pipeline Productivo de Churn (Competencia 2)
+# Experimentos de señales y calidad
 
-El modelo productivo es **M3 (`stack_v2`)**. Genera un ranking mensual de riesgo y marca el top `N` para la campaña. El entrenamiento base usa las fotos de enero a diciembre de 2019 y etiquetas maduras hasta octubre.
+El control es M3 con stacking y retención del 20% de `CONTINUA` en el entrenamiento final. La evaluación sigue el orden mensual y usa etiquetas maduras hasta `t−2`. En cada comparación se usa el cupo mensual de la referencia para ambos rankings. Las diferencias están expresadas en millones de pesos.
 
-Resultados y decisiones de la rama experimental en [Experimentos de señales y calidad](EXPERIMENTOS.md).
 
-## M3 sin stacking
+## Qué evalúa cada experimento
 
-La ablación quitó el Nivel 1 y sus 39 variables `stk_*`. Ambas variantes usaron el mismo target, hiperparámetros, muestreo del 20 % de `CONTINUA` y cupo mensual del control.
+El **control 20%** usa tres semillas (101, 202 y 303) y retiene el 20% de `CONTINUA` en M3. En Nivel 1 usa dos semillas (101 y 202) por rama, con una muestra compartida entre ellas. Retiene 15% de `CONTINUA` en la rama de seis meses y 30% en la de tres. En las comparaciones al mismo cupo, ambos rankings seleccionan el mismo número de clientes por mes.
 
-- **Octubre–diciembre de 2019, 3 semillas.** M3 sin stacking perdió 17,60 M de ganancia acumulada. [Resultados del cierre de 2019](resultados/m3_sin_stack/m3_sin_stack_vs_control_020_cierre_2019.csv)
-- **Enero–junio de 2020, 3 semillas.** M3 sin stacking perdió 52,80 M y capturó 48 casos menos de `BAJA+2` al mismo cupo. El ahorro medido fue de 18,3 s por mes (alrededor del 5 %, con 12 hilos). [Comparación contra el control](resultados/m3_sin_stack/m3_sin_stack_vs_control_020.csv)
-- **Enero–abril de 2020, 10 semillas pareadas.** El ensamble con stacking obtuvo 639,90 M y el ensamble sin stacking, 619,00 M. La diferencia a favor del stacking pasó de 14,30 M con 3 semillas a 20,90 M con 10. [Resultados por ensamble](resultados/m3_sin_stack/multiseed_ene_abr_ensambles.csv) · [Resultados por semilla](resultados/m3_sin_stack/multiseed_ene_abr_por_semilla.csv)
+| Experimento | Referencia | Variante | Qué busca evaluar |
+| --- | --- | --- | --- |
+| `basal_b12` vs. `stack_b12` | Modelo basal sin stacking | Modelo con stacking. Ambos usan cinco semillas, con optimización y corte propios | Ganancia de las dos configuraciones completas en régimen congelado y reentrenado. |
+| `n1_semillas` | Control 20%. **2 semillas por rama**, con retención de **15% / 30%** en ramas de **6 / 3 meses** | **3 semillas por rama** (101, 202 y 303), con retención de **30% / 45%** y una muestra independiente por semilla. M3 conserva sus tres semillas y retención del 20% | Efecto conjunto de cambiar semillas y muestreo en Nivel 1. |
+| `n1_6m_lags` | `n1_semillas` con ambas ramas estáticas | Agrega lags solo a la rama larga. Conserva semillas y muestreo de la referencia | Aporte de la historia en la rama de seis meses. |
+| `n1_multiclase` | `n1_semillas` con rama larga binaria y ambas bajas positivas | Rama larga con tres clases. La rama corta sigue siendo binaria | Aporte de distinguir `BAJA+1` de `BAJA+2` en Nivel 1. |
+| `baja2` | Ambas bajas positivas en las dos ramas del Nivel 1 | Solo `BAJA+2` positiva en ambas ramas. `BAJA+1` queda como negativa. M3 conserva el target combinado | Efecto de enfocar los auxiliares en la baja a dos meses. Resultado pendiente. |
+| `m3_b2_exacto` | M3 con ambas bajas positivas y peso de 1,3952× para `BAJA+2` | Solo `BAJA+2` positiva. `BAJA+1` queda como negativa con peso ajustado. Nivel 1 combinado | Efecto de tratar `BAJA+1` como negativa en M3. |
+| `m3_b2_sin_b1` | M3 con ambas bajas positivas y peso de 1,3952× para `BAJA+2` | Solo `BAJA+2` positiva. Se excluye `BAJA+1` del entrenamiento de M3. Nivel 1 combinado | Efecto de excluir `BAJA+1` de M3. |
+| `m3_b2_peso3` | M3 combinado con peso de 1,3952× para `BAJA+2` | Mismo target y Nivel 1. Peso de 3× para `BAJA+2` | Efecto de subir solo el peso de `BAJA+2`. |
+| `m3_sampling_040` | Control con **20%** de `CONTINUA` en M3 | **40%** de `CONTINUA` en M3. Nivel 1 igual al control | Aporte de usar más negativos en M3. |
+| `m3_nulos_activas` | Control 20% con las variables de nulos originales | Fracción de nulos sobre columnas activas y cambio respecto al mes previo sobre columnas activas en ambos | Aporte de ajustar el conteo de nulos por disponibilidad. |
+| `m3_junio_ffill` | Control 20% con columnas rotas en `NaN` | Rellena desde el mes anterior solo en junio de 2020 | Ganancia recuperada en el mes con 47 rotas. |
+| `m3_ffill_rotas_100` | Control 20% con columnas rotas en `NaN` | Rellena las columnas rotas totalmente ausentes, nulas o en cero con valores del mismo cliente en el mes anterior | Ganancia acumulada al aplicar esa reparación durante la corrida. |
+| `m3_ffill_solo_estado` | Control 20% con columnas rotas en `NaN` | Rellena niveles de las mismas columnas elegibles y deja en `NaN` las variaciones afectadas | Si recuperar niveles mejora el ranking sin calcular variaciones sobre valores rellenados. |
+| Simulaciones de septiembre y octubre | Columnas elegidas en `NaN` | Las mismas columnas con forward fill solo de estado. Modelo fijo y 4.386 contactos en ambos tratamientos | Cuánto depende la mejora de la cantidad y selección de columnas rotas. |
+| `ridge_oct_dic_2019` | Control 20% con `NaN` nativos en la entrada de M3 | `IterativeImputer(BayesianRidge)` congelado (ajustado en marzo–agosto 2019) y móvil (ventana de 6 meses), 3 semillas, mismo cupo causal | Si imputar toda la matriz final de M3 con Ridge mejora la ganancia en octubre–diciembre de 2019. |
+| `ridge_vs_ffill_2020` | Control 20% con `NaN` nativos (paridad exacta con `main`) | `ffill_solo_estado` vs. `ridge_congelado` (ajustado en mayo–octubre 2019 con `clip` a `[min, max]` del train, `0 inf`), 3 semillas, mismo cupo causal | Comparación directa entre imputación con Ridge y forward fill solo de estado en enero–junio de 2020. |
+| `m3_sin_stack` | Control 20% con Nivel 1 y 39 variables de stacking | Omite el Nivel 1 y sus 39 variables. Conserva target, hiperparámetros, semillas y muestreo de M3 (3 semillas en 2019–2020 y 10 semillas pareadas en enero–abril 2020) | Aporte aislado del stacking al mismo cupo, estabilidad entre semillas y tiempo necesario para generarlo. |
 
-**Decisión.** Mantener el stacking de Nivel 1 en M3. En las ventanas evaluadas, quitarlo redujo la ganancia acumulada a cambio de un ahorro de tiempo cercano al 5 %.
+## Evidencia detrás de los targets y los pesos
 
-## Cómo se construye el M3 actual
+**Nivel 1.** Las dos ramas conservan el target binario combinado `BAJA+1 + BAJA+2` para construir una señal general de riesgo. En enero de 2020, la rama larga del control ordenó `BAJA+2` por encima de `CONTINUA` con AUC **0,9371**, y `BAJA+1` por encima de `CONTINUA` con AUC **0,9598**. La separación entre las dos bajas fue más débil (AUC **0,5844** con `BAJA+1` como positivo). La rama multiclase se probó para aportar esa distinción. Frente a `n1_semillas`, perdió **4,40 M** de enero a junio de 2020 al mismo cupo, pese a mejorar levemente el AUC global de octubre. La variante `baja2` aísla el target exclusivo en Nivel 1. Falta incorporar su CSV comparativo para cuantificar su efecto.
 
-| Decisión | Implementación |
-| --- | --- |
-| **Target** | Las etiquetas se reconstruyen por presencia mensual. `BAJA+1` significa ausencia en `t+1`. `BAJA+2` significa presencia en `t+1` y ausencia en `t+2`. `CONTINUA` exige presencia en ambos. Si falta alguna foto necesaria, la etiqueta queda pendiente. LightGBM entrena con `BAJA+1 + BAJA+2` como positivos y da a cada `BAJA+2` un peso de **1,3952×** frente a `BAJA+1` del mismo mes. La evaluación de AUC y ganancia usa **solo `BAJA+2`** como positivo. |
-| **Faltantes** | Se conservan como `NaN` para el manejo nativo de LightGBM. Esto incluye lags que no existen, columnas de entrada faltantes y razones con denominador cero. El esquema esperado se mantiene al puntuar. |
-| **Variables rotas** | Se detectan, entre otros casos, cambios extremos en nulos o ceros, saltos de nulos y columnas que pasan a ser constantes. Las variables detectadas se convierten a `NaN` para ese mes. Con **más de 15** variables rotas, el mes queda excluido del entrenamiento. Durante la inicialización de 2019, el chequeo de cada foto usa la referencia de las fotos anteriores. La primera foto usa su propia referencia. |
-| **Features históricas** | Al modelo final entran variables originales corregidas, lags y cambios de 3 meses, variables bancarias, percentiles del mes y resúmenes de 4 meses. El stacking agrega 39 variables derivadas de dos señales LightGBM, entrenadas con ventanas de **6 y 3 meses**, más sus trayectorias y su diferencia. Cada score histórico se genera respetando su propio corte de entrenamiento hasta `t−2`. |
-| **PSI, drift e inflación** | El pipeline mide PSI por variable, PSI ponderado por importancia y PSI del score contra un perfil base de 2019. Reporta alarmas de deriva. Con la política actual `siempre`, el entrenamiento mensual no depende de que se dispare una alarma. Los percentiles monetarios dentro de cada foto aportan una señal relativa al mes. **No se deflactan los montos por IPC** y el modelo también recibe variables monetarias nominales. |
-| **Sampling** | Se mantienen todos los positivos y el modelo final muestrea aproximadamente **25% de `CONTINUA` por semilla**. Promedia las predicciones de **cinco semillas**: `101, 202, 303, 404, 505`. El primer nivel usa dos semillas por rama y conserva aproximadamente **15%** de `CONTINUA` en la ventana de 6 meses y **30%** en la de 3 meses. El scoring incluye a toda la cartera del mes. |
-| **Búsqueda de hiperparámetros** | La BO original del M3 final usó **100 trials de Optuna**, maximizó el AUC promedio de `BAJA+2` en agosto y octubre de 2019 y usó aproximadamente **15% de `CONTINUA`** en entrenamiento. Buscó, entre otros, complejidad, regularización, rondas, decaimiento temporal y el peso de `BAJA+2`. El M3 actual reutiliza los parámetros ganadores de esa búsqueda, con **475 rondas y hasta 12 meses elegibles**. **Optuna no se ejecuta en producción.** Las configuraciones de las dos ramas de nivel 1 son fijas. |
+**Nivel 2 (M3).** El control entrena con ambas bajas como positivas y pondera más a `BAJA+2`. Las ablaciones siguientes mantienen las señales combinadas de Nivel 1. Cada fila compara la variante contra el control combinado en los seis meses de enero a junio de 2020.
 
-## Cómo se generan las señales de riesgo del stacking
+| Variante de M3 | Cambio | Δ ganancia al mismo N | Δ ganancia con cupo propio de la variante | BAJA+1 evitadas al mismo N | AUC BAJA+2 vs. BAJA+1 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Control combinado | Peso de `BAJA+2` de 1,3952× | — | — | — | 0,4105 |
+| [`m3_b2_exacto`](resultados/ablaciones_m3/m3_b2_exacto.csv) | Solo `BAJA+2` positiva. `BAJA+1` queda como negativa con peso ajustado por el muestreo | −35,20 M | −8,33 M | 62 | 0,4528 |
+| [`m3_b2_sin_b1`](resultados/ablaciones_m3/m3_b2_sin_b1.csv) | Excluye `BAJA+1` del entrenamiento | −15,40 M | −9,57 M | 44 | 0,4340 |
+| [`m3_b2_peso3`](resultados/ablaciones_m3/m3_b2_peso3.csv) | Conserva ambas bajas positivas y sube el peso de `BAJA+2` a 3× | −2,20 M | −1,57 M | 19 | 0,4162 |
 
-M3 usa **dos LightGBM de primer nivel** para resumir la foto bancaria de cada cliente. Ambos reciben las variables originales corregidas, variables de negocio y percentiles del propio mes. Entrenan con `BAJA+1 + BAJA+2` como positivos y promedian dos semillas. La rama de **hasta 6 meses elegibles** aporta una referencia más larga y la de **hasta 3 meses elegibles** responde a cambios recientes.
+El AUC de la última columna promedia los seis AUC mensuales calculados únicamente entre las dos bajas, con `BAJA+2` como positivo. Las tres alternativas mejoraron esa métrica y dejaron menos `BAJA+1` en el top N. Las tres perdieron ganancia, incluso con sus cupos operativos. Eso respalda mantener el target combinado y el peso vigente entre las configuraciones probadas.
 
-1. **Entrenar y puntuar cada foto fuera de tiempo.** Para puntuar el mes `t`, ambas ramas entrenan solo con meses elegibles hasta `t−2`. Por ejemplo, si no hay meses excluidos, para **enero de 2020** la rama larga entrena con junio–noviembre de 2019 y la corta con septiembre–noviembre. Las dos puntúan con las variables de enero.
-2. **Hacer comparables las señales dentro del mes.** Cada rama convierte sus predicciones en un **percentil de riesgo** y en un **logit estandarizado** entre los clientes de esa foto. El percentil dice dónde queda el cliente respecto del resto de la cartera. La diferencia entre el logit estandarizado de la rama corta y el de la larga se guarda como `shock`.
-3. **Guardar el riesgo y construir su historia.** El pipeline guarda una foto de esas señales por cliente y mes en `estado/nivel1/<yyyymm>.parquet`. En enero, los lags vienen de los scores que se generaron para diciembre, noviembre y octubre con sus propios cortes. Con ellos construye 39 variables de stacking, entre ellas lags, deltas, aceleración y resúmenes recientes. Si falta la foto o el cliente para un lag, ese valor queda en `NaN`.
-4. **Combinar las señales en M3.** El LightGBM final recibe las variables de stacking junto con las bancarias e históricas. Así puede aprender, por ejemplo, si un cliente con un percentil de riesgo alto y en ascenso merece más prioridad. **M1 y M2 eran modelos de comparación del benchmark.** Las entradas del stacking vienen de las ramas de 6 y 3 meses.
+**Origen del peso 1,3952×.** Salió del trial **67 de 100** de Optuna para `M3_stack_v2`, con valor exacto **1,395211705451931** y AUC medio **0,92056** para `BAJA+2`. El peso por fila se optimizó conjuntamente con rondas, regularización, decaimiento temporal y otros parámetros. Se fija para los reentrenamientos mensuales. La comparación con 3× mide un cambio aislado de peso. Agosto y octubre de 2019 participaron en la selección del trial, por lo que octubre es validación para esa BO original.
 
-La columna `tendencia_riesgo` del CSV se explica con el cambio mensual del percentil de la rama larga. El ranking final y la decisión de contacto salen del score de M3 y del cupo operativo.
+**Otras decisiones.** Se conserva el 20% de `CONTINUA` porque al subir a 40% la ganancia cayó **1,10 M** al mismo cupo en enero–junio. El pipeline usa percentiles monetarios mensuales junto con montos nominales. La evidencia reunida aquí no incluye una comparación controlada con deflactación por IPC. Los resultados de semillas, lags, nulos y forward fill están en [tabla de resultados](#resultados-al-mismo-cupo).
 
-## Flujo mensual
+**Reparación de variables rotas.** El forward fill solo de estado ganó **12,10 M** al mismo cupo y **6,98 M** con su cupo operativo frente al control 20% entre enero y junio de 2020. En junio, con 47 rotas, sumó **8,80 M**. En las simulaciones de septiembre y octubre de 2019, ganó los **36 pares** con **20 o más rotas** al mismo cupo. Ese nivel queda como gatillo candidato de scoring. [Detalle](#simulación-de-roturas-en-septiembre-y-octubre-de-2019).
 
-Con la política por defecto `siempre`, M3 reentrena para el mes `t` con etiquetas maduras hasta `t−2`, omitiendo los meses bloqueados por calidad. Cuando llega una foto nueva, se evalúa el ranking guardado de `t−2`, si está disponible.
+## Resultados al mismo cupo
 
-El cupo se fija con la **mediana del 3,281% inicial y las fracciones óptimas de todos los rankings operativos ya maduros**. M3 ordena a los clientes del mes actual y el CSV marca `enviar = 1` para los primeros `N`. El HTML muestra las curvas de ganancia y distingue el cupo del mes puntuado de las bajas capturadas del mes que se cierra.
+| Variante | Cambio evaluado | Referencia | Δ octubre 2019 | Δ enero–junio 2020 |
+| --- | --- | --- | ---: | ---: |
+| `n1_semillas` | Tres semillas en Nivel 1, con retención de `CONTINUA` del 30% en la rama de seis meses y del 45% en la de tres | Control 20% | +2,20 | −7,70 |
+| `n1_6m_lags` | Lags en la rama de seis meses del Nivel 1, con la rama de tres meses estática | `n1_semillas` | −2,20 | −29,70 |
+| `m3_sampling_040` | Retención del 40% de `CONTINUA` en M3 | Control 20% | −3,30 | −1,10 |
+| `n1_multiclase` | Rama de seis meses multiclase para distinguir `CONTINUA`, `BAJA+1` y `BAJA+2` | `n1_semillas` | −2,20 | −4,40 |
+| `m3_nulos_activas` | Fracción de nulos en columnas activas y cambio mensual sobre columnas activas en ambos meses | Control 20% | −1,10 | −9,90 |
+| `m3_junio_ffill` | Forward fill aplicado únicamente en junio de 2020 | Control 20% | 0,00 | +8,80 |
+| `m3_ffill_rotas_100` | Forward fill en columnas detectadas como 100% rotas | Control 20% | +1,10 | −4,40 |
+| `m3_ffill_solo_estado` | Recupera niveles y deja las variaciones afectadas en `NaN` | Control 20% | +3,30 | +12,10 |
+| `m3_sin_stack` | Omite el Nivel 1 y las 39 variables `stk_*` (1.515 cols) | Control 20% | +6,60 | −52,80 |
 
-## Estructura (módulos simples)
+## Decisiones
 
-```text
-pipeline_prod/
-├── main.py            # Único script a ejecutar (entrenar_base | exportar_meses | procesar_pendientes | procesar | cerrar)
-├── config.py          # TODA la configuración (hiperparámetros, política, umbrales y corte)
-├── src/
-│   ├── datos.py       # Lectura segura CSV/Parquet, historia mensual y clase_ternaria causal
-│   ├── calidad.py     # Chequeos (rotas, faltantes, nuevas, duplicados), corrección a NaN y exclusión meses rotos
-│   ├── features.py    # Features del mes y su historia (base + historia 3m + percentiles + dominio bancario + curadas 4m)
-│   ├── stacking.py    # Nivel 1 OOT dual (6m + 3m corto + shock) -> trayectorias de 4m (stk_*)
-│   ├── modelos.py     # Ensamble LightGBM por semillas y motivos del score
-│   ├── monitoreo.py   # PSI, alarmas, decisión automática (recalibrar vs score), corte R2 y métricas reales
-│   └── reporte.py     # Genera reporte_acumulado.csv + reporte_produccion.html
-├── input/             # Copiar acá los <yyyymm>.csv mensuales sin clase
-├── output/            # Salen churn_<yyyymm>.csv + reporte_acumulado.csv + reporte_produccion.html
-└── requirements.txt   # Solo 6 librerías estándar de Data Science
-```
+- **Mantener M3 con retención del 20% como referencia.** Subir al 40% o sumar semillas en Nivel 1 no mejoró la ganancia acumulada frente al control en este tramo.
+- **Mantener sin lags la rama larga de Nivel 1.** Con lags se ganaron 7,70 M en enero–marzo y se perdieron 37,40 M en abril–junio. Al excluir junio se sigue perdiendo 16,50 M. Su óptimo retrospectivo de octubre fue 299,99 M. Al cupo fijo de 3.943 contactos, la ganancia fue 293,07 M frente a 295,27 M de `n1_semillas`.
+- **Mantener el target combinado en Nivel 1.** El multiclase elevó el AUC de octubre de 0,92782 a 0,92808, pero capturó 365 BAJA+2 frente a 367 al mismo cupo. El acumulado de ganancia también favoreció a `n1_semillas`. La comparación directa del multiclase contra el control 20% requeriría un cupo común. Las diferencias frente a referencias distintas no se suman.
+- **Mantener la exclusión de entrenamiento para meses con más de 15 variables rotas.** La reparación se evalúa para scoring. En junio, con 47 variables rotas y 3.355 contactos, el forward fill pasó de 246,54 M a 255,34 M y de 308 a 316 BAJA+2. En febrero, con seis variables rotas y 4.796 contactos, la regla general bajó de 28,71 M a 23,21 M. El umbral tentativo de más de 20 variables rotas habría activado la contingencia solo en junio entre enero y agosto. Esa observación sirve para formular la regla y hace falta otro mes afectado para validarla.
+- **Mantener las variables de nulos actuales.** La variante de columnas activas perdió 9,90 M en estos seis meses.
+- **Mantener el stacking Nivel 1 → Nivel 2 en M3.** Sacar las 39 variables `stk_*` perdió **52,80 M** en enero–junio de 2020 (**52,11 M** con cupo propio) y **17,60 M** en el cierre de 2019, ahorrando apenas **18,3 s/mes** (~5%). Al subir a **10 semillas pareadas** en enero–abril de 2020, la brecha se amplió de **−14,30 M** (3 sem) a **−20,90 M** (10 sem), con el stacking ganando **29/40** pares semilla×mes (**10/10** en febrero y **10/10** en abril).
 
-## Cómo correrlo (paso a paso)
+## Forward fill solo de estado
 
-### 1. Clonar e instalar (una sola vez)
-```bash
-git clone https://github.com/AgustinBerna/pipeline.git pipeline_prod
-cd pipeline_prod
-python3 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-```
+Al mismo cupo sumó **12,10 M** de enero a junio. El delta fue +1,10 M en enero, 0,00 M en febrero, −1,10 M en marzo, +2,20 M en abril, +1,10 M en mayo y +8,80 M en junio. Con su cupo operativo ganó **6,98 M** frente al control. En junio capturó 316 BAJA+2 frente a 308 con 3.355 contactos.
 
-### 2. Entrenar la base con las 12 fotos de 2019
-```bash
-python3 main.py entrenar_base --dataset /ruta/a/competencia_02_pq
-```
+En el cierre de 2019 ganó **3,30 M en octubre**, **4,40 M en noviembre** y **5,50 M en diciembre** al mismo cupo. En octubre había 14 rotas y capturó tres BAJA+2 adicionales con 4.386 contactos. La simulación siguiente evalúa posibles umbrales de activación.
 
-### 3. Correr la secuencia `202001 → 202006` (antes de la clase)
-```bash
-# Genera input/202001.csv .. input/202006.csv sin clase
-python3 main.py exportar_meses --dataset /ruta/a/competencia_02_pq --desde 202001 --hasta 202006
+En el semestre contactó 24 BAJA+1 adicionales al mismo cupo. El AUC medio entre las dos bajas pasó de 0,4105 a 0,4073. La ganancia respalda seguir evaluando esta reparación para scoring.
 
-# Procesa los 6 meses en orden (reentrena M3 y cierra T-2 con la política por defecto)
-python3 main.py procesar_pendientes
-```
+## Comparación histórica de basal con stacking
 
-### 4. En clase (`202007`, `202008`, `202009`)
-Copiá el archivo que entrega la cátedra en `input/<yyyymm>.csv` y corré:
-```bash
-python3 main.py procesar 202007
-```
-*(Para forzar una acción puntual en un mes: `--modo recalibrar` o `--modo score`. Para reprocesar un mes ya corrido: `--forzar`.)*
+En enero–junio de 2020, `stack_b12` superó a `basal_b12` en ganancia R2 acumulada por **38,9 M** con el modelo congelado y **48,0 M** con reentrenamiento. Con reentrenamiento ganó en los seis meses. La corrida usó cinco semillas y optimizó cada modelo por separado con agosto y octubre de 2019 como validación. Cada configuración usó su propia regla de corte, por lo que esta comparación complementa la ablación `m3_sin_stack` al mismo cupo. [Resumen original](resultados/basal_b12_vs_stack_b12/resumen_final.txt).
 
-## Qué tocar si hace falta ajustar algo rápido
-- **Cambiar política de recalibración (`auto` / `siempre` / `nunca`):** `POLITICA_RECALIBRACION` en `config.py`.
-- **Acelerar tiempo por mes:** ajustar `SEMILLAS_OFICIAL` en `config.py`.
-- **Excluir un mes roto a mano:** agregarlo a `MESES_EXCLUIDOS_MANUAL` en `config.py`.
-- **Si el CSV trae columnas faltantes o nuevas:** el pipeline alinea las columnas al esquema esperado.
+## Simulación de roturas en septiembre y octubre de 2019
+
+Se comparó forward fill solo de estado contra dejar las mismas columnas en `NaN`, al mismo cupo de **4.386 contactos**, con modelos fijos dentro de cada mes. La referencia de septiembre entrenó hasta julio y rellenó desde agosto. La de octubre entrenó hasta agosto y rellenó desde septiembre. Septiembre partió de 0 rotas y 152 columnas elegibles. Octubre partió de 14 rotas reales y 138 columnas adicionales elegibles. Dentro de cada semilla, los conjuntos de columnas simuladas fueron anidados.
+
+Cada celda muestra el delta medio en millones de pesos y los deltas de las semillas 101, 202 y 303 entre paréntesis.
+
+| Rotas totales | Septiembre | Octubre |
+| ---: | ---: | ---: |
+| 3 | -0,73 (-2,20 / -6,60 / +6,60) | — |
+| 7 | -3,67 (-6,60 / -5,50 / +1,10) | — |
+| 14 | +10,27 (+22,00 / -7,70 / +16,50) | +7,70 (+7,70 / +7,70 / +7,70) |
+| 20 | +19,80 (+25,30 / +16,50 / +17,60) | +11,73 (+5,50 / +5,50 / +24,20) |
+| 21 | +20,17 (+27,50 / +17,60 / +15,40) | +12,10 (+5,50 / +4,40 / +26,40) |
+| 30 | +17,97 (+29,70 / +6,60 / +17,60) | +13,93 (+12,10 / +7,70 / +22,00) |
+| 47 | +31,90 (+45,10 / +15,40 / +35,20) | +13,93 (+15,40 / +11,00 / +15,40) |
+| 60 | +30,07 (+45,10 / +11,00 / +34,10) | +30,43 (+40,70 / +11,00 / +39,60) |
+| 80 | +59,77 (+92,40 / +30,80 / +56,10) | +34,10 (+44,00 / +20,90 / +37,40) |
+
+Con **20 o más rotas**, forward fill ganó en los **36 pares evaluados** entre ambos meses. En septiembre perdió en promedio con 3 y 7 rotas y con 14 dio resultados mixtos. En octubre, las 14 roturas reales dieron **+7,70 M** (374 a 381 BAJA+2). Ese caso fue idéntico en las tres semillas. El **+3,30 M** de la tabla anterior corresponde a la corrida del pipeline con reparación aplicada en el histórico.
+
+Septiembre sin roturas simuladas capturó **340 BAJA+2** y ganó **253,38 M**. Con 80 rotas, aun reparando, capturó entre **313 y 324**. El delta positivo mide daño recuperado frente a dejar las columnas en NaN. Las corridas tardaron una mediana de **44,4 s por par** en septiembre y **44,7 s** en octubre. Septiembre terminó en **25,8 min**, con **5,5 min** de preparación.
+
+**Decisión respaldada.** El forward fill solo de estado es una contingencia de scoring para roturas numerosas. **20 o más** es un gatillo candidato, el menor nivel probado con mejoras en todas las selecciones de ambos meses. Entre 14 y 20 quedan niveles sin probar y el beneficio depende de qué columnas fallen. La evidencia cubre dos fotos de 2019, con roturas principalmente simuladas, y se complementa con junio de 2020, donde ganó **8,80 M** con 47 rotas reales. La exclusión del entrenamiento por más de 15 rotas se mantiene como decisión separada.
+
+## Imputación con Ridge vs. forward fill solo de estado
+
+Se evaluó imputar la matriz final de M3 (1.554 columnas) con `StandardScaler + IterativeImputer(BayesianRidge)` (`15.000` filas, `max_iter=3`, `15` vecinos, `skip_complete=True`), manteniendo intactos Nivel 1, hiperparámetros de M3, 20% de `CONTINUA` y las tres semillas (`101, 202, 303`) al mismo cupo causal del control.
+
+### 1. Cierre 2019 (`201910–201912`): `control` vs. `ridge_congelado` vs. `ridge_movil`
+
+En esta corrida local se contrastó `ridge_congelado` (ajustado una vez en marzo–agosto de 2019) contra `ridge_movil` (reajustado con ventana de 6 meses) y `control`. Archivos: [`oct_dic_2019_resumen.csv`](resultados/ridge_vs_ffill/oct_dic_2019_resumen.csv), [`oct_dic_2019_resumen_mensual.csv`](resultados/ridge_vs_ffill/oct_dic_2019_resumen_mensual.csv), [`oct_dic_2019_pareados.csv`](resultados/ridge_vs_ffill/oct_dic_2019_pareados.csv) y [`oct_dic_2019_metricas.csv`](resultados/ridge_vs_ffill/oct_dic_2019_metricas.csv).
+
+| Mes | `control` (ens) | `ridge_congelado` (ens) | `ridge_movil` (ens) | Δ `congelado − ctrl` | Δ `móvil − ctrl` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `201910` *(14 rotas)* | 286,22 M | **296,12 M** | **296,12 M** | +9,90 M | +9,90 M |
+| `201911` *(sano)* | 386,10 M | **392,70 M** | 387,20 M | +6,60 M | +1,10 M |
+| `201912` *(sano)* | **302,17 M** | 298,87 M | 299,97 M | −3,30 M | −2,20 M |
+| **Total 3 meses** | **974,49 M** | **987,69 M** | **983,29 M** | **+13,20 M** | **+8,80 M** |
+| **Gan. óptima 3m** | 1.002,71 M | **1.006,41 M** | 1.004,27 M | +3,70 M | +1,56 M |
+| **AUC medio 3m** | **0,9332** | 0,9323 | 0,9325 | −0,0009 | −0,0007 |
+
+**Hallazgo numérico en `ridge_movil`.** Sin acotar rangos, el ajuste móvil de `201911` produjo **`204.307` valores `inf`** por overflow al castear extrapolaciones a `float32`, lo que explicó su caída frente a `ridge_congelado` en ese mes (−5,13 M promedio entre semillas). En `201912`, ya sin infinitos, ambos Ridge perdieron frente al control (`−3,30 M` y `−2,20 M`).
+
+### 2. Backtest `202001–202006`: `control` vs. `ffill_solo_estado` vs. `ridge_congelado` (con `clip`)
+
+Para evaluar la generalización en 2020 sin riesgo de overflow, `ridge_congelado` se ajustó una sola vez en `201905–201910` acotando las imputaciones al rango `[min, max]` observado en train (**`0` infinitos** verificados en las 18 matrices `201901–202006`) y se comparó al mismo cupo causal de `main` contra `control` y `ffill_solo_estado`. El control reprodujo exactamente el benchmark de producción (`1.127,36 M` y `1.609 BAJA+2`). Archivos: [`ene_jun_2020_resumen_ensemble.csv`](resultados/ridge_vs_ffill/ene_jun_2020_resumen_ensemble.csv) y [`ene_jun_2020_metricas.csv`](resultados/ridge_vs_ffill/ene_jun_2020_metricas.csv).
+
+| Mes | `control` | `ffill_solo_estado` | `ridge_congelado` | `FF − ctrl` | `Ridge − ctrl` | `Ridge − FF` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `202001` | 261,55 M | **263,75 M** | 262,65 M | +2,20 M | +1,10 M | −1,10 M |
+| `202002` *(6 rotas)* | **26,51 M** | 25,41 M | 21,01 M | −1,10 M | −5,50 M | −4,40 M |
+| `202003` | 164,45 M | **165,55 M** | 161,15 M | +1,10 M | −3,30 M | −4,40 M |
+| `202004` | **185,18 M** | 182,98 M | **185,18 M** | −2,20 M | 0,00 M | +2,20 M |
+| `202005` | **241,97 M** | 238,67 M | 238,67 M | −3,30 M | −3,30 M | 0,00 M |
+| `202006` *(47 rotas)* | 247,69 M | **253,19 M** | 249,89 M | **+5,50 M** | +2,20 M | **−3,30 M** |
+| **Total 6 meses** | **1.127,36 M** | **1.129,56 M** | **1.118,56 M** | **+2,20 M** | **−8,80 M** | **−11,00 M** |
+| **Gan. óptima 6m** | 1.201,56 M | **1.210,35 M** | 1.208,74 M | **+8,79 M** | +7,18 M | −1,61 M |
+| **`BAJA+2` (6m)** | 1.609 | **1.611** | 1.601 | +2 | −8 | −10 |
+| **AUC medio 6m** | 0,9382 | **0,9407** | 0,9383 | **+0,0025** | +0,0001 | **−0,0024** |
+
+**Decisión respaldada.** Se descarta la imputación con Ridge sobre la matriz final de M3: la mejora observada en `201910–201911` no generalizó a `202001–202006`, donde perdió **8,80 M** frente al control y **11,00 M** frente a `ffill_solo_estado` (sumando además ~45–59 s por matriz transformada y riesgo de overflow sin acotación). En junio de 2020 (47 rotas), `ffill_solo_estado` superó a ambos (+5,50 M vs. control y AUC **0,9319** vs. 0,9142 del control y 0,9163 de Ridge) porque rescata también la foto estática de Nivel 1. En los cinco meses sanos o con pocas rotas (`202001–202005`), el control con `NaN` nativos rindió por encima de ambas imputaciones (`879,67 M` vs. `876,37 M` de `ffill` y `868,67 M` de Ridge), reforzando que `ffill_solo_estado` debe reservarse como contingencia de scoring ante roturas masivas (`>= 20` columnas rotas).
+
+## Señal de actividad digital y re-ranking local
+
+En enero de 2020, la tasa de `BAJA+2` fue 1,81% en `internet=0` y 0,22% en `internet=1`. La logística auxiliar usa internet, home banking, app, `ctrx_quarter` y cambios respecto del mes anterior. El score se generó para cada foto con etiquetas maduras hasta t−2.
+
+**Agregar el score como feature de M3.** Se mantuvieron semillas 101, 202 y 303, cupo común y la configuración de M3. AP es *average precision* para `BAJA+2`.
+
+| Mes | N | BAJA+2 control → variante | Δ ganancia | AP control → variante |
+| --- | ---: | ---: | ---: | ---: |
+| Octubre 2019 | 4.450 | 378 → 376 | −2,20 M | 0,14291 → 0,14691 |
+| Diciembre 2019 | 4.579 | 389 → 391 | +2,20 M | 0,12430 → 0,12449 |
+| Enero 2020 | 4.689 | 360 → 357 | −3,30 M | 0,14236 → 0,14138 |
+| Febrero 2020 | 4.796 | 141 → 143 | +2,20 M | 0,04970 → 0,04952 |
+
+El ensamble perdió **1,10 M** acumulados en los cuatro meses. La mejora de AP de octubre convivió con una pérdida al cupo de campaña.
+
+**Re-ranking de los puestos 3.000–6.000.** En el ranking M3 de enero guardado por separado, recalculamos dentro de esa banda la prioridad como 75% percentil de M3 más 25% percentil de la logística entrenada hasta noviembre de 2019. El orden fuera de la banda se conservó. La AP se calculó sobre ambos órdenes con desempate determinista.
+
+| N | BAJA+2 original → re-ranking | Nuevas / perdidas | Δ ganancia |
+| ---: | ---: | ---: | ---: |
+| 3.000 | 324 → 324 | 0 / 0 | 0,00 M |
+| 3.500 | 332 → 334 | 3 / 1 | +2,20 M |
+| 4.000 | 340 → 343 | 5 / 2 | +3,30 M |
+| 4.500 | 351 → 350 | 1 / 2 | −1,10 M |
+| 4.689 | 352 → 352 | 0 / 0 | 0,00 M |
+| 4.870 (cupo del archivo) | 354 → 353 | 1 / 2 | −1,10 M |
+| 5.000 | 356 → 357 | 3 / 2 | +1,10 M |
+| 5.500 | 367 → 367 | 3 / 3 | 0,00 M |
+| 6.000 | 372 → 372 | 0 / 0 | 0,00 M |
+
+La AP pasó de **0,141239 a 0,141266**. La banda puede rescatar bajas cerca de ciertos cortes, pero este piloto perdió al cupo operativo. El ranking de base de este piloto corresponde a otra corrida y sus capturas difieren del control de la tabla anterior. Para seguir, fijar la banda relativa al cupo mensual y el peso en desarrollo. Evaluar la misma regla en otros meses y semillas, con ganancia al cupo como métrica principal y AP como diagnóstico. Mantener el ranking productivo con la evidencia actual.
+
+## Ablación `m3_sin_stack` (3 semillas 2019–2020 y 10 semillas pareadas en enero–abril 2020)
+
+Se evaluó apagar completamente el Nivel 1 y las 39 variables de trayectoria `stk_*` (`stacking.USAR_STACKING = False`, dejando las 1.515 columnas directas de M3), conservando intactos el target combinado (`peso_b2 = 1,3952×`), los hiperparámetros (`CFG_STACK_V2`), el 20% de `CONTINUA` y la política `siempre`.
+
+### 1. Corrida completa con 3 semillas (`202001–202006` y cierre `201910–201912`)
+
+Ejecutada con [`exp_senales.py`](exp_senales.py) en clones aislados (`control 0.20` vs. `m3_sin_stack 0.20`). El control reprodujo exactamente el benchmark de producción (`1.127,36 M` y `1.609 BAJA+2`). Archivos: [`m3_sin_stack_vs_control_020.csv`](resultados/m3_sin_stack/m3_sin_stack_vs_control_020.csv) y [`m3_sin_stack_vs_control_020_cierre_2019.csv`](resultados/m3_sin_stack/m3_sin_stack_vs_control_020_cierre_2019.csv).
+
+| Mes | Cupo `N` | `BAJA+2` Control | `BAJA+2` Sin Stack | AUC Control | AUC Sin Stack | Gan. Control (M) | Gan. Sin Stack (M) | Δ Sin − Ctrl (M) | Δ Ópt. Retrosp. (M) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `202001` | 4.689 | 355 | 358 | 0,9402 | 0,9412 | 261,55 | 264,85 | +3,30 | −2,24 |
+| `202002` | 4.796 | 144 | 137 | 0,9539 | 0,9532 | 26,51 | 18,81 | −7,70 | −5,02 |
+| `202003` | 4.100 | 252 | 249 | 0,9461 | 0,9441 | 164,45 | 161,15 | −3,30 | +3,37 |
+| `202004` | 3.346 | 252 | 246 | 0,9353 | 0,9325 | 185,19 | 178,59 | −6,60 | −18,69 |
+| `202005` | 3.001 | 295 | 271 | 0,9391 | 0,9384 | 241,97 | 215,57 | −26,40 | −15,10 |
+| `202006` | 3.433 | 311 | 300 | 0,9142 | 0,9155 | 247,69 | 235,59 | −12,10 | −9,92 |
+| **Total 2020** | — | **1.609** | **1.561** | **0,9382** | **0,9375** | **1.127,36** | **1.074,56** | **−52,80 M** | **−47,60 M** |
+
+- **Cupo operativo propio:** `m3_sin_stack` sumó **1.075,25 M** (**−52,11 M** vs. control).
+- **Cierre 2019 (`201910–201912`, fuera del acumulado 2020):** `m3_sin_stack` perdió **17,60 M** acumulados (`+6,60 M` en `201910`, `−18,70 M` en `201911`, `−5,50 M` en `201912`), y el control con stacking ganó **3 de 3 meses en AUC** (`0,9274 / 0,9295 / 0,9426` vs. `0,9256 / 0,9249 / 0,9398`) y **3 de 3 meses en ganancia óptima retrospectiva** (`+16,78 M` acumulados).
+- **Costo operativo del Nivel 1:** en esta máquina (12 hilos), `control` promedió **361,5 s/mes** (`máx 371,4 s`) frente a **343,2 s/mes** (`máx 351,5 s`) sin stacking: ahorrar apenas **18,3 s/mes (~5%)** cuesta **52,80 M** en enero–junio de 2020.
+
+### 2. Verificación con 10 semillas pareadas en enero–abril 2020 (`202001–202004`)
+
+Para verificar si la diferencia en los primeros cuatro meses (`−14,30 M` con 3 semillas, incluyendo el `+3,30 M` de enero) era ruido muestral, se corrieron **10 semillas pareadas** (`101, 202, …, 1010`) con idéntico muestreo `20% CONTINUA` por semilla y mismo cupo `N` del control. La corrida reprodujo bit a bit el ensamble de 3 semillas (`637,70 M` vs. `623,40 M`). Archivos: [`multiseed_ene_abr_ensambles.csv`](resultados/m3_sin_stack/multiseed_ene_abr_ensambles.csv) y [`multiseed_ene_abr_por_semilla.csv`](resultados/m3_sin_stack/multiseed_ene_abr_por_semilla.csv).
+
+| Ensamble (`202001–202004`) | Con Stack (M / `B+2`) | Sin Stack (M / `B+2`) | Δ Sin − Con (M) | AUC Con vs. Sin | Ópt. Retrosp. Con vs. Sin (M) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **3 semillas** (`101..303`) | 637,70 (1.003) | 623,40 (990) | −14,30 | 0,9439 vs. 0,9427 | 701,10 vs. 678,52 (−22,58) |
+| **5 semillas** (`101..505`) | 638,80 (1.004) | 623,40 (990) | −15,40 | 0,9439 vs. 0,9427 | 700,99 vs. 678,33 (−22,66) |
+| **10 semillas** (`101..1010`) | **639,90 (1.005)** | 619,00 (986) | **−20,90** | **0,9438** vs. 0,9428 | **700,96** vs. 677,30 (**−23,66**) |
+
+| Mes (`N`) | Δ 3 sem | Δ 5 sem | Δ 10 sem | Media por semilla (10 pares) | Victorias Con / Empate / Sin |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `202001` (4.689) | +3,30 M | +1,10 M | +2,20 M | −0,11 ± 2,29 M | 3 / 4 / 3 |
+| `202002` (4.796) | −7,70 M | −6,60 M | −6,60 M | −8,47 ± 3,67 M | **10 / 0 / 0** |
+| `202003` (4.100) | −3,30 M | −2,20 M | −5,50 M | −2,31 ± 3,68 M | 6 / 1 / 3 |
+| `202004` (3.346) | −6,60 M | −7,70 M | −11,00 M | −8,80 ± 3,67 M | **10 / 0 / 0** |
+| **Total 40 pares** | **−14,30 M** | **−15,40 M** | **−20,90 M** | **−4,92 M/mes** | **29 / 5 / 6** |
+
+**Decisión respaldada.** Al aumentar de 3 a 5 y 10 semillas la ventaja del stacking se consolida y amplía (`−14,30 M → −15,40 M → −20,90 M` en enero–abril): en enero hubo tres victorias por variante y cuatro empates, con el óptimo retrospectivo a favor del stacking en los tres tamaños, mientras febrero y abril muestran superioridad del stacking en **10 de 10 semillas**. Se conserva el stacking Nivel 1 → Nivel 2 en M3.
+
+## Pruebas pendientes de resultados
+
+- La variante `baja2` cambia el target de Nivel 1 y queda pendiente incorporar su CSV comparativo. Las tres ablaciones del target y peso de M3 están resumidas en el [apartado de targets y pesos](#evidencia-detrás-de-los-targets-y-los-pesos).
+
+Enero–junio ya se usó para analizar y seleccionar variantes. Para confirmar una mejora, fijar la variante y la regla de cupo antes de evaluar meses posteriores que todavía no hayan influido en la elección.
+
+## Evidencia de la corrida
+
+La tabla transcribe las salidas compartidas de la VM. [`correr_experimentos_vm.sh`](correr_experimentos_vm.sh) ejecuta las comparaciones del cuadro. Escribe los CSV locales en `resumen_experimentos/` y publica copias en el bucket configurado. Los archivos `*_cierre_2019.csv` contienen octubre–diciembre por separado. Los CSV principales reúnen enero–junio de 2020.
