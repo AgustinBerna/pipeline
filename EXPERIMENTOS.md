@@ -143,6 +143,37 @@ Para evaluar la generalización en 2020 sin riesgo de overflow, `ridge_congelado
 
 **Decisión respaldada.** Se descarta la imputación con Ridge sobre la matriz final de M3: la mejora observada en `201910–201911` no generalizó a `202001–202006`, donde perdió **8,80 M** frente al control y **11,00 M** frente a `ffill_solo_estado` (sumando además ~45–59 s por matriz transformada y riesgo de overflow sin acotación). En junio de 2020 (47 rotas), `ffill_solo_estado` superó a ambos (+5,50 M vs. control y AUC **0,9319** vs. 0,9142 del control y 0,9163 de Ridge) porque rescata también la foto estática de Nivel 1. En los cinco meses sanos o con pocas rotas (`202001–202005`), el control con `NaN` nativos rindió por encima de ambas imputaciones (`879,67 M` vs. `876,37 M` de `ffill` y `868,67 M` de Ridge), reforzando que `ffill_solo_estado` debe reservarse como contingencia de scoring ante roturas masivas (`>= 20` columnas rotas).
 
+## Señal de actividad digital y re-ranking local
+
+En enero de 2020, la tasa de `BAJA+2` fue 1,81% en `internet=0` y 0,22% en `internet=1`. La logística auxiliar usa internet, home banking, app, `ctrx_quarter` y cambios respecto del mes anterior. El score se generó para cada foto con etiquetas maduras hasta t−2.
+
+**Agregar el score como feature de M3.** Se mantuvieron semillas 101, 202 y 303, cupo común y la configuración de M3. AP es *average precision* para `BAJA+2`.
+
+| Mes | N | BAJA+2 control → variante | Δ ganancia | AP control → variante |
+| --- | ---: | ---: | ---: | ---: |
+| Octubre 2019 | 4.450 | 378 → 376 | −2,20 M | 0,14291 → 0,14691 |
+| Diciembre 2019 | 4.579 | 389 → 391 | +2,20 M | 0,12430 → 0,12449 |
+| Enero 2020 | 4.689 | 360 → 357 | −3,30 M | 0,14236 → 0,14138 |
+| Febrero 2020 | 4.796 | 141 → 143 | +2,20 M | 0,04970 → 0,04952 |
+
+El ensamble perdió **1,10 M** acumulados en los cuatro meses. La mejora de AP de octubre convivió con una pérdida al cupo de campaña.
+
+**Re-ranking de los puestos 3.000–6.000.** En el ranking M3 de enero guardado por separado, recalculamos dentro de esa banda la prioridad como 75% percentil de M3 más 25% percentil de la logística entrenada hasta noviembre de 2019. El orden fuera de la banda se conservó. La AP se calculó sobre ambos órdenes con desempate determinista.
+
+| N | BAJA+2 original → re-ranking | Nuevas / perdidas | Δ ganancia |
+| ---: | ---: | ---: | ---: |
+| 3.000 | 324 → 324 | 0 / 0 | 0,00 M |
+| 3.500 | 332 → 334 | 3 / 1 | +2,20 M |
+| 4.000 | 340 → 343 | 5 / 2 | +3,30 M |
+| 4.500 | 351 → 350 | 1 / 2 | −1,10 M |
+| 4.689 | 352 → 352 | 0 / 0 | 0,00 M |
+| 4.870 (cupo del archivo) | 354 → 353 | 1 / 2 | −1,10 M |
+| 5.000 | 356 → 357 | 3 / 2 | +1,10 M |
+| 5.500 | 367 → 367 | 3 / 3 | 0,00 M |
+| 6.000 | 372 → 372 | 0 / 0 | 0,00 M |
+
+La AP pasó de **0,141239 a 0,141266**. La banda puede rescatar bajas cerca de ciertos cortes, pero este piloto perdió al cupo operativo. El ranking de base de este piloto corresponde a otra corrida y sus capturas difieren del control de la tabla anterior. Para seguir, fijar la banda relativa al cupo mensual y el peso en desarrollo. Evaluar la misma regla en otros meses y semillas, con ganancia al cupo como métrica principal y AP como diagnóstico. Mantener el ranking productivo con la evidencia actual.
+
 ## Pruebas pendientes de resultados
 
 - `m3_sin_stack` conserva el target, los hiperparámetros, el 20% de `CONTINUA` y las tres semillas de M3, y omite las 39 variables de stacking y el Nivel 1. Queda medir ganancia a igual cupo y tiempo. El resultado del ensamble se distingue de una comparación por semilla.
