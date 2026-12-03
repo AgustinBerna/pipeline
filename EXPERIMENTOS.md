@@ -26,6 +26,7 @@ El **control 20%** usa tres semillas (101, 202 y 303) y retiene el 20% de `CONTI
 | `ridge_oct_dic_2019` | Control 20% con `NaN` nativos en la entrada de M3 | `IterativeImputer(BayesianRidge)` congelado (ajustado en marzo–agosto 2019) y móvil (ventana de 6 meses), 3 semillas, mismo cupo causal | Si imputar toda la matriz final de M3 con Ridge mejora la ganancia en octubre–diciembre de 2019. |
 | `ridge_vs_ffill_2020` | Control 20% con `NaN` nativos (paridad exacta con `main`) | `ffill_solo_estado` vs. `ridge_congelado` (ajustado en mayo–octubre 2019 con `clip` a `[min, max]` del train, `0 inf`), 3 semillas, mismo cupo causal | Comparación directa entre imputación con Ridge y forward fill solo de estado en enero–junio de 2020. |
 | `m3_sin_stack` | Control 20% con Nivel 1 y 39 variables de stacking | Omite el Nivel 1 y sus 39 variables. Conserva target, hiperparámetros, semillas y muestreo de M3 (3 semillas en 2019–2020 y 10 semillas pareadas en enero–abril 2020) | Aporte aislado del stacking al mismo cupo, estabilidad entre semillas y tiempo necesario para generarlo. |
+| `proxies_baja2` | Control 20% (`M3`, `1.127,36 M` en `202001–202006`) | 9 familias OOT diseñadas en `201908–201912` y evaluadas blind en `202001–202006`: re-ranker `internet=0`, Bayes `p_M3 × q(X)`, residual LightGBM (`init_score`), lags faltantes de tarjetas/canales, 3-clases Softmax, blend `B2_sin_B1`, ventana corta, ExtraTrees y acompañantes inmunes | Si se puede mejorar la ganancia explotando diferencias de prevalencia `BAJA+2` vs. `BAJA+1` (`internet=0`, tarjetas, mora) con un modelo adicional o features extra. |
 
 ## Evidencia detrás de los targets y los pesos
 
@@ -70,6 +71,7 @@ El AUC de la última columna promedia los seis AUC mensuales calculados únicame
 - **Mantener la exclusión de entrenamiento para meses con más de 15 variables rotas.** La reparación se evalúa para scoring. En junio, con 47 variables rotas y 3.355 contactos, el forward fill pasó de 246,54 M a 255,34 M y de 308 a 316 BAJA+2. En febrero, con seis variables rotas y 4.796 contactos, la regla general bajó de 28,71 M a 23,21 M. El umbral tentativo de más de 20 variables rotas habría activado la contingencia solo en junio entre enero y agosto. Esa observación sirve para formular la regla y hace falta otro mes afectado para validarla.
 - **Mantener las variables de nulos actuales.** La variante de columnas activas perdió 9,90 M en estos seis meses.
 - **Mantener el stacking Nivel 1 → Nivel 2 en M3.** Sacar las 39 variables `stk_*` perdió **52,80 M** en enero–junio de 2020 (**52,11 M** con cupo propio) y **17,60 M** en el cierre de 2019, ahorrando apenas **18,3 s/mes** (~5%). Al subir a **10 semillas pareadas** en enero–abril de 2020, la brecha se amplió de **−14,30 M** (3 sem) a **−20,90 M** (10 sem), con el stacking ganando **29/40** pares semilla×mes (**10/10** en febrero y **10/10** en abril).
+- **No agregar re-ranking externo por `internet=0` ni separadores agresivos `BAJA+2` vs. `BAJA+1`.** Aunque en los meses pre-pandemia (`201908–202001`) los modelos bayesianos, residuales y 3-clases sumaron entre **+15 M** y **+23 M**, todos perdieron en `202002–202005` (**−7,7 M** a **−64,9 M**) por el corrimiento temporal `BAJA+1 ↔ BAJA+2` durante ASPO y la inversión de `Visa_delinquency` por moratoria BCRA. El target combinado `BAJA+1 + BAJA+2` de M3 resultó inmune a ese corrimiento.
 
 ## Forward fill solo de estado
 
@@ -217,6 +219,42 @@ Para verificar si la diferencia en los primeros cuatro meses (`−14,30 M` con 3
 | **Total 40 pares** | **−14,30 M** | **−15,40 M** | **−20,90 M** | **−4,92 M/mes** | **29 / 5 / 6** |
 
 **Decisión respaldada.** Al aumentar de 3 a 5 y 10 semillas la ventaja del stacking se consolida y amplía (`−14,30 M → −15,40 M → −20,90 M` en enero–abril): en enero hubo tres victorias por variante y cuatro empates, con el óptimo retrospectivo a favor del stacking en los tres tamaños, mientras febrero y abril muestran superioridad del stacking en **10 de 10 semillas**. Se conserva el stacking Nivel 1 → Nivel 2 en M3.
+
+## Proxies de `BAJA+2` vs. `BAJA+1` (`internet=0`, tarjetas, mora y modelos acompañantes)
+
+Se investigó con protocolo estricto *out-of-time* (`GAP = 2`) si explotar diferencias de prevalencia entre `BAJA+1` y `BAJA+2` en `internet == 0` u otras variables proxy —mediante un modelo adicional sencillo o incorporando lags faltantes en `features.py`— mejora la ganancia de M3. Todo el diseño y selección se realizó exclusivamente sobre **2019 (`201903–201912`, 5 meses OOT `201908–201912`)**, y las estrategias ganadoras se evaluaron a ciegas sobre **`202001–202006`** al mismo cupo `N` del control (`1.127,36 M`, `1.609 BAJA+2`, `Opt = 1.201,56 M`). Archivos: [`eda_2019_b2_vs_b1_proxies.csv`](resultados/proxies_baja2/eda_2019_b2_vs_b1_proxies.csv), [`stage4_2020_blind_bayes_results.csv`](resultados/proxies_baja2/stage4_2020_blind_bayes_results.csv), [`stage5b_residual_2020_blind.csv`](resultados/proxies_baja2/stage5b_residual_2020_blind.csv) y [`resumen_2020_blind.csv`](resultados/proxies_baja2/resumen_2020_blind.csv).
+
+### 1. Diagnóstico en 2019 y hallazgo de ruptura en pandemia (`202002–202005`)
+
+- **`internet == 0`:** a nivel global multiplica la tasa de `BAJA+2`, pero M3 ya recibe `internet` cruda y su poder separador entre `BAJA+2` y `BAJA+1` en 2019 fue mínimo (`AUC = 0,512`; `internet_lag1 = 0,525`). En la **frontera del cupo (`Top 2%–3%`)**, `internet == 0` invirtió su signo en `202001–202005` (`2,15%` de `BAJA+2` frente a `3,04%` en `internet == 1`), cayó en prevalencia (`10,3%` en 2019 → `6,5%` en `202008`) y llegó **100% rota en `202006`**.
+- **Proxies reales en 2019 (`201903–201910`):** al escanear las 152 variables base y las **54 columnas sin lags en `features.py`** (`Visa_*`, `Master_*`, `internet`, `active_quarter`, `cdescubierto_preacordado`, `tcallcenter`, `thomebanking`, `tmobile_app`), los discriminadores consistentes `8/8` meses de `BAJA+2` vs. `BAJA+1` fueron `stk_zlogit` (`0,401`), `Visa_status` (`0,403`), `Master_status` (`0,410`), `cproductos_delta2` (`0,595`), `ctarjeta_visa` (`0,592`), `cdescubierto_preacordado` (`0,586`) y `Visa_delinquency` / `Visa_delinquency_delta2` (principal señal residual dentro del Top 6% de M3 en 2019, `r = +0,102`, `5/5` meses).
+- **Ruptura de `Visa_delinquency` y corrimiento `BAJA+1 ↔ BAJA+2` en pandemia:** en `201901–202001`, `Visa_delinquency > 0` tenía `10,5%–13,6%` de `BAJA+2`, pero con la moratoria BCRA colapsó a **`1,29%` (`202003`), `0,31%` (`202004`) y `0,34%` (`202005`)** (por debajo del promedio de la cartera), presentando además picos estacionales 5× sin alerta en `201903`, `201906`, `201909`, `202005` (`3,28%`) y **`202008` (`2,77%`)**. Simultáneamente, durante el ASPO las bajas se desplazaron un mes (`202002` cayó a `213` `BAJA+2`; `202003` a `213` `BAJA+1`): perfiles típicos de `BAJA+1` quedaron un mes más en cartera y se convirtieron en `BAJA+2`.
+
+| Mes | `n(BAJA+2)` | `n(BAJA+1)` | `AUC(B2vB1) Visa_status` | `AUC(B2vB1) cproductos` | `AUC(B2vB1) internet` | `AUC(B2vB1) Visa_delinq` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `201908–202001` *(normal)* | 521–791 | 548–798 | 0,35–0,43 | 0,57–0,60 | 0,49–0,53 | 0,53–0,57 |
+| `202002` *(ASPO en abr)* | **213** | 524 | 0,313 | 0,694 | 0,553 | 0,583 |
+| `202003` *(ASPO en abr)* | 398 | **213** | 0,345 | **0,508** | **0,457** | 0,508 |
+| `202004` *(cuarentena)* | 524 | 399 | **0,454** | 0,566 | 0,512 | **0,497** |
+| `202005` *(cuarentena)* | 566 | 527 | **0,460** | 0,556 | **0,432** | **0,492** |
+| `202006` *(47 rotas)* | 610 | 584 | 0,412 | 0,591 | `NaN` (rota) | 0,524 |
+
+### 2. Resultados comparativos de las 9 familias (`201908–201912` diseño vs. `202001–202006` blind)
+
+| # | Estrategia / Modelo adicional | Costo extra/mes | `201908–201912` (5m) ΔGan / ΔOpt / W | `202001–202006` (6m) ΔGan / ΔOpt / W | Lectura |
+| --- | --- | --- | ---: | ---: | --- |
+| 1 | Re-ranker logístico `internet=0` (Top 8%) | `< 0,2 s` | *(invierte signo en 2020)* | **−19,80 M** / — / `0/6` | Empeora la frontera en 2020 y se rompe en `202006`. |
+| 2 | Bayes `p_M3 × q(X)` solo `internet` (`C1`) | `< 0,2 s` | +8,80 M / −6,71 M / `3/5` | **−20,90 M** / −8,46 M / `0/6` | Sin poder separador suficiente (`AUC_q = 0,517`). |
+| 3 | Bayes `p_M3 × q(X)` multi-proxy (`F2d`, Logit + LGB d3, `AUC_q = 0,66–0,70`) | `~2,4 s` | **+23,10 M** / **+10,31 M** / **`5/5`** | **−18,70 M** / −14,51 M / `1/6` | Entrenado solo en `B1` vs. `B2` premia rasgos sanos y promueve `CONTINUA` en fronteras de baja tasa de churn. |
+| 4 | Residual LightGBM `init_score = cal(logit_M3)` (`R2`, `y = BAJA+2` en Top 10%) | `~1 s` | **+15,40 M** / **+8,38 M** / **`3/3`** *(10–12)* | **−7,70 M** a **−11,00 M** / −6,01 M / `1–2/6` | Gana en `201910–202001` (`+18,7 M`), pero cae en `202003–202005` por ruptura de `Visa_delinquency`. |
+| 5 | Lags faltantes tarjetas/canales (`H1`) e interacciones `internet=0` (`H6`) dentro de M3 | `+10 s` | `+2,20 M` (`H1`) / `0,00 M` (`H6`) · ΔOpt `−2,4` a `−3,3 M` | *(descartadas en 2019)* | M3 ya captura esa señal vía dominio + `stk_*`; no mejoró el óptimo en 2019. |
+| 6 | Acompañantes `H3_corto (4m)` y `H4_extratrees` (blends con M3) | `~2 min` | `+4,4` a `+8,8 M` · ΔOpt `−0,2` a `−7,2 M` | *(descartadas en 2019)* | Menor AUC y menor ganancia óptima que M3. |
+| 7 | 3-Clases Softmax `H2_mc`: `P(B2) + 0,35·P(B1)` (solo o blend 50% con M3) | `~4,5–7 min` | **+12,10 M** / **+19,50 M** / **`4/5`** | **−11,00 M** (5s) / +0,92 M opt / `2/6` | Mejor en meses normales (`+17,6 M` en `201908–202001`), pierde `−8,8 M` en `202005` al penalizar `B1`. |
+| 8 | Blend `0,50·M3 + 0,50·H5_b2_sin_b1` (`solo B2`) | `~4,5 min` | **+13,20 M** / +2,56 M / `3/5` | **−7,70 M** (3s) / +2,09 M opt / `1/6` | Gana `+5,5 M` en `202001`, pierde `−7,7 M` en `202005`. |
+| 9a | Blend inmune `0,75·M3 + 0,25·H2_mc(P(B2)+P(B1))` | `~4,5–7 min` | **+6,60 M** / −0,87 M / `3/5` | **0,00 M** / **+3,76 M** opt / `3/6` *(AUC +0,00015)* | Única variante que sumó en 2019 sin perder en 2020 al conservar la unión `BAJA+1 + BAJA+2`. |
+| 9b | Acompañantes livianos inmunes (`S1_logit` y `S2_histgb`, 118 cols invariantes) | `3–22 s` | `+4,4` a `+5,5 M` · ΔOpt `−3,8` a `−5,0 M` | **−4,40 M** a **−9,90 M** / `0,0` a `−0,7 M` opt | Demasiado débiles frente a M3 (`AUC −0,004` a `−0,009`). |
+
+**Decisión respaldada.** Se descarta incorporar proxies externos de `internet == 0` o re-rankers orientados a penalizar `BAJA+1`: aunque mejoran los meses estables (`201908–202001`), resultan frágiles ante corrimientos de calendario (`BAJA+1 ↔ BAJA+2`) y cambios regulatorios (`Visa_delinquency`). Se mantiene el target combinado `BAJA+1 + BAJA+2` de M3 como estrategia principal por su robustez frente a shocks de régimen.
 
 ## Pruebas pendientes de resultados
 
