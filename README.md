@@ -4,6 +4,16 @@ El modelo productivo es **M3 (`stack_v2`)**. Genera un ranking mensual de riesgo
 
 Resultados y decisiones de la rama experimental en [Experimentos de señales y calidad](EXPERIMENTOS.md).
 
+## M3 sin stacking
+
+La ablación quitó el Nivel 1 y sus 39 variables `stk_*`. Ambas variantes usaron el mismo target, hiperparámetros, muestreo del 20 % de `CONTINUA` y cupo mensual del control.
+
+- **Octubre–diciembre de 2019, 3 semillas.** M3 sin stacking perdió 17,60 M de ganancia acumulada. [Resultados del cierre de 2019](resultados/m3_sin_stack/m3_sin_stack_vs_control_020_cierre_2019.csv)
+- **Enero–junio de 2020, 3 semillas.** M3 sin stacking perdió 52,80 M y capturó 48 casos menos de `BAJA+2` al mismo cupo. El ahorro medido fue de 18,3 s por mes (alrededor del 5 %, con 12 hilos). [Comparación contra el control](resultados/m3_sin_stack/m3_sin_stack_vs_control_020.csv)
+- **Enero–abril de 2020, 10 semillas pareadas.** El ensamble con stacking obtuvo 639,90 M y el ensamble sin stacking, 619,00 M. La diferencia a favor del stacking pasó de 14,30 M con 3 semillas a 20,90 M con 10. [Resultados por ensamble](resultados/m3_sin_stack/multiseed_ene_abr_ensambles.csv) · [Resultados por semilla](resultados/m3_sin_stack/multiseed_ene_abr_por_semilla.csv)
+
+**Decisión.** Mantener el stacking de Nivel 1 en M3. En las ventanas evaluadas, quitarlo redujo la ganancia acumulada a cambio de un ahorro de tiempo cercano al 5 %.
+
 ## Cómo se construye el M3 actual
 
 | Decisión | Implementación |
