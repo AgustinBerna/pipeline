@@ -45,6 +45,8 @@ La columna `tendencia_riesgo` del CSV se explica con el cambio mensual del perce
 
 ## Evidencia experimental
 
+La señal logística de actividad digital agregada a M3 perdió **1,10 M** acumulados en cuatro meses al mismo cupo. Un piloto de re-ranking de los puestos 3.000–6.000 en enero ganó **3,30 M** al top 4.000 y perdió **1,10 M** al cupo operativo de 4.870. La AP global apenas cambió. [Protocolo y resultados por cupo](https://github.com/AgustinBerna/pipeline/blob/experimento-senales/EXPERIMENTOS.md#se%C3%B1al-de-actividad-digital-y-re-ranking-local).
+
 La comparación de señales está en [la rama experimental](https://github.com/AgustinBerna/pipeline/tree/experimento-senales), con su [CSV agregado](https://github.com/AgustinBerna/pipeline/blob/216414c7ed3cabbc545c33853a5e8fb51bf29328/resultados/comparacion_senales_enero_junio.csv). Al mismo cupo, el stacking de referencia ganó 1.112,35 millones entre enero y junio de 2020, frente a 1.095,85 millones de las señales nuevas. Ambos se midieron con tres semillas y 15% de `CONTINUA` en el modelo final. El benchmark operativo de esta entrega mantiene el 20% de producción. No constituye un experimento controlado de 15% frente a 20%; esa comparación sigue pendiente.
 
 ## Flujo mensual
