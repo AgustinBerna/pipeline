@@ -35,7 +35,7 @@ from sklearn.metrics import roc_auc_score
 import config as cfg
 from src import calidad, datos, features, modelos, monitoreo, stacking
 
-MESES_OPTUNA = (201908, 201909, 201910)
+MESES_OPTUNA = (201907, 201908, 201909, 201910)
 MESES_HOLDOUT_19 = (201911, 201912)
 MESES_EVAL_2019 = (201910, 201911, 201912)
 MESES_EVAL_2020 = (202001, 202002, 202003, 202004, 202005, 202006)
@@ -44,8 +44,10 @@ N_MAP = {
     202001: 4689, 202002: 4796, 202003: 4100, 202004: 3346, 202005: 3001, 202006: 3433,
 }
 SEMILLAS_OPTUNA = (101, 202)
+SEMILLAS_GATE = (303, 404, 505)   # Semillas frescas nunca vistas durante Optuna (anti-Winner's Curse)
 SEMILLAS_10 = (101, 202, 303, 404, 505, 606, 707, 808, 909, 1010)
 FRAC_CONT_E3A = 0.40
+TOP_K_GATE = 5
 
 # Exact +107 xlag_* columns (missing lags/percentiles in features.py)
 CARD_COLS = (
@@ -91,20 +93,28 @@ E3A_BASE_PARAMS = dict(
 # ------------------------------------------------------------------------------
 def cargar_y_limpiar_historia(dataset: Path, inputs_dir: Path | None):
     meses_19 = datos.rango_meses(201901, 201912)
-    print(f"Leyendo 2019 desde {dataset}...", flush=True)
-    raw = datos.leer_dataset_inicial(dataset, meses_19)
-    if set(raw) != set(meses_19):
+    meses_all_want = datos.rango_meses(201901, 202008)
+    print(f"Leyendo dataset desde {dataset}...", flush=True)
+    raw = datos.leer_dataset_inicial(dataset, meses_all_want)
+    if not set(meses_19).issubset(raw):
         raise ValueError(f"Faltan fotos de 2019: {sorted(set(meses_19) - set(raw))}")
 
-    ultimo_mes = 201912
+    ultimo_mes = max(raw)
     if inputs_dir is not None and inputs_dir.is_dir():
+        leidos_20 = []
         for m in datos.rango_meses(202001, 202008):
-            p = inputs_dir / f"{m}.csv"
-            if p.is_file():
-                df_m = datos.leer_csv_mes(p, mes_esperado=m)
-                raw[m] = df_m.drop_duplicates(subset=[cfg.ID_COL]).set_index(cfg.ID_COL)
-                ultimo_mes = max(ultimo_mes, m)
-        print(f"Leídos meses 2020 desde {inputs_dir}: hasta {ultimo_mes}.", flush=True)
+            if m in raw:
+                continue
+            for cand in (inputs_dir / f"{m}.csv", inputs_dir / f"{m}.csv.gz"):
+                if cand.is_file():
+                    df_m = datos.leer_csv_mes(cand, mes_esperado=m)
+                    raw[m] = df_m.drop_duplicates(subset=[cfg.ID_COL]).set_index(cfg.ID_COL)
+                    leidos_20.append(m)
+                    ultimo_mes = max(ultimo_mes, m)
+                    break
+        if leidos_20:
+            print(f"Leídos {len(leidos_20)} meses 2020 desde {inputs_dir}: {leidos_20[0]}..{leidos_20[-1]}.", flush=True)
+    print(f"Meses totales cargados: {min(raw)}..{ultimo_mes} ({len(raw)} meses).", flush=True)
 
     meses_all = sorted(raw)
     spec = features.definir_spec(list(raw[201901].columns))
@@ -404,14 +414,46 @@ def respaldo_sqlite(storage: str, remoto: str):
     return publicar
 
 
-def sync_out_gs(out_dir: Path, gs_dest: str | None):
-    if not gs_dest:
+def respaldo_sqlite_local(storage: str, dest_file: Path):
+    """Copia consistente de SQLite local hacia una carpeta montada (ej. ~/buckets/b1/exp/e3a_extratrees/optuna_e3a.db)."""
+    db = Path(storage.removeprefix("sqlite:///")).resolve()
+
+    def publicar(*_):
+        try:
+            dest_file.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=db.parent) as directorio:
+                copia = Path(directorio) / db.name
+                with closing(sqlite3.connect(db)) as origen, closing(sqlite3.connect(copia)) as destino:
+                    origen.backup(destino)
+                shutil.copy2(copia, dest_file)
+        except Exception as exc:
+            print(f"  [Aviso] Falló respaldo SQLite a {dest_file}: {exc}", flush=True)
+
+    return publicar
+
+
+def sync_out_gs(out_dir: Path, dest_str: str | None):
+    if not dest_str:
         return
-    dest = gs_dest.rstrip("/")
-    try:
-        subprocess.run(["gcloud", "storage", "rsync", "-r", str(out_dir), dest], check=True)
-    except Exception as exc:
-        print(f"  [Aviso] Falló rsync a {dest}: {exc}", flush=True)
+    if dest_str.startswith("gs://"):
+        dest = dest_str.rstrip("/")
+        try:
+            subprocess.run(["gcloud", "storage", "rsync", "-r", str(out_dir), dest], check=True)
+        except Exception as exc:
+            print(f"  [Aviso] Falló rsync a {dest}: {exc}", flush=True)
+    else:
+        dest = Path(dest_str)
+        try:
+            dest.mkdir(parents=True, exist_ok=True)
+            for p in out_dir.rglob("*"):
+                if p.is_file() and not p.name.endswith(".tmp"):
+                    rel = p.relative_to(out_dir)
+                    dst = dest / rel
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    if not dst.exists() or p.stat().st_mtime > dst.stat().st_mtime + 1.0 or p.stat().st_size != dst.stat().st_size:
+                        shutil.copy2(p, dst)
+        except Exception as exc:
+            print(f"  [Aviso] Falló copia a {dest}: {exc}", flush=True)
 
 
 # ------------------------------------------------------------------------------
@@ -425,7 +467,12 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
     if args.storage.startswith("sqlite:///"):
         Path(args.storage.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
     remoto = os.environ.get("BO_CHECKPOINT")
-    publicar = respaldo_sqlite(args.storage, remoto) if remoto else None
+    if remoto and remoto.startswith("gs://"):
+        publicar = respaldo_sqlite(args.storage, remoto)
+    elif args.sync_gs and not args.sync_gs.startswith("gs://"):
+        publicar = respaldo_sqlite_local(args.storage, Path(args.sync_gs) / "optuna_e3a.db")
+    else:
+        publicar = None
 
     gt_opt = {}
     for m in MESES_OPTUNA:
@@ -435,10 +482,10 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
         y1 = (c_m == "BAJA+1").to_numpy(dtype=bool)
         gt_opt[m] = (ids_m, y2, y1)
 
-    sampler = optuna.samplers.TPESampler(seed=42, n_startup_trials=8)
-    pruner = optuna.pruners.MedianPruner(n_startup_trials=8, n_warmup_steps=1)
+    sampler = optuna.samplers.TPESampler(seed=42, n_startup_trials=15)
+    pruner = optuna.pruners.MedianPruner(n_startup_trials=15, n_warmup_steps=1)
     study = optuna.create_study(
-        study_name="e3a_extratrees_2019",
+        study_name="e3a_extratrees_2019_v2",
         direction="maximize",
         storage=args.storage,
         load_if_exists=True,
@@ -493,8 +540,8 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
             auc_vals.append(float(roc_auc_score(y2, p_ens)))
 
             trial.report(float(np.mean(sm_vals)), step=step_i)
-            if not trial.user_attrs.get("baseline") and step_i == 1 and trial.should_prune():
-                print(f"  [Trial {trial.number:02d}] PRUNED ({time.time()-tt:4.0f}s) | mean_sm={np.mean(sm_vals):.2f}M", flush=True)
+            if not trial.user_attrs.get("baseline") and step_i in (1, 2) and trial.should_prune():
+                print(f"  [Trial {trial.number:02d}] PRUNED en step {step_i} ({time.time()-tt:4.0f}s) | mean_sm={np.mean(sm_vals):.2f}M", flush=True)
                 raise optuna.TrialPruned()
 
         score = float(np.sum(sm_vals))
@@ -521,43 +568,97 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
     study.trials_dataframe().to_csv(trials_csv, index=False)
     best = study.best_trial
     best_hp = dict(best.user_attrs["hp"])
+
+    # Seleccionar Top-K trials DIVERSOS (evita clones del mismo pico ruidoso -> anti-Winner's Curse)
+    completed = sorted(
+        [t for t in study.trials if t.state == optuna.trial.TrialState.COMPLETE and t.value is not None and "hp" in t.user_attrs],
+        key=lambda t: t.value,
+        reverse=True,
+    )
+    scales = {
+        "num_leaves": 128.0, "max_depth": 8.0, "min_data_in_leaf": 150.0,
+        "feature_fraction": 0.30, "bagging_fraction": 0.30, "lambda_l1": 5.0,
+        "lambda_l2": 40.0, "min_gain_to_split": 0.50, "learning_rate": 0.02,
+        "rondas": 700.0, "decay": 0.07, "peso_b2": 1.2,
+    }
+
+    def hp_dist(a: dict, b: dict) -> float:
+        return float(np.sqrt(np.mean([((float(a[k]) - float(b[k])) / sc) ** 2 for k, sc in scales.items()])))
+
+    top_diverse = []
+    for t in completed:
+        if t.user_attrs.get("baseline"):
+            continue
+        hp_t = dict(t.user_attrs["hp"])
+        if all(hp_dist(hp_t, c["hp"]) >= 0.12 for c in top_diverse):
+            top_diverse.append({"trial": t.number, "val_sm": float(t.value), "hp": hp_t})
+        if len(top_diverse) >= TOP_K_GATE:
+            break
+    # Si quedaron menos de K por umbral de distancia, completa con los mejores restantes
+    for t in completed:
+        if len(top_diverse) >= TOP_K_GATE:
+            break
+        if t.user_attrs.get("baseline") or any(c["trial"] == t.number for c in top_diverse):
+            continue
+        top_diverse.append({"trial": t.number, "val_sm": float(t.value), "hp": dict(t.user_attrs["hp"])})
+
+    # Consenso robusto (mediana por hiperparámetro de los Top-K diversos -> encoge valores extremos)
+    consensus_hp = None
+    if len(top_diverse) >= 3:
+        consensus_hp = {}
+        int_keys = {"num_leaves", "max_depth", "min_data_in_leaf", "rondas"}
+        for k in E3A_BASE_PARAMS:
+            med = float(np.median([float(c["hp"][k]) for c in top_diverse]))
+            consensus_hp[k] = int(round(med)) if k in int_keys else round(med, 6)
+
     out_best = {
         "best_trial": best.number,
-        "best_value_sm_201908_10": best.value,
-        "sum_opt_201908_10": best.user_attrs.get("sum_opt"),
-        "mean_auc_b2_201908_10": best.user_attrs.get("mean_auc_b2"),
+        "best_value_sm_201907_10": best.value,
+        "sum_opt_201907_10": best.user_attrs.get("sum_opt"),
+        "mean_auc_b2_201907_10": best.user_attrs.get("mean_auc_b2"),
         "params": best_hp,
+        "top_k_diverse": top_diverse,
+        "consensus_hp": consensus_hp,
     }
     (args.out_dir / "optuna_e3a_best.json").write_text(json.dumps(out_best, indent=2) + "\n", encoding="utf-8")
-    print(f"\n  >>> MEJOR OPTUNA: Trial #{best.number} | SUM_SM(201908-10)={best.value:.2f}M", flush=True)
-    return best.number, best_hp
+    print(
+        f"\n  >>> MEJOR OPTUNA: Trial #{best.number} | SUM_SM(201907-10)={best.value:.2f}M | "
+        f"Top-{len(top_diverse)} diversos + consenso seleccionados para Gate anti-Winner's Curse.",
+        flush=True,
+    )
+    return out_best
 
 
 # ------------------------------------------------------------------------------
-# 4. Etapa 2: Gate anti-overfit en holdout 2019 [201911, 201912] (0% leak 2020)
+# 4. Etapa 2: Gate Anti-Winner's Curse en holdout 2019 [201911, 201912]
+#    Evalúa E3A_base + Top-5 diversos + Consenso Top-5 con 3 SEMILLAS FRESCAS
+#    [303, 404, 505] nunca vistas por Optuna (0% leak de 2020).
 # ------------------------------------------------------------------------------
-def gate_holdout_2019(args, best_num, optuna_hp, all_cols, cache_dir, fuente_corr, clases_eval, excluidos):
+def gate_holdout_2019(args, optuna_summary: dict, all_cols, cache_dir, fuente_corr, clases_eval, excluidos):
     print("\n" + "=" * 95, flush=True)
-    print("ETAPA 2: GATE ANTI-OVERFIT EN HOLDOUT 2019 [201911, 201912] (3 semillas, ciego a 2020)", flush=True)
+    print(
+        f"ETAPA 2: GATE ANTI-WINNER'S CURSE EN HOLDOUT 2019 {MESES_HOLDOUT_19} "
+        f"(semillas frescas {SEMILLAS_GATE}, 0% leak 2020)",
+        flush=True,
+    )
     print("=" * 95, flush=True)
 
-    if best_num == 0:
-        print("  Trial 0 (E3A_base) ganó Optuna -> promovido directo a 10 semillas.", flush=True)
-        (args.out_dir / "gate_2019_holdout.json").write_text(
-            json.dumps({"winner": "E3A_base", "winner_params": E3A_BASE_PARAMS}, indent=2) + "\n", encoding="utf-8"
-        )
-        return "E3A_base", E3A_BASE_PARAMS
+    candidates = [("E3A_base", dict(E3A_BASE_PARAMS), 0)]
+    for rank_i, item in enumerate(optuna_summary.get("top_k_diverse", []), start=1):
+        candidates.append((f"Opt_Top{rank_i}_t{item['trial']}", dict(item["hp"]), int(item["trial"])))
+    if optuna_summary.get("consensus_hp"):
+        candidates.append(("Opt_Top5_Consensus", dict(optuna_summary["consensus_hp"]), -1))
 
-    sem3 = (101, 202, 303)
+    rows = []
     scores = {}
-    for label, hp in (("E3A_base", E3A_BASE_PARAMS), ("E3A_optuna", optuna_hp)):
+    for label, hp, tnum in candidates:
         g_sm, g_n, g_opt, aucs = 0.0, 0.0, 0.0, []
         for m in MESES_HOLDOUT_19:
             ids_m, p_dict, _ = train_predict_month(
-                m, hp, sem3, all_cols, FRAC_CONT_E3A, True,
+                m, hp, SEMILLAS_GATE, all_cols, FRAC_CONT_E3A, True,
                 args.hilos, cache_dir, fuente_corr, excluidos, save_prefix=None,
             )
-            p_ens = np.mean([p_dict[s] for s in sem3], axis=0)
+            p_ens = np.mean([p_dict[s] for s in SEMILLAS_GATE], axis=0)
             c_m = clases_eval[m].reindex(ids_m)
             y2 = (c_m == "BAJA+2").to_numpy(dtype=bool)
             y1 = (c_m == "BAJA+1").to_numpy(dtype=bool)
@@ -566,16 +667,45 @@ def gate_holdout_2019(args, best_num, optuna_hp, all_cols, cache_dir, fuente_cor
             g_n += r["gan"]
             g_opt += r["opt"]
             aucs.append(r["auc_b2"])
-        scores[label] = dict(gan_sm=round(g_sm, 3), gan_N=round(g_n, 3), gan_opt=round(g_opt, 3), auc_b2=round(float(np.mean(aucs)), 5))
-        print(f"  Holdout 201911-12 | {label:11s}: Gan_sm={g_sm:.2f}M | Gan_N={g_n:.2f}M | Opt={g_opt:.2f}M | AUC={np.mean(aucs):.4f}", flush=True)
+        rec = dict(
+            candidate=label, trial=tnum,
+            holdout_gan_sm=round(g_sm, 3), holdout_gan_N=round(g_n, 3),
+            holdout_gan_opt=round(g_opt, 3), holdout_auc_b2=round(float(np.mean(aucs)), 5),
+        )
+        rows.append(rec)
+        scores[label] = {**rec, "hp": hp}
+        print(
+            f"  Holdout 201911-12 | {label:20s}: Gan_sm={g_sm:7.2f}M | Gan_N={g_n:7.2f}M | "
+            f"Opt={g_opt:7.2f}M | AUC={np.mean(aucs):.4f}",
+            flush=True,
+        )
 
-    if scores["E3A_optuna"]["gan_sm"] >= scores["E3A_base"]["gan_sm"] - 0.5:
-        winner_name, winner_hp = "E3A_optuna", optuna_hp
+    pd.DataFrame(rows).sort_values("holdout_gan_sm", ascending=False).to_csv(
+        args.out_dir / "gate_2019_finalists.csv", index=False
+    )
+
+    # Regla conservadora anti-overfit: gana el mejor en holdout_gan_sm;
+    # solo destrona a E3A_base si lo supera por al menos +0.5M en holdout_gan_sm (parsimonia).
+    base_sm = scores["E3A_base"]["holdout_gan_sm"]
+    best_cand = max(scores.values(), key=lambda d: (d["holdout_gan_sm"], d["holdout_auc_b2"]))
+    if best_cand["candidate"] != "E3A_base" and best_cand["holdout_gan_sm"] >= base_sm + 0.5:
+        winner_name = best_cand["candidate"]
+        winner_hp = best_cand["hp"]
     else:
-        winner_name, winner_hp = "E3A_base", E3A_BASE_PARAMS
-    print(f"  >>> GANADOR PROMOVIDO A 10 SEMILLAS: {winner_name}", flush=True)
+        winner_name = "E3A_base"
+        winner_hp = dict(E3A_BASE_PARAMS)
+
+    print(
+        f"  >>> GANADOR ANTI-WINNER'S CURSE PROMOVIDO A 10 SEMILLAS: {winner_name} "
+        f"(holdout_gan_sm={scores[winner_name]['holdout_gan_sm']:.2f}M vs base={base_sm:.2f}M)",
+        flush=True,
+    )
     (args.out_dir / "gate_2019_holdout.json").write_text(
-        json.dumps({"scores": scores, "winner": winner_name, "winner_params": winner_hp}, indent=2) + "\n", encoding="utf-8"
+        json.dumps(
+            {"finalists": rows, "winner": winner_name, "winner_params": winner_hp},
+            indent=2,
+        ) + "\n",
+        encoding="utf-8",
     )
     return winner_name, winner_hp
 
@@ -733,7 +863,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dataset", type=Path, required=True, help="Ruta a competencia_02_2019.parquet (o csv/csv.gz)")
     p.add_argument("--inputs", type=Path, default=None, help="Directorio con 202001.csv..202008.csv")
-    p.add_argument("--trials", type=int, default=50, help="Número de trials Optuna (default: 50)")
+    p.add_argument("--trials", type=int, default=100, help="Número de trials Optuna (default: 100)")
     p.add_argument("--hilos", type=int, default=cfg.NUM_HILOS, help="Hilos LightGBM (default: nproc)")
     p.add_argument("--storage", default="sqlite:///estado_bo/optuna_e3a.db", help="URI SQLite para Optuna")
     p.add_argument("--out-dir", type=Path, default=Path("resultados/e3a_extratrees"))
@@ -758,15 +888,14 @@ def main():
     base_cols, extra_cols = asegurar_cache_feather(fuente_corr, spec, args.cache_dir, hasta_score)
     all_cols = base_cols + extra_cols
 
-    best_num, optuna_hp = 0, dict(E3A_BASE_PARAMS)
+    optuna_summary = {"best_trial": 0, "params": dict(E3A_BASE_PARAMS), "top_k_diverse": [], "consensus_hp": None}
     if args.mode in ("all", "optuna"):
-        best_num, optuna_hp = run_optuna_bo(args, optuna, all_cols, args.cache_dir, fuente_corr, clases_eval, excluidos)
+        optuna_summary = run_optuna_bo(args, optuna, all_cols, args.cache_dir, fuente_corr, clases_eval, excluidos)
         sync_out_gs(args.out_dir, args.sync_gs)
     else:
         best_json = args.out_dir / "optuna_e3a_best.json"
         if best_json.exists():
-            d = json.loads(best_json.read_text(encoding="utf-8"))
-            best_num, optuna_hp = int(d["best_trial"]), dict(d["params"])
+            optuna_summary = json.loads(best_json.read_text(encoding="utf-8"))
 
     if args.mode in ("all", "confirm10s"):
         gate_json = args.out_dir / "gate_2019_holdout.json"
@@ -774,7 +903,7 @@ def main():
             gd = json.loads(gate_json.read_text(encoding="utf-8"))
             winner_name, winner_hp = gd["winner"], gd["winner_params"]
         else:
-            winner_name, winner_hp = gate_holdout_2019(args, best_num, optuna_hp, all_cols, args.cache_dir, fuente_corr, clases_eval, excluidos)
+            winner_name, winner_hp = gate_holdout_2019(args, optuna_summary, all_cols, args.cache_dir, fuente_corr, clases_eval, excluidos)
             sync_out_gs(args.out_dir, args.sync_gs)
         run_10_seed_confirmation(
             args, winner_name, winner_hp, base_cols, all_cols, args.cache_dir,
