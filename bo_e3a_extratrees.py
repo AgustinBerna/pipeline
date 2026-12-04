@@ -43,7 +43,7 @@ N_MAP = {
     201909: 4600, 201910: 4833, 201911: 4900, 201912: 4501,
     202001: 4689, 202002: 4796, 202003: 4100, 202004: 3346, 202005: 3001, 202006: 3433,
 }
-SEMILLAS_OPTUNA = (101, 202)
+SEMILLAS_OPTUNA = (101,)
 SEMILLAS_GATE = (303, 404, 505)   # Semillas frescas nunca vistas durante Optuna (anti-Winner's Curse)
 SEMILLAS_10 = (101, 202, 303, 404, 505, 606, 707, 808, 909, 1010)
 FRAC_CONT_E3A = 0.40
@@ -534,7 +534,7 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
     sampler = optuna.samplers.TPESampler(seed=42, n_startup_trials=15)
     pruner = optuna.pruners.MedianPruner(n_startup_trials=15, n_warmup_steps=0)
     study = optuna.create_study(
-        study_name="e3a_extratrees_201908",
+        study_name="e3a_extratrees_201908_1s",
         direction="maximize",
         storage=args.storage,
         load_if_exists=True,
@@ -607,7 +607,7 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
                 p_s = modelos.corregir_probabilidad(bst.predict(opt_te[m]), FRAC_CONT_E3A)
                 ps_m.append(p_s)
                 del bst
-                if len(MESES_OPTUNA) == 1 and s_idx == 0:
+                if len(MESES_OPTUNA) == 1 and len(SEMILLAS_OPTUNA) > 1 and s_idx == 0:
                     g_sm_s0, _, _ = gan_suavizada(y2, p_s)
                     trial.report(g_sm_s0, step=0)
                     if not trial.user_attrs.get("baseline") and trial.should_prune():
