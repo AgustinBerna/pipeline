@@ -35,14 +35,17 @@ from sklearn.metrics import roc_auc_score
 import config as cfg
 from src import calidad, datos, features, modelos, monitoreo, stacking
 
-MESES_OPTUNA = (201908,)
-MESES_HOLDOUT_19 = (201909, 201910)
+VAL_MESES_N1 = (201904, 201905, 201906)   # Optuna Nivel 1 estrictamente <= junio 2019
+RAMAS_N1 = {"rama_6m": (6, 0.25, 7), "rama_3m": (3, 0.40, 19)}
+MESES_OPTUNA = (201908,)                  # Optuna Nivel 2 estrictamente en agosto 2019
+MESES_HOLDOUT_19 = (201907, 201908)       # Gate anti-Winner's Curse <= agosto 2019 (3 semillas frescas)
 MESES_EVAL_2019 = (201910, 201911, 201912)
 MESES_EVAL_2020 = (202001, 202002, 202003, 202004, 202005, 202006)
 N_MAP = {
-    201909: 4600, 201910: 4833, 201911: 4900, 201912: 4501,
+    201907: 4600, 201908: 4750, 201909: 4600, 201910: 4833, 201911: 4900, 201912: 4501,
     202001: 4689, 202002: 4796, 202003: 4100, 202004: 3346, 202005: 3001, 202006: 3433,
 }
+SEMILLAS_N1_BO = (101, 202)
 SEMILLAS_OPTUNA = (101,)
 SEMILLAS_GATE = (303, 404, 505)   # Semillas frescas nunca vistas durante Optuna (anti-Winner's Curse)
 SEMILLAS_10 = (101, 202, 303, 404, 505, 606, 707, 808, 909, 1010)
@@ -218,34 +221,40 @@ def build_extra_lags(fuente_corr, spec, mes, idx, cache_pct, cache_dom, cache_ca
     return pd.DataFrame(out, index=idx, dtype="float32")
 
 
-def asegurar_cache_feather(fuente_corr, spec, cache_dir: Path, hasta_mes_score: int):
+def asegurar_cache_feather(fuente_corr, spec, cache_dir: Path, hasta_mes_score: int, n1_dir: Path | None = None):
     cache_dir.mkdir(parents=True, exist_ok=True)
     meta_path = cache_dir / "cols_meta.json"
     meses_build = [m for m in datos.rango_meses(201903, hasta_mes_score) if m in fuente_corr]
     if meta_path.exists() and all((cache_dir / f"{m}.feather").exists() for m in meses_build):
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        print(f"Cache Feather ya listo ({len(meses_build)} meses, {len(meta['base_cols'])} base + {len(meta['extra_cols'])} xlag).", flush=True)
+        print(f"Cache Feather ya listo en {cache_dir} ({len(meses_build)} meses, {len(meta['base_cols'])} base + {len(meta['extra_cols'])} xlag).", flush=True)
         return meta["base_cols"], meta["extra_cols"]
 
     t0 = time.time()
     cache_pct, cache_dom, cache_card_pct = {}, {}, {}
     base_cols, extra_cols = None, None
-    for m in meses_build:
-        fp = cache_dir / f"{m}.feather"
-        if fp.exists() and base_cols is not None:
-            continue
-        Xf = features.construir_features_mes(fuente_corr, spec, m, cache_pct=cache_pct)
-        Xs = stacking.construir_features_stack(m, Xf.index)
-        Xe = build_extra_lags(fuente_corr, spec, m, Xf.index, cache_pct, cache_dom, cache_card_pct)
-        if base_cols is None:
-            base_cols = list(Xf.columns) + list(Xs.columns)
-            extra_cols = list(Xe.columns)
-        Xfull = pd.concat([Xf, Xs, Xe], axis=1)
-        Xfull.insert(0, cfg.ID_COL, Xfull.index.to_numpy(dtype=np.int64))
-        Xfull.reset_index(drop=True).to_feather(fp)
-        del Xf, Xs, Xe, Xfull
-        gc.collect()
-        print(f"  [Cache] {m} ({time.time()-t0:5.1f}s)", flush=True)
+    orig_ruta_n1 = stacking._ruta_n1
+    if n1_dir is not None:
+        stacking._ruta_n1 = lambda mes: n1_dir / f"{int(mes)}.parquet"
+    try:
+        for m in meses_build:
+            fp = cache_dir / f"{m}.feather"
+            if fp.exists() and base_cols is not None:
+                continue
+            Xf = features.construir_features_mes(fuente_corr, spec, m, cache_pct=cache_pct)
+            Xs = stacking.construir_features_stack(m, Xf.index)
+            Xe = build_extra_lags(fuente_corr, spec, m, Xf.index, cache_pct, cache_dom, cache_card_pct)
+            if base_cols is None:
+                base_cols = list(Xf.columns) + list(Xs.columns)
+                extra_cols = list(Xe.columns)
+            Xfull = pd.concat([Xf, Xs, Xe], axis=1)
+            Xfull.insert(0, cfg.ID_COL, Xfull.index.to_numpy(dtype=np.int64))
+            Xfull.reset_index(drop=True).to_feather(fp)
+            del Xf, Xs, Xe, Xfull
+            gc.collect()
+            print(f"  [Cache {cache_dir.name}] {m} ({time.time()-t0:5.1f}s)", flush=True)
+    finally:
+        stacking._ruta_n1 = orig_ruta_n1
 
     meta_path.write_text(json.dumps({"base_cols": base_cols, "extra_cols": extra_cols}, indent=2), encoding="utf-8")
     print(f"Cache Feather completo en {time.time()-t0:.1f}s ({len(base_cols)} base + {len(extra_cols)} xlag).", flush=True)
@@ -458,7 +467,179 @@ def sync_out_gs(out_dir: Path, dest_str: str | None):
 
 
 # ------------------------------------------------------------------------------
-# 3. Etapa 1: Optuna BO estrictamente en 2019 (0% leak de 2020)
+# 2B. Etapa 1A: Optuna BO Nivel 1 (50 trials por rama, ESTRICTAMENTE <= junio 2019)
+#     y Etapa 1B: Regeneración OOT de Nivel 1 congelado en carpeta separada
+# ------------------------------------------------------------------------------
+def _propuesta_n1(trial, rama: int, base: dict) -> dict:
+    p = dict(base["params"])
+    p.update(
+        force_col_wise=True,
+        learning_rate=trial.suggest_float("learning_rate", 0.015, 0.06, log=True),
+        num_leaves=trial.suggest_int("num_leaves", 15 if rama == 6 else 12, 63 if rama == 6 else 45),
+        max_depth=trial.suggest_int("max_depth", 5, 10),
+        min_data_in_leaf=trial.suggest_int("min_data_in_leaf", 50, 250, step=10),
+        min_gain_to_split=trial.suggest_float("min_gain_to_split", 0.0, 1.5),
+        feature_fraction=trial.suggest_float("feature_fraction", 0.30, 0.85),
+        bagging_fraction=trial.suggest_float("bagging_fraction", 0.70, 0.95),
+        lambda_l1=trial.suggest_float("lambda_l1", 0.0, 5.0),
+        lambda_l2=trial.suggest_float("lambda_l2", 3.0, 80.0, log=True),
+    )
+    return {
+        "params": p,
+        "rondas": trial.suggest_int("rondas", 150, 500, step=25),
+        "decay": trial.suggest_float("decay", 0.80, 0.98),
+        "peso_b2": trial.suggest_float("peso_b2", 1.0, 2.0),
+    }
+
+
+def run_bo_nivel1(args, optuna, fuente_corr, clases_eval, spec, excluidos):
+    print("\n" + "=" * 95, flush=True)
+    print(f"ETAPA 1A: OPTUNA BO NIVEL 1 ({args.trials_n1} trials x 2 ramas, SOLO <= junio {VAL_MESES_N1}, hilos={args.hilos})", flush=True)
+    print("=" * 95, flush=True)
+
+    if args.storage.startswith("sqlite:///"):
+        Path(args.storage.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
+    remoto = os.environ.get("BO_CHECKPOINT")
+    if remoto and remoto.startswith("gs://"):
+        publicar = respaldo_sqlite(args.storage, remoto)
+    elif args.sync_gs and not args.sync_gs.startswith("gs://"):
+        publicar = respaldo_sqlite_local(args.storage, Path(args.sync_gs) / "optuna_e3a.db")
+    else:
+        publicar = None
+
+    meses_foto = [m for m in datos.rango_meses(201901, max(VAL_MESES_N1)) if m in fuente_corr]
+    fotos = {m: stacking._foto_estatica(fuente_corr[m], spec) for m in meses_foto}
+    # Clases estrictamente causales conocidas hasta 201908 (BAJA+2 de 201906 se conoce en 201908)
+    clases_n1 = datos.calcular_clase_ternaria(fuente_corr, hasta_mes=201908)
+
+    resultados = {}
+    tablas = []
+    for nombre, (rama, frac, seed_base) in RAMAS_N1.items():
+        base = stacking.configuracion_n1(rama)
+        base_fast = {**base, "params": {**base["params"], "force_col_wise": True}}
+        study = optuna.create_study(
+            study_name=f"e3a_n1_{nombre}_hasta_jun",
+            storage=args.storage,
+            load_if_exists=True,
+            direction="maximize",
+            sampler=optuna.samplers.TPESampler(seed=42, n_startup_trials=10),
+        )
+        for t in study.get_trials(deepcopy=False, states=(optuna.trial.TrialState.RUNNING,)):
+            study.tell(t.number, state=optuna.trial.TrialState.FAIL)
+
+        completos = study.get_trials(deepcopy=False, states=(optuna.trial.TrialState.COMPLETE,))
+        pendientes = study.get_trials(deepcopy=False, states=(optuna.trial.TrialState.WAITING,))
+        if not completos and not pendientes:
+            fijos = {**base_fast["params"], **{k: base_fast[k] for k in ("rondas", "decay", "peso_b2")}}
+            study.enqueue_trial(fijos, user_attrs={"baseline": True})
+
+        def obj_n1(trial):
+            tt = time.time()
+            cfg_n1 = base_fast if trial.user_attrs.get("baseline") else _propuesta_n1(trial, rama, base_fast)
+            trial.set_user_attr("config_n1", cfg_n1)
+            aucs = {}
+            for mes in VAL_MESES_N1:
+                lim = datos.mes_menos(mes, cfg.GAP_CLASE)
+                tr = [mt for mt in sorted(fotos) if mt <= lim and mt not in excluidos and clases_n1[mt].notna().any()][-rama:]
+                assert tr and all(datos.mes_menos(mt, -cfg.GAP_CLASE) <= mes for mt in tr)
+                p = stacking.predecir_n1_configurado(fotos, clases_n1, tr, mes, cfg_n1, SEMILLAS_N1_BO, frac, seed_base, args.hilos)
+                y = clases_n1[mes].reindex(fotos[mes].index).eq("BAJA+2").to_numpy()
+                aucs[str(mes)] = float(roc_auc_score(y, p))
+            mean_auc = float(np.mean(list(aucs.values())))
+            trial.set_user_attr("auc_por_mes", aucs)
+            if trial.number % 5 == 0 or trial.user_attrs.get("baseline"):
+                print(
+                    f"  [N1 {nombre} | Trial {trial.number:02d}] ({time.time()-tt:4.1f}s) | "
+                    f"AUC_B2={mean_auc:.5f} | {aucs}",
+                    flush=True,
+                )
+            return mean_auc
+
+        faltan = max(0, args.trials_n1 - len(completos))
+        if faltan > 0:
+            print(f"  [N1 {nombre}] Ejecutando {faltan} trials restantes (previos: {len(completos)}/{args.trials_n1})...", flush=True)
+            study.optimize(obj_n1, n_trials=faltan, callbacks=[publicar] if publicar else None)
+        else:
+            print(f"  [N1 {nombre}] Ya completó {len(completos)}/{args.trials_n1} trials.", flush=True)
+
+        best = study.best_trial
+        base_t = next(t for t in study.trials if t.value is not None and t.user_attrs.get("baseline"))
+        # Parsimonia anti-overfit: solo destrona al baseline de Nivel 1 si mejora >= +0.0002 AUC
+        use_best = (best.number != base_t.number) and (best.value >= base_t.value + 0.0002)
+        chosen = best if use_best else base_t
+        resultados[nombre] = {
+            **chosen.user_attrs["config_n1"],
+            "trial": chosen.number,
+            "baseline_auc": float(base_t.value),
+            "best_auc": float(best.value),
+            "chosen_auc": float(chosen.value),
+            "used_optuna": bool(use_best),
+            "auc_por_mes": chosen.user_attrs["auc_por_mes"],
+        }
+        tablas.append(study.trials_dataframe().assign(rama=nombre))
+        print(
+            f"  >>> [N1 {nombre}] baseline={base_t.value:.5f} | mejor_optuna={best.value:.5f} (t{best.number}) -> "
+            f"CONGELADO={'Optuna t'+str(best.number) if use_best else 'Baseline'}",
+            flush=True,
+        )
+
+    pd.concat(tablas, ignore_index=True).to_csv(args.out_dir / "optuna_n1_trials.csv", index=False)
+    (args.out_dir / "optuna_n1_best.json").write_text(json.dumps(resultados, indent=2) + "\n", encoding="utf-8")
+    del fotos
+    gc.collect()
+    return resultados
+
+
+def regenerar_nivel1_bo(fuente_corr, spec, excluidos, best_n1: dict, n1_bo_dir: Path, hasta_mes_score: int, hilos: int):
+    """Genera parquets OOT de Nivel 1 con los hiperparámetros congelados de BO (sin tocar estado/nivel1/)."""
+    n1_bo_dir.mkdir(parents=True, exist_ok=True)
+    meses_n1 = [m for m in datos.rango_meses(201903, hasta_mes_score) if m in fuente_corr]
+    faltan = [m for m in meses_n1 if not (n1_bo_dir / f"{m}.parquet").exists()]
+    if not faltan:
+        print(f"Nivel 1 BO congelado ya presente en {n1_bo_dir} ({meses_n1[0]}..{meses_n1[-1]}).", flush=True)
+        return
+
+    print(f"\nETAPA 1B: Regenerando Nivel 1 OOT congelado ({len(faltan)} meses -> {n1_bo_dir})...", flush=True)
+    t0 = time.time()
+    cfg6 = {k: best_n1["rama_6m"][k] for k in ("params", "rondas", "decay", "peso_b2")}
+    cfg3 = {k: best_n1["rama_3m"][k] for k in ("params", "rondas", "decay", "peso_b2")}
+    cfg6["params"] = {**cfg6["params"], "force_col_wise": True}
+    cfg3["params"] = {**cfg3["params"], "force_col_wise": True}
+
+    fotos_cache = {}
+
+    def get_foto(mm):
+        if mm not in fotos_cache:
+            fotos_cache[mm] = stacking._foto_estatica(fuente_corr[mm], spec)
+        return fotos_cache[mm]
+
+    for m in faltan:
+        clases_m = datos.calcular_clase_ternaria(fuente_corr, hasta_mes=m)
+        lim = datos.mes_menos(m, cfg.GAP_CLASE)
+        cand = [mt for mt in sorted(fuente_corr) if mt <= lim and mt not in excluidos and mt in clases_m and clases_m[mt].notna().any()]
+        ms6 = cand[-cfg.VENTANA_NIVEL1_6M:]
+        ms3 = cand[-cfg.VENTANA_NIVEL1_3M:]
+        assert all(datos.mes_menos(mt, -cfg.GAP_CLASE) <= m for mt in set(ms6) | set(ms3))
+        sub_fotos = {mt: get_foto(mt) for mt in set(ms6) | set(ms3) | {m}}
+
+        p6 = stacking.predecir_n1_configurado(sub_fotos, clases_m, ms6, m, cfg6, SEMILLAS_N1_BO, 0.25, 7, hilos)
+        p3 = stacking.predecir_n1_configurado(sub_fotos, clases_m, ms3, m, cfg3, SEMILLAS_N1_BO, 0.40, 19, hilos)
+        idx = fuente_corr[m].index
+        rk6, z6 = stacking._rank_y_logit(p6, idx)
+        rk3, z3 = stacking._rank_y_logit(p3, idx)
+        df_n1 = pd.DataFrame({"rank": rk6, "zlogit": z6, "srank": rk3, "szlogit": z3, "shock": (z3 - z6).astype("float32")}, index=idx)
+        dest = n1_bo_dir / f"{m}.parquet"
+        tmp = dest.with_suffix(".tmp")
+        df_n1.rename_axis(cfg.ID_COL).reset_index().to_parquet(tmp, index=False)
+        tmp.replace(dest)
+        print(f"  [Nivel 1 BO] {m} listo ({time.time()-t0:5.1f}s)", flush=True)
+
+    fotos_cache.clear()
+    gc.collect()
+
+
+# ------------------------------------------------------------------------------
+# 3. Etapa 2: Optuna BO Nivel 2 (100 trials, SOLO 201908, con Nivel 1 BO fijo)
 # ------------------------------------------------------------------------------
 def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, excluidos):
     print("\n" + "=" * 95, flush=True)
@@ -758,7 +939,7 @@ def gate_holdout_2019(args, optuna_summary: dict, all_cols, cache_dir, fuente_co
         rows.append(rec)
         scores[label] = {**rec, "hp": hp}
         print(
-            f"  Holdout 201909-10 | {label:20s}: Gan_sm={g_sm:7.2f}M | Gan_N={g_n:7.2f}M | "
+            f"  Holdout 201907-08 | {label:20s}: Gan_sm={g_sm:7.2f}M | Gan_N={g_n:7.2f}M | "
             f"Opt={g_opt:7.2f}M | AUC={np.mean(aucs):.4f}",
             flush=True,
         )
@@ -797,12 +978,12 @@ def gate_holdout_2019(args, optuna_summary: dict, all_cols, cache_dir, fuente_co
 # 5. Etapa 3: Confirmación con 10 semillas + Control 0.20 exacto
 # ------------------------------------------------------------------------------
 def run_10_seed_confirmation(
-    args, winner_name, winner_hp, base_cols, all_cols, cache_dir, fuente_corr, clases_eval, excluidos, ultimo_mes
+    args, winner_name, winner_hp, base_cols, all_cols, cache_dir_ctrl, cache_dir_bo, fuente_corr, clases_eval, excluidos, ultimo_mes
 ):
     meses_eval = list(MESES_EVAL_2019) + ([m for m in MESES_EVAL_2020 if datos.mes_menos(m, -2) <= ultimo_mes])
     semillas = SEMILLAS_10[: args.n_semillas]
     print("\n" + "=" * 95, flush=True)
-    print(f"ETAPA 3: CONFIRMACION {len(semillas)} SEMILLAS ({winner_name}) en {meses_eval[0]}..{meses_eval[-1]}", flush=True)
+    print(f"ETAPA 4: CONFIRMACION {len(semillas)} SEMILLAS ({winner_name}) en {meses_eval[0]}..{meses_eval[-1]}", flush=True)
     print("=" * 95, flush=True)
 
     seeds_dir = args.out_dir / "preds_semillas"
@@ -825,17 +1006,17 @@ def run_10_seed_confirmation(
         tm = time.time()
         N = N_MAP[mes]
 
-        # 1) Control 0.20 (3 semillas exactas sobre 1.554 cols base, cacheado en disco)
+        # 1) Control 0.20 (3 semillas exactas sobre 1.554 cols base con Nivel 1 ORIGINAL)
         ids_c, p_ctrl_dict, _ = train_predict_month(
             mes, ctrl_hp, (101, 202, 303), base_cols, cfg.FRAC_CONTINUA_M3, False,
-            args.hilos, cache_dir, fuente_corr, excluidos, save_prefix=(ctrl_dir / f"ctrl020_{mes}"),
+            args.hilos, cache_dir_ctrl, fuente_corr, excluidos, save_prefix=(ctrl_dir / f"ctrl020_{mes}"),
         )
         p_ctrl = np.mean([p_ctrl_dict[s] for s in (101, 202, 303)], axis=0)
 
-        # 2) Ganador E3A con 10 semillas
+        # 2) Ganador E3A (Nivel 1 BO + Nivel 2 BO) con 10 semillas
         ids_te, p_dict, mean_imp = train_predict_month(
             mes, winner_hp, semillas, all_cols, FRAC_CONT_E3A, True,
-            args.hilos, cache_dir, fuente_corr, excluidos, save_prefix=(seeds_dir / f"{winner_name}_{mes}"),
+            args.hilos, cache_dir_bo, fuente_corr, excluidos, save_prefix=(seeds_dir / f"{winner_name}_{mes}"),
         )
         assert np.array_equal(ids_c, ids_te)
 
@@ -946,14 +1127,15 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dataset", type=Path, required=True, help="Ruta a competencia_02_2019.parquet (o csv/csv.gz)")
     p.add_argument("--inputs", type=Path, default=None, help="Directorio con 202001.csv..202008.csv")
-    p.add_argument("--trials", type=int, default=100, help="Número de trials Optuna (default: 100)")
+    p.add_argument("--trials-n1", type=int, default=50, help="Trials Optuna Nivel 1 por rama <= junio (default: 50)")
+    p.add_argument("--trials", type=int, default=100, help="Trials Optuna Nivel 2 en agosto (default: 100)")
     p.add_argument("--hilos", type=int, default=cfg.NUM_HILOS, help="Hilos LightGBM (default: nproc)")
     p.add_argument("--storage", default="sqlite:///estado_bo/optuna_e3a.db", help="URI SQLite para Optuna")
     p.add_argument("--out-dir", type=Path, default=Path("resultados/e3a_extratrees"))
     p.add_argument("--cache-dir", type=Path, default=Path("estado_bo/feat_cache_e3a"))
     p.add_argument("--mode", choices=("all", "optuna", "confirm10s"), default="all")
     p.add_argument("--n-semillas", type=int, default=10)
-    p.add_argument("--sync-gs", default=None, help="Prefijo gs:// opcional para rsync incremental de --out-dir")
+    p.add_argument("--sync-gs", default=None, help="Prefijo gs:// o carpeta bucket para respaldo incremental")
     p.add_argument("--keep-cache", action="store_true")
     args = p.parse_args()
 
@@ -967,36 +1149,54 @@ def main():
     args.out_dir.mkdir(parents=True, exist_ok=True)
     fuente_corr, clases_eval, spec, excluidos, ultimo_mes = cargar_y_limpiar_historia(args.dataset, args.inputs)
     hasta_score = 202006 if ultimo_mes >= 202008 else 201912
+
+    # 1) Asegura Nivel 1 ORIGINAL (para control 0.20) + cache Feather de control
     asegurar_nivel1(fuente_corr, spec, excluidos, hasta_score, args.hilos)
     base_cols, extra_cols = asegurar_cache_feather(fuente_corr, spec, args.cache_dir, hasta_score)
     all_cols = base_cols + extra_cols
 
+    # 2) Etapa 1A: Optuna BO Nivel 1 (50 trials por rama, <= junio 2019) + Etapa 1B: regenerar Nivel 1 BO
+    n1_bo_dir = args.cache_dir.parent / "nivel1_bo"
+    cache_dir_bo = args.cache_dir.parent / "feat_cache_e3a_n1bo"
+    n1_best_json = args.out_dir / "optuna_n1_best.json"
+    if args.mode in ("all", "optuna") or not n1_best_json.exists():
+        best_n1 = run_bo_nivel1(args, optuna, fuente_corr, clases_eval, spec, excluidos)
+        sync_out_gs(args.out_dir, args.sync_gs)
+    else:
+        best_n1 = json.loads(n1_best_json.read_text(encoding="utf-8"))
+    regenerar_nivel1_bo(fuente_corr, spec, excluidos, best_n1, n1_bo_dir, hasta_score, args.hilos)
+    asegurar_cache_feather(fuente_corr, spec, cache_dir_bo, hasta_score, n1_dir=n1_bo_dir)
+
+    # 3) Etapa 2: Optuna BO Nivel 2 (100 trials, SOLO 201908, 1 semilla 101, con Nivel 1 BO fijo)
     optuna_summary = {"best_trial": 0, "params": dict(E3A_BASE_PARAMS), "top_k_diverse": [], "consensus_hp": None}
     if args.mode in ("all", "optuna"):
-        optuna_summary = run_optuna_bo(args, optuna, all_cols, args.cache_dir, fuente_corr, clases_eval, excluidos)
+        optuna_summary = run_optuna_bo(args, optuna, all_cols, cache_dir_bo, fuente_corr, clases_eval, excluidos)
         sync_out_gs(args.out_dir, args.sync_gs)
     else:
         best_json = args.out_dir / "optuna_e3a_best.json"
         if best_json.exists():
             optuna_summary = json.loads(best_json.read_text(encoding="utf-8"))
 
+    # 4) Etapa 3: Gate anti-Winner's Curse (<= agosto: 201907-201908, 3 semillas frescas) + Etapa 4: 10 semillas
     if args.mode in ("all", "confirm10s"):
         gate_json = args.out_dir / "gate_2019_holdout.json"
         if args.mode == "confirm10s" and gate_json.exists():
             gd = json.loads(gate_json.read_text(encoding="utf-8"))
             winner_name, winner_hp = gd["winner"], gd["winner_params"]
         else:
-            winner_name, winner_hp = gate_holdout_2019(args, optuna_summary, all_cols, args.cache_dir, fuente_corr, clases_eval, excluidos)
+            winner_name, winner_hp = gate_holdout_2019(args, optuna_summary, all_cols, cache_dir_bo, fuente_corr, clases_eval, excluidos)
             sync_out_gs(args.out_dir, args.sync_gs)
         run_10_seed_confirmation(
-            args, winner_name, winner_hp, base_cols, all_cols, args.cache_dir,
+            args, winner_name, winner_hp, base_cols, all_cols, args.cache_dir, cache_dir_bo,
             fuente_corr, clases_eval, excluidos, ultimo_mes,
         )
         sync_out_gs(args.out_dir, args.sync_gs)
 
-    if not args.keep_cache and args.cache_dir.exists():
-        shutil.rmtree(args.cache_dir, ignore_errors=True)
-        print("Cache Feather temporal limpiado.", flush=True)
+    if not args.keep_cache:
+        for d in (args.cache_dir, cache_dir_bo):
+            if d.exists():
+                shutil.rmtree(d, ignore_errors=True)
+        print("Caches Feather temporales limpiados.", flush=True)
 
     print(f"\n=== COMPLETADO EN {(time.time()-t0)/60:.1f} MIN ===", flush=True)
 

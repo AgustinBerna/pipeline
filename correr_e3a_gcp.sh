@@ -13,10 +13,19 @@ set -euo pipefail
 #   DATASET=~/datasets/mi_archivo.parquet INPUTS_DIR=~/datasets/inputs ./correr_e3a_gcp.sh
 # ==============================================================================
 
+TRIALS_N1="${TRIALS_N1:-50}"
 TRIALS="${TRIALS:-100}"
 N_SEMILLAS="${N_SEMILLAS:-10}"
-HILOS="${HILOS:-$(nproc)}"
+# Evita contención libgomp en VMs con hyperthreading: usa cores físicos - 1 (ej. 5 en VM de 12 vCPUs / 6 cores)
+PHYS_CORES="$(lscpu 2>/dev/null | awk -F: '/Core\(s\) per socket/{c=$2} /Socket\(s\)/{s=$2} END{if(c*s>0) print c*s; else print 4}' | tr -d ' ')"
+DEFAULT_HILOS="$(( PHYS_CORES > 2 ? PHYS_CORES - 1 : PHYS_CORES ))"
+HILOS="${HILOS:-$DEFAULT_HILOS}"
 MODE="${MODE:-all}"
+
+export OMP_WAIT_POLICY="${OMP_WAIT_POLICY:-PASSIVE}"
+export GOMP_SPINCOUNT="${GOMP_SPINCOUNT:-0}"
+export OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-1}"
+export MKL_NUM_THREADS="${MKL_NUM_THREADS:-1}"
 
 REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 cd "$REPO"
@@ -104,6 +113,7 @@ fi
 "$PY" -u "$REPO/bo_e3a_extratrees.py" \
   --dataset "$DATASET" \
   "${EXTRA_ARGS[@]}" \
+  --trials-n1 "$TRIALS_N1" \
   --trials "$TRIALS" \
   --n-semillas "$N_SEMILLAS" \
   --hilos "$HILOS" \
