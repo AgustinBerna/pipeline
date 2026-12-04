@@ -35,7 +35,7 @@ from sklearn.metrics import roc_auc_score
 import config as cfg
 from src import calidad, datos, features, modelos, monitoreo, stacking
 
-MESES_OPTUNA = (201907, 201908)
+MESES_OPTUNA = (201908,)
 MESES_HOLDOUT_19 = (201909, 201910)
 MESES_EVAL_2019 = (201910, 201911, 201912)
 MESES_EVAL_2020 = (202001, 202002, 202003, 202004, 202005, 202006)
@@ -534,7 +534,7 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
     sampler = optuna.samplers.TPESampler(seed=42, n_startup_trials=15)
     pruner = optuna.pruners.MedianPruner(n_startup_trials=15, n_warmup_steps=0)
     study = optuna.create_study(
-        study_name="e3a_extratrees_2019_opt1",
+        study_name="e3a_extratrees_201908",
         direction="maximize",
         storage=args.storage,
         load_if_exists=True,
@@ -598,26 +598,31 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
         )
         for step_i, m in enumerate(MESES_OPTUNA):
             ps_m = []
-            for s in SEMILLAS_OPTUNA:
+            _, y2, _ = gt_opt[m]
+            for s_idx, s in enumerate(SEMILLAS_OPTUNA):
                 dtr, b2_np, age_np = opt_ds[(m, s)]
                 w = np.where(b2_np, (decay_v ** age_np) * pb2_v, decay_v ** age_np).astype("float32")
                 dtr.set_weight(w)
                 bst = lgb.train({**base_lgb, "seed": s}, dtr, num_boost_round=rondas_v)
-                ps_m.append(modelos.corregir_probabilidad(bst.predict(opt_te[m]), FRAC_CONT_E3A))
+                p_s = modelos.corregir_probabilidad(bst.predict(opt_te[m]), FRAC_CONT_E3A)
+                ps_m.append(p_s)
                 del bst
+                if len(MESES_OPTUNA) == 1 and s_idx == 0:
+                    g_sm_s0, _, _ = gan_suavizada(y2, p_s)
+                    trial.report(g_sm_s0, step=0)
+                    if not trial.user_attrs.get("baseline") and trial.should_prune():
+                        print(f"  [Trial {trial.number:02d}] PRUNED en seed {s} ({time.time()-tt:4.0f}s) | sm_s1={g_sm_s0:.2f}M", flush=True)
+                        raise optuna.TrialPruned()
             p_ens = np.mean(ps_m, axis=0)
-            _, y2, _ = gt_opt[m]
             g_sm, g_opt, _ = gan_suavizada(y2, p_ens)
             sm_vals.append(g_sm)
             opt_vals.append(g_opt)
             auc_vals.append(float(roc_auc_score(y2, p_ens)))
-            if trial.number == 0:
-                print(f"    [Trial 00 | {m} listo en {time.time()-tt:.0f}s | sm={g_sm:.2f}M]", flush=True)
-
-            trial.report(float(np.mean(sm_vals)), step=step_i)
-            if not trial.user_attrs.get("baseline") and step_i == 0 and trial.should_prune():
-                print(f"  [Trial {trial.number:02d}] PRUNED en 201907 ({time.time()-tt:4.0f}s) | sm_201907={sm_vals[0]:.2f}M", flush=True)
-                raise optuna.TrialPruned()
+            if len(MESES_OPTUNA) > 1:
+                trial.report(float(np.mean(sm_vals)), step=step_i)
+                if not trial.user_attrs.get("baseline") and step_i == 0 and trial.should_prune():
+                    print(f"  [Trial {trial.number:02d}] PRUNED en {m} ({time.time()-tt:4.0f}s) | sm={sm_vals[0]:.2f}M", flush=True)
+                    raise optuna.TrialPruned()
 
         score = float(np.sum(sm_vals))
         trial.set_user_attr("sum_opt", float(np.sum(opt_vals)))
@@ -688,16 +693,16 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
 
     out_best = {
         "best_trial": best.number,
-        "best_value_sm_201907_08": best.value,
-        "sum_opt_201907_08": best.user_attrs.get("sum_opt"),
-        "mean_auc_b2_201907_08": best.user_attrs.get("mean_auc_b2"),
+        "best_value_sm_201908": best.value,
+        "sum_opt_201908": best.user_attrs.get("sum_opt"),
+        "mean_auc_b2_201908": best.user_attrs.get("mean_auc_b2"),
         "params": best_hp,
         "top_k_diverse": top_diverse,
         "consensus_hp": consensus_hp,
     }
     (args.out_dir / "optuna_e3a_best.json").write_text(json.dumps(out_best, indent=2) + "\n", encoding="utf-8")
     print(
-        f"\n  >>> MEJOR OPTUNA: Trial #{best.number} | SUM_SM(201907-08)={best.value:.2f}M | "
+        f"\n  >>> MEJOR OPTUNA: Trial #{best.number} | SM(201908)={best.value:.2f}M | "
         f"Top-{len(top_diverse)} diversos + consenso seleccionados para Gate anti-Winner's Curse.",
         flush=True,
     )
