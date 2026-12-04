@@ -35,12 +35,12 @@ from sklearn.metrics import roc_auc_score
 import config as cfg
 from src import calidad, datos, features, modelos, monitoreo, stacking
 
-MESES_OPTUNA = (201907, 201908, 201909, 201910)
-MESES_HOLDOUT_19 = (201911, 201912)
+MESES_OPTUNA = (201907, 201908)
+MESES_HOLDOUT_19 = (201909, 201910)
 MESES_EVAL_2019 = (201910, 201911, 201912)
 MESES_EVAL_2020 = (202001, 202002, 202003, 202004, 202005, 202006)
 N_MAP = {
-    201910: 4833, 201911: 4900, 201912: 4501,
+    201909: 4600, 201910: 4833, 201911: 4900, 201912: 4501,
     202001: 4689, 202002: 4796, 202003: 4100, 202004: 3346, 202005: 3001, 202006: 3433,
 }
 SEMILLAS_OPTUNA = (101, 202)
@@ -483,9 +483,9 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
         gt_opt[m] = (ids_m, y2, y1)
 
     sampler = optuna.samplers.TPESampler(seed=42, n_startup_trials=15)
-    pruner = optuna.pruners.MedianPruner(n_startup_trials=15, n_warmup_steps=1)
+    pruner = optuna.pruners.MedianPruner(n_startup_trials=15, n_warmup_steps=0)
     study = optuna.create_study(
-        study_name="e3a_extratrees_2019_v2",
+        study_name="e3a_extratrees_2019_opt1",
         direction="maximize",
         storage=args.storage,
         load_if_exists=True,
@@ -540,8 +540,8 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
             auc_vals.append(float(roc_auc_score(y2, p_ens)))
 
             trial.report(float(np.mean(sm_vals)), step=step_i)
-            if not trial.user_attrs.get("baseline") and step_i in (1, 2) and trial.should_prune():
-                print(f"  [Trial {trial.number:02d}] PRUNED en step {step_i} ({time.time()-tt:4.0f}s) | mean_sm={np.mean(sm_vals):.2f}M", flush=True)
+            if not trial.user_attrs.get("baseline") and step_i == 0 and trial.should_prune():
+                print(f"  [Trial {trial.number:02d}] PRUNED en 201907 ({time.time()-tt:4.0f}s) | sm_201907={sm_vals[0]:.2f}M", flush=True)
                 raise optuna.TrialPruned()
 
         score = float(np.sum(sm_vals))
@@ -613,16 +613,16 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
 
     out_best = {
         "best_trial": best.number,
-        "best_value_sm_201907_10": best.value,
-        "sum_opt_201907_10": best.user_attrs.get("sum_opt"),
-        "mean_auc_b2_201907_10": best.user_attrs.get("mean_auc_b2"),
+        "best_value_sm_201907_08": best.value,
+        "sum_opt_201907_08": best.user_attrs.get("sum_opt"),
+        "mean_auc_b2_201907_08": best.user_attrs.get("mean_auc_b2"),
         "params": best_hp,
         "top_k_diverse": top_diverse,
         "consensus_hp": consensus_hp,
     }
     (args.out_dir / "optuna_e3a_best.json").write_text(json.dumps(out_best, indent=2) + "\n", encoding="utf-8")
     print(
-        f"\n  >>> MEJOR OPTUNA: Trial #{best.number} | SUM_SM(201907-10)={best.value:.2f}M | "
+        f"\n  >>> MEJOR OPTUNA: Trial #{best.number} | SUM_SM(201907-08)={best.value:.2f}M | "
         f"Top-{len(top_diverse)} diversos + consenso seleccionados para Gate anti-Winner's Curse.",
         flush=True,
     )
@@ -675,7 +675,7 @@ def gate_holdout_2019(args, optuna_summary: dict, all_cols, cache_dir, fuente_co
         rows.append(rec)
         scores[label] = {**rec, "hp": hp}
         print(
-            f"  Holdout 201911-12 | {label:20s}: Gan_sm={g_sm:7.2f}M | Gan_N={g_n:7.2f}M | "
+            f"  Holdout 201909-10 | {label:20s}: Gan_sm={g_sm:7.2f}M | Gan_N={g_n:7.2f}M | "
             f"Opt={g_opt:7.2f}M | AUC={np.mean(aucs):.4f}",
             flush=True,
         )
