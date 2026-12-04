@@ -35,10 +35,10 @@ from sklearn.metrics import roc_auc_score
 import config as cfg
 from src import calidad, datos, features, modelos, monitoreo, stacking
 
-VAL_MESES_N1 = (201904, 201905, 201906)   # Optuna Nivel 1 estrictamente <= junio 2019
+VAL_MESES_N1 = (201908,)                  # Optuna Nivel 1: entrena <= junio (GAP=2), valida en agosto con AUC
 RAMAS_N1 = {"rama_6m": (6, 0.25, 7), "rama_3m": (3, 0.40, 19)}
-MESES_OPTUNA = (201908,)                  # Optuna Nivel 2 estrictamente en agosto 2019
-MESES_HOLDOUT_19 = (201907, 201908)       # Gate anti-Winner's Curse <= agosto 2019 (3 semillas frescas)
+MESES_OPTUNA = (201908,)                  # Optuna Nivel 2: entrena <= junio (GAP=2), valida en agosto con AUC
+MESES_HOLDOUT_19 = (201908,)              # Gate anti-Winner's Curse en agosto con 3 semillas frescas [303,404,505]
 MESES_EVAL_2019 = (201910, 201911, 201912)
 MESES_EVAL_2020 = (202001, 202002, 202003, 202004, 202005, 202006)
 N_MAP = {
@@ -494,7 +494,7 @@ def _propuesta_n1(trial, rama: int, base: dict) -> dict:
 
 def run_bo_nivel1(args, optuna, fuente_corr, clases_eval, spec, excluidos):
     print("\n" + "=" * 95, flush=True)
-    print(f"ETAPA 1A: OPTUNA BO NIVEL 1 ({args.trials_n1} trials x 2 ramas, SOLO <= junio {VAL_MESES_N1}, hilos={args.hilos})", flush=True)
+    print(f"ETAPA 1A: OPTUNA BO NIVEL 1 ({args.trials_n1} trials x 2 ramas, train <= junio, val en {VAL_MESES_N1} con AUC, hilos={args.hilos})", flush=True)
     print("=" * 95, flush=True)
 
     if args.storage.startswith("sqlite:///"):
@@ -509,8 +509,8 @@ def run_bo_nivel1(args, optuna, fuente_corr, clases_eval, spec, excluidos):
 
     meses_foto = [m for m in datos.rango_meses(201901, max(VAL_MESES_N1)) if m in fuente_corr]
     fotos = {m: stacking._foto_estatica(fuente_corr[m], spec) for m in meses_foto}
-    # Clases estrictamente causales conocidas hasta 201908 (BAJA+2 de 201906 se conoce en 201908)
-    clases_n1 = datos.calcular_clase_ternaria(fuente_corr, hasta_mes=201908)
+    # Clases estrictamente causales: train <= junio (201906), target BAJA+2 de 201908 conocido en 201910
+    clases_n1 = datos.calcular_clase_ternaria(fuente_corr, hasta_mes=datos.mes_menos(max(VAL_MESES_N1), -cfg.GAP_CLASE))
 
     resultados = {}
     tablas = []
@@ -518,7 +518,7 @@ def run_bo_nivel1(args, optuna, fuente_corr, clases_eval, spec, excluidos):
         base = stacking.configuracion_n1(rama)
         base_fast = {**base, "params": {**base["params"], "force_col_wise": True}}
         study = optuna.create_study(
-            study_name=f"e3a_n1_{nombre}_hasta_jun",
+            study_name=f"e3a_n1_{nombre}_ago_auc",
             storage=args.storage,
             load_if_exists=True,
             direction="maximize",
@@ -715,7 +715,7 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
     sampler = optuna.samplers.TPESampler(seed=42, n_startup_trials=15)
     pruner = optuna.pruners.MedianPruner(n_startup_trials=15, n_warmup_steps=0)
     study = optuna.create_study(
-        study_name="e3a_extratrees_201908_1s",
+        study_name="e3a_n2_201908_auc_1s",
         direction="maximize",
         storage=args.storage,
         load_if_exists=True,
@@ -805,19 +805,20 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
                     print(f"  [Trial {trial.number:02d}] PRUNED en {m} ({time.time()-tt:4.0f}s) | sm={sm_vals[0]:.2f}M", flush=True)
                     raise optuna.TrialPruned()
 
-        score = float(np.sum(sm_vals))
+        score_auc = float(np.mean(auc_vals))
+        trial.set_user_attr("sum_sm", float(np.sum(sm_vals)))
         trial.set_user_attr("sum_opt", float(np.sum(opt_vals)))
-        trial.set_user_attr("mean_auc_b2", float(np.mean(auc_vals)))
+        trial.set_user_attr("mean_auc_b2", score_auc)
         trial.set_user_attr("sec", round(time.time() - tt, 1))
         print(
-            f"  [Trial {trial.number:02d}] ({time.time()-tt:4.0f}s) | SUM_SM={score:7.2f}M | "
-            f"SUM_OPT={sum(opt_vals):7.2f}M | AUC={np.mean(auc_vals):.4f} | "
+            f"  [Trial {trial.number:02d}] ({time.time()-tt:4.0f}s) | AUC_B2(201908)={score_auc:.5f} | "
+            f"SM={sum(sm_vals):6.2f}M | OPT={sum(opt_vals):6.2f}M | "
             f"leaves={hp['num_leaves']} d={hp['max_depth']} minL={hp['min_data_in_leaf']} "
             f"ff={hp['feature_fraction']:.2f} l2={hp['lambda_l2']:.1f} lr={hp['learning_rate']:.4f} r={hp['rondas']} pb2={hp['peso_b2']:.2f}",
             flush=True,
         )
         study.trials_dataframe().to_csv(trials_csv, index=False)
-        return score
+        return score_auc
 
     faltan = max(0, args.trials - len(completos))
     if faltan > 0:
@@ -874,16 +875,16 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
 
     out_best = {
         "best_trial": best.number,
-        "best_value_sm_201908": best.value,
+        "best_auc_b2_201908": best.value,
+        "sum_sm_201908": best.user_attrs.get("sum_sm"),
         "sum_opt_201908": best.user_attrs.get("sum_opt"),
-        "mean_auc_b2_201908": best.user_attrs.get("mean_auc_b2"),
         "params": best_hp,
         "top_k_diverse": top_diverse,
         "consensus_hp": consensus_hp,
     }
     (args.out_dir / "optuna_e3a_best.json").write_text(json.dumps(out_best, indent=2) + "\n", encoding="utf-8")
     print(
-        f"\n  >>> MEJOR OPTUNA: Trial #{best.number} | SM(201908)={best.value:.2f}M | "
+        f"\n  >>> MEJOR OPTUNA NIVEL 2: Trial #{best.number} | AUC_B2(201908)={best.value:.5f} | "
         f"Top-{len(top_diverse)} diversos + consenso seleccionados para Gate anti-Winner's Curse.",
         flush=True,
     )
@@ -939,20 +940,20 @@ def gate_holdout_2019(args, optuna_summary: dict, all_cols, cache_dir, fuente_co
         rows.append(rec)
         scores[label] = {**rec, "hp": hp}
         print(
-            f"  Holdout 201907-08 | {label:20s}: Gan_sm={g_sm:7.2f}M | Gan_N={g_n:7.2f}M | "
-            f"Opt={g_opt:7.2f}M | AUC={np.mean(aucs):.4f}",
+            f"  Gate 201908 (3s frescas) | {label:20s}: AUC_B2={np.mean(aucs):.5f} | "
+            f"Gan_sm={g_sm:6.2f}M | Gan_N={g_n:6.2f}M | Opt={g_opt:6.2f}M",
             flush=True,
         )
 
-    pd.DataFrame(rows).sort_values("holdout_gan_sm", ascending=False).to_csv(
+    pd.DataFrame(rows).sort_values("holdout_auc_b2", ascending=False).to_csv(
         args.out_dir / "gate_2019_finalists.csv", index=False
     )
 
-    # Regla conservadora anti-overfit: gana el mejor en holdout_gan_sm;
-    # solo destrona a E3A_base si lo supera por al menos +0.5M en holdout_gan_sm (parsimonia).
-    base_sm = scores["E3A_base"]["holdout_gan_sm"]
-    best_cand = max(scores.values(), key=lambda d: (d["holdout_gan_sm"], d["holdout_auc_b2"]))
-    if best_cand["candidate"] != "E3A_base" and best_cand["holdout_gan_sm"] >= base_sm + 0.5:
+    # Regla conservadora anti-Winner's Curse: evalúa los 7 finalistas en 201908 con 3 semillas frescas;
+    # solo destrona a E3A_base si lo supera por al menos +0.0003 en AUC_B2 (parsimonia).
+    base_auc = scores["E3A_base"]["holdout_auc_b2"]
+    best_cand = max(scores.values(), key=lambda d: (d["holdout_auc_b2"], d["holdout_gan_sm"]))
+    if best_cand["candidate"] != "E3A_base" and best_cand["holdout_auc_b2"] >= base_auc + 0.0003:
         winner_name = best_cand["candidate"]
         winner_hp = best_cand["hp"]
     else:
@@ -961,7 +962,7 @@ def gate_holdout_2019(args, optuna_summary: dict, all_cols, cache_dir, fuente_co
 
     print(
         f"  >>> GANADOR ANTI-WINNER'S CURSE PROMOVIDO A 10 SEMILLAS: {winner_name} "
-        f"(holdout_gan_sm={scores[winner_name]['holdout_gan_sm']:.2f}M vs base={base_sm:.2f}M)",
+        f"(AUC_B2={scores[winner_name]['holdout_auc_b2']:.5f} vs base={base_auc:.5f})",
         flush=True,
     )
     (args.out_dir / "gate_2019_holdout.json").write_text(
