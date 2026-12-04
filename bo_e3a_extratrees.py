@@ -313,6 +313,7 @@ def train_predict_month(
     lgb_params = dict(
         objective="binary",
         extra_trees=extra_trees,
+        force_col_wise=True,
         learning_rate=float(hp["learning_rate"]),
         num_leaves=int(hp["num_leaves"]),
         max_depth=int(hp["max_depth"]),
@@ -475,12 +476,60 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
         publicar = None
 
     gt_opt = {}
+    opt_ds = {}
+    opt_te = {}
+    t_pre = time.time()
+    print("  Pre-construyendo Datasets LightGBM en RAM para Optuna (una sola vez para los 100 trials)...", flush=True)
     for m in MESES_OPTUNA:
-        ids_m, _ = load_feather(cache_dir, m, cols=[])
+        ids_m, X_te_m = load_feather(cache_dir, m, cols=all_cols)
         c_m = clases_eval[m].reindex(ids_m)
         y2 = (c_m == "BAJA+2").to_numpy(dtype=bool)
         y1 = (c_m == "BAJA+1").to_numpy(dtype=bool)
         gt_opt[m] = (ids_m, y2, y1)
+        opt_te[m] = X_te_m.to_numpy(dtype="float32", copy=True)
+        del X_te_m
+
+        clases_t = datos.calcular_clase_ternaria(fuente_corr, hasta_mes=m)
+        lim = datos.mes_menos(m, cfg.GAP_CLASE)
+        disp = [
+            mt for mt in sorted(fuente_corr)
+            if mt <= lim and mt not in excluidos and mt in clases_t and clases_t[mt].notna().any()
+            and (cache_dir / f"{mt}.feather").exists()
+        ]
+        meses_tr = disp[-cfg.VENTANA_LARGA:]
+        assert meses_tr and all(datos.mes_menos(k, -cfg.GAP_CLASE) <= m for k in meses_tr)
+
+        for s in SEMILLAS_OPTUNA:
+            rng = np.random.default_rng(s)
+            Xs, ys, b2s, ages = [], [], [], []
+            for i, mt in enumerate(meses_tr):
+                ids_mt, Xmt = load_feather(cache_dir, mt, cols=all_cols)
+                c_ser = clases_t[mt].reindex(ids_mt)
+                ok = c_ser.notna().to_numpy(dtype=bool, copy=True)
+                is_b2 = (c_ser == "BAJA+2").to_numpy(dtype=bool, copy=True)
+                is_b1 = (c_ser == "BAJA+1").to_numpy(dtype=bool, copy=True)
+                y = (is_b1 | is_b2).astype("int8")
+                keep = ok & ((y == 1) | (rng.random(len(y)) < FRAC_CONT_E3A))
+                idx_k = np.where(keep)[0]
+                Xs.append(Xmt.iloc[idx_k].to_numpy(dtype="float32"))
+                ys.append(y[keep])
+                b2s.append(is_b2[keep])
+                ages.append(np.full(len(idx_k), len(meses_tr) - 1 - i, dtype="float32"))
+                del Xmt
+            Xtr_np = np.concatenate(Xs, axis=0)
+            ytr_np = np.concatenate(ys)
+            b2_np = np.concatenate(b2s)
+            age_np = np.concatenate(ages)
+            del Xs, ys, b2s, ages
+            dtr = lgb.Dataset(
+                Xtr_np, label=ytr_np,
+                params={"max_bin": 255, "num_threads": args.hilos, "force_col_wise": True, "verbosity": -1},
+                free_raw_data=False,
+            ).construct()
+            opt_ds[(m, s)] = (dtr, b2_np, age_np)
+            del Xtr_np
+            gc.collect()
+    print(f"  Datasets Optuna pre-construidos en RAM en {time.time()-t_pre:.1f}s ({len(opt_ds)} datasets).", flush=True)
 
     sampler = optuna.samplers.TPESampler(seed=42, n_startup_trials=15)
     pruner = optuna.pruners.MedianPruner(n_startup_trials=15, n_warmup_steps=0)
@@ -527,17 +576,43 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
         trial.set_user_attr("hp", hp)
 
         sm_vals, opt_vals, auc_vals = [], [], []
+        decay_v = float(hp["decay"])
+        pb2_v = float(hp["peso_b2"])
+        rondas_v = int(hp["rondas"])
+        base_lgb = dict(
+            objective="binary",
+            extra_trees=True,
+            force_col_wise=True,
+            learning_rate=float(hp["learning_rate"]),
+            num_leaves=int(hp["num_leaves"]),
+            max_depth=int(hp["max_depth"]),
+            min_data_in_leaf=int(hp["min_data_in_leaf"]),
+            min_gain_to_split=float(hp["min_gain_to_split"]),
+            feature_fraction=float(hp["feature_fraction"]),
+            bagging_fraction=float(hp["bagging_fraction"]),
+            bagging_freq=1,
+            lambda_l1=float(hp["lambda_l1"]),
+            lambda_l2=float(hp["lambda_l2"]),
+            num_threads=args.hilos,
+            verbosity=-1,
+        )
         for step_i, m in enumerate(MESES_OPTUNA):
-            _, p_dict, _ = train_predict_month(
-                m, hp, SEMILLAS_OPTUNA, all_cols, FRAC_CONT_E3A, True,
-                args.hilos, cache_dir, fuente_corr, excluidos, save_prefix=None,
-            )
-            p_ens = np.mean([p_dict[s] for s in SEMILLAS_OPTUNA], axis=0)
+            ps_m = []
+            for s in SEMILLAS_OPTUNA:
+                dtr, b2_np, age_np = opt_ds[(m, s)]
+                w = np.where(b2_np, (decay_v ** age_np) * pb2_v, decay_v ** age_np).astype("float32")
+                dtr.set_weight(w)
+                bst = lgb.train({**base_lgb, "seed": s}, dtr, num_boost_round=rondas_v)
+                ps_m.append(modelos.corregir_probabilidad(bst.predict(opt_te[m]), FRAC_CONT_E3A))
+                del bst
+            p_ens = np.mean(ps_m, axis=0)
             _, y2, _ = gt_opt[m]
             g_sm, g_opt, _ = gan_suavizada(y2, p_ens)
             sm_vals.append(g_sm)
             opt_vals.append(g_opt)
             auc_vals.append(float(roc_auc_score(y2, p_ens)))
+            if trial.number == 0:
+                print(f"    [Trial 00 | {m} listo en {time.time()-tt:.0f}s | sm={g_sm:.2f}M]", flush=True)
 
             trial.report(float(np.mean(sm_vals)), step=step_i)
             if not trial.user_attrs.get("baseline") and step_i == 0 and trial.should_prune():
@@ -626,6 +701,9 @@ def run_optuna_bo(args, optuna, all_cols, cache_dir, fuente_corr, clases_eval, e
         f"Top-{len(top_diverse)} diversos + consenso seleccionados para Gate anti-Winner's Curse.",
         flush=True,
     )
+    opt_ds.clear()
+    opt_te.clear()
+    gc.collect()
     return out_best
 
 
