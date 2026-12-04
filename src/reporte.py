@@ -1,13 +1,17 @@
-"""Dashboard local, sin dependencias web y sin datos personales en el HTML."""
+"""Dashboard local, sin dependencias web y sin identificadores de clientes en el HTML."""
+from collections import Counter
+import csv as csv_io
 import datetime
 import json
 import math
+import re
 from pathlib import Path
 import pandas as pd
 import config as cfg
 from src.monitoreo import FR_GRID
 from src.operacion import escribir_atomico
 from src.alertas import catalogo_alertas, preparar_alertas
+from src.datos import mes_menos
 
 
 def _seguro(obj):
@@ -18,6 +22,184 @@ def _seguro(obj):
     if isinstance(obj, float) and not math.isfinite(obj):
         return None
     return obj
+
+
+def _lectura_observada(texto, variable):
+    if not texto:
+        return "Sin detalle disponible"
+    medicion = texto.partition(": ")[2]
+    if medicion == "sin dato":
+        return "Sin dato para esa medición"
+    temporales = (
+        ("respecto del mes anterior", "vs. su mes anterior"),
+        ("respecto de hace 2 meses", "vs. su dato de hace dos meses"),
+        ("respecto de hace 3 meses", "vs. su dato de hace tres meses"),
+    )
+    for referencia, etiqueta in temporales:
+        if medicion.endswith(referencia):
+            if medicion.startswith("bajó "):
+                return f"Bajó {etiqueta}"
+            if medicion.startswith("subió "):
+                return f"Subió {etiqueta}"
+            if medicion.startswith("sin cambio"):
+                return f"Sin cambio {etiqueta}"
+    ratio = re.fullmatch(r"(-?[0-9.]+) veces su promedio de cuatro meses", medicion)
+    if ratio:
+        if variable == "cproductos":
+            valor = float(ratio.group(1))
+            if valor < 1:
+                return "Menos productos que su promedio de cuatro meses"
+            if valor > 1:
+                return "Más productos que su promedio de cuatro meses"
+            return "Misma cantidad que su promedio de cuatro meses"
+        return "Relación con su propio promedio de cuatro meses"
+    if medicion.endswith(" en el mes"):
+        return "Valor del mes, sin comparación explícita"
+    return "Otra medida derivada, sin dirección resumida"
+
+
+def _resumen_observado(serie):
+    validos = serie.replace([float("inf"), -float("inf")], float("nan")).dropna()
+    if validos.empty:
+        return dict(n=0)
+    cuartiles = validos.quantile([.25, .5, .75])
+    positivos = validos[validos > 0]
+    return dict(n=int(validos.size), p25=float(cuartiles.loc[.25]),
+                mediana=float(cuartiles.loc[.5]), p75=float(cuartiles.loc[.75]),
+                pct_cero=float(100 * validos.eq(0).mean()),
+                pct_positivo=float(100 * validos.gt(0).mean()),
+                mediana_positivos=float(positivos.median()) if not positivos.empty else None)
+
+
+def _comparar_con_fuera_de_cupo(mes, ruta, fechas, meses_score):
+    from pyarrow.parquet import ParquetFile
+
+    historia = cfg.ESTADO_DIR / "historia"
+    actual = historia / f"{mes}.parquet"
+    anterior = historia / f"{mes_menos(mes, 1)}.parquet"
+    if not actual.is_file():
+        return {}, []
+    campos = [cfg.ID_COL, "enviar", "rank_riesgo", "perfil_marketing",
+              "motivo_riesgo_1", "motivo_riesgo_2"]
+    campana = pd.read_csv(ruta, usecols=campos, dtype={
+        campo: "string" for campo in campos[3:]
+    }).set_index(cfg.ID_COL)
+    seleccionados = campana.loc[campana["enviar"].eq(1)].dropna(subset=["perfil_marketing"])
+    variables = set(seleccionados["motivo_riesgo_1"].dropna()) | set(seleccionados["motivo_riesgo_2"].dropna())
+    presentes = set(ParquetFile(actual).schema_arrow.names)
+    columnas = sorted((variables & presentes) - set(fechas) - {cfg.ID_COL, cfg.MES_COL})
+    foto = pd.read_parquet(actual, columns=[cfg.ID_COL, *columnas]).set_index(cfg.ID_COL)
+    niveles = foto.reindex(campana.index)
+    prev = None
+    if anterior.is_file():
+        disponibles = set(ParquetFile(anterior).schema_arrow.names)
+        previas = [col for col in columnas if col in disponibles]
+        if previas:
+            prev = pd.read_parquet(anterior, columns=[cfg.ID_COL, *previas]).set_index(cfg.ID_COL)
+            prev = prev.reindex(campana.index)
+    fuera = campana["enviar"].eq(0)
+    dentro = campana["enviar"].eq(1)
+    resultado = {}
+    contextos = {}
+    for variable in columnas:
+        elegidos = dentro & campana["motivo_riesgo_1"].eq(variable).fillna(False)
+        actual_num = pd.to_numeric(niveles[variable], errors="coerce").replace(
+            [float("inf"), -float("inf")], float("nan")
+        )
+        validos = actual_num.dropna()
+        if not validos.empty:
+            contextos[variable] = (
+                actual_num, validos.rank(pct=True).mul(100),
+                validos.value_counts(normalize=True).mul(100),
+            )
+        medidas = [("Valor del mes", actual_num)]
+        if prev is not None and variable in prev:
+            medidas.append(("Cambio vs. el mes anterior",
+                            actual_num - pd.to_numeric(prev[variable], errors="coerce")))
+        resultado[variable] = [
+            dict(medida=medida, elegidos=_resumen_observado(serie[elegidos]),
+                 fuera=_resumen_observado(serie[fuera]))
+            for medida, serie in medidas
+        ]
+    scores_por_mes = []
+    for mes_score in meses_score:
+        csv_mes = cfg.OUTPUT_DIR / f"churn_{mes_score}.csv"
+        if not csv_mes.is_file():
+            scores_por_mes.append(pd.Series(index=seleccionados.index, dtype=float))
+            continue
+        score = pd.read_csv(csv_mes, usecols=[cfg.ID_COL, "probabilidad"]).set_index(cfg.ID_COL)
+        scores_por_mes.append(score["probabilidad"].reindex(seleccionados.index))
+    scores = pd.concat(scores_por_mes, axis=1)
+    fichas = []
+    for id_cliente, fila in seleccionados.iterrows():
+        motivos = []
+        textos = fila["perfil_marketing"].split(" · ", 1)
+        for variable, texto in zip([fila["motivo_riesgo_1"], fila["motivo_riesgo_2"]], textos):
+            if pd.isna(variable):
+                continue
+            medicion = texto.partition(": ")[2]
+            lectura = _lectura_observada(texto, variable)
+            if medicion.startswith(("bajó ", "subió ", "sin cambio respecto")):
+                lectura = medicion[:1].upper() + medicion[1:]
+            elif lectura in ("Otra medida derivada, sin dirección resumida",
+                             "Relación con su propio promedio de cuatro meses"):
+                lectura = "Su historial aportó al riesgo estimado"
+            elif lectura == "Valor del mes, sin comparación explícita":
+                lectura = "Su nivel del mes aportó al riesgo estimado"
+            contexto = None
+            if variable in contextos:
+                valores, percentiles, frecuencias = contextos[variable]
+                valor = valores.loc[id_cliente]
+                if pd.notna(valor):
+                    contexto = dict(p=round(float(percentiles.loc[id_cliente]), 1),
+                                    empate=round(float(frecuencias.loc[valor]), 1),
+                                    cero=bool(valor == 0))
+            motivos.append([variable, lectura, contexto])
+        if motivos:
+            serie = [float(valor) if math.isfinite(valor) else None for valor in scores.loc[id_cliente]]
+            fichas.append([int(fila["rank_riesgo"]), motivos, serie])
+    return resultado, sorted(fichas)
+
+
+def _perfiles_marketing(ruta):
+    if not ruta.is_file():
+        return None
+    grupos = {}
+    con_perfil = 0
+    contactos = 0
+    with ruta.open(encoding="utf-8-sig", newline="") as archivo:
+        filas = csv_io.DictReader(archivo)
+        necesarias = {"enviar", "perfil_marketing", "motivo_riesgo_1", "motivo_riesgo_2"}
+        if not necesarias.issubset(filas.fieldnames or []):
+            return None
+        for fila in filas:
+            if fila["enviar"] != "1":
+                continue
+            contactos += 1
+            perfil = fila["perfil_marketing"]
+            if not perfil:
+                continue
+            con_perfil += 1
+            principal = fila["motivo_riesgo_1"]
+            secundario = fila["motivo_riesgo_2"]
+            grupo = grupos.setdefault(principal, dict(contactos=0, secundarios=Counter(), lecturas=Counter(), lecturas_secundarias={}))
+            grupo["contactos"] += 1
+            grupo["secundarios"][secundario] += 1
+            primero, _, segundo = perfil.partition(" · ")
+            grupo["lecturas"][_lectura_observada(primero, principal)] += 1
+            if secundario:
+                lecturas = grupo["lecturas_secundarias"].setdefault(secundario, Counter())
+                lecturas[_lectura_observada(segundo, secundario)] += 1
+    resumen = []
+    for principal, grupo in sorted(grupos.items(), key=lambda par: (-par[1]["contactos"], par[0])):
+        secundarios = sorted(grupo["secundarios"].items(), key=lambda par: (-par[1], par[0]))
+        resumen.append(dict(motivo=principal, contactos=grupo["contactos"],
+                            secundarios=secundarios, lecturas=grupo["lecturas"].most_common(),
+                            lecturas_secundarias={
+                                motivo: lecturas.most_common(1)[0]
+                                for motivo, lecturas in grupo["lecturas_secundarias"].items()
+                            }))
+    return dict(contactos=contactos, con_perfil=con_perfil, grupos=resumen)
 
 
 def generar_reportes(historial, meses_excluidos, bundle=None):
@@ -39,7 +221,17 @@ def generar_reportes(historial, meses_excluidos, bundle=None):
     escribir_atomico(csv, lambda p: pd.DataFrame(filas, columns=list(filas[0]) if filas else ['mes','n_clientes','n_envios']).to_csv(p, index=False))
     eventos_path = cfg.ESTADO_DIR / 'eventos.json'
     eventos = json.loads(eventos_path.read_text()) if eventos_path.exists() else []
-    payload = _seguro(dict(historial=hist, eventos=eventos, excluidos=sorted(set(meses_excluidos)),
+    campana = cfg.OUTPUT_DIR / f'churn_{hist[-1]["mes"]}.csv' if hist else None
+    perfiles = _perfiles_marketing(campana) if campana else None
+    if perfiles and perfiles["grupos"]:
+        meses_score = [h["mes"] for h in hist]
+        perfiles["meses_score"] = meses_score
+        comparaciones, perfiles["fichas"] = _comparar_con_fuera_de_cupo(
+            hist[-1]["mes"], campana, bundle.get("spec", {}).get("fechas", []), meses_score,
+        )
+        for grupo in perfiles["grupos"]:
+            grupo["comparacion"] = comparaciones.get(grupo["motivo"], [])
+    payload = _seguro(dict(perfiles_marketing=perfiles, historial=hist, eventos=eventos, excluidos=sorted(set(meses_excluidos)),
                           generado=datetime.datetime.now().strftime('%Y-%m-%d %H:%M'),
                           fr_grid=FR_GRID.tolist(), train_inicial=bundle.get('train_inicial'),
                           causal_ok=bundle.get('causal_ok'), demo=bundle.get('demo', False),

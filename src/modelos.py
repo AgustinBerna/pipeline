@@ -91,6 +91,30 @@ def _caminos_por_hoja(arbol, grupos):
     return indices, valores
 
 
+def _texto_motivo(nombre, columna, valor):
+    etiquetas = {
+        "ctrx_quarter": "Transacciones del trimestre",
+        "mcuentas_saldo": "Saldo en cuentas",
+        "cliente_antiguedad": "Antigüedad del cliente",
+        "cproductos": "Cantidad de productos",
+        "mpayroll": "Acreditación de sueldo",
+    }
+    etiqueta = etiquetas.get(nombre, nombre)
+    if pd.isna(valor):
+        return f"{etiqueta} ({columna}): sin dato"
+    if columna in {f"{nombre}_delta1", f"{nombre}_delta2", f"{nombre}_delta3"}:
+        meses = int(columna[-1])
+        periodo = "respecto del mes anterior" if meses == 1 else f"respecto de hace {meses} meses"
+        cambio = "bajó" if valor < 0 else "subió" if valor > 0 else "sin cambio"
+        detalle = f" {abs(valor):.2f}" if valor else ""
+        return f"{etiqueta}: {cambio}{detalle} {periodo}"
+    if columna == f"cur_{nombre}_ratio_avg4":
+        return f"{etiqueta}: {valor:.2f} veces su promedio de cuatro meses"
+    if columna in {nombre, f"cur_{nombre}"}:
+        return f"{etiqueta}: {valor:.2f} en el mes"
+    return f"{etiqueta} ({columna}): {valor:.2f}"
+
+
 @dataclass
 class ModeloLGB:
     nombre: str
@@ -117,6 +141,7 @@ class ModeloLGB:
         codigos = {nombre: i for i, nombre in enumerate(nombres)}
         grupos = [codigos.get(_origen_directo(col, codigos)) for col in self.cols]
         resultado = pd.DataFrame(index=X.index)
+        resultado["perfil_marketing"] = None
         if X.empty or not nombres:
             for k in (1, 2):
                 resultado[f"motivo_riesgo_{k}"] = None
@@ -125,18 +150,28 @@ class ModeloLGB:
 
         alineado = alinear_columnas(X, self.cols)
         # La última columna absorbe posiciones de relleno de cada camino.
-        aportes = np.zeros((len(X), len(nombres) + 1))
+        aportes_columnas = np.zeros((len(X), len(self.cols) + 1))
+        columnas_por_grupo = [[] for _ in nombres]
+        for columna, grupo in enumerate(grupos):
+            if grupo is not None:
+                columnas_por_grupo[grupo].append(columna)
+        columnas_validas = [i if grupo is not None else None for i, grupo in enumerate(grupos)]
         filas = np.arange(len(X))
         for booster in self.boosters:
             hojas = np.asarray(booster.predict(alineado, pred_leaf=True, num_threads=cfg.NUM_HILOS)).reshape(len(X), -1)
             for i, arbol in enumerate(booster.dump_model()["tree_info"]):
-                indices, valores = _caminos_por_hoja(arbol["tree_structure"], grupos)
+                indices, valores = _caminos_por_hoja(arbol["tree_structure"], columnas_validas)
                 for posicion in range(indices.shape[1]):
                     ids = indices[hojas[:, i], posicion]
-                    aportes[filas, ids] += valores[hojas[:, i], posicion]
+                    aportes_columnas[filas, ids] += valores[hojas[:, i], posicion]
 
-        aportes = aportes[:, :-1] / len(self.boosters)
+        aportes = np.column_stack([
+            aportes_columnas[:, columnas].sum(axis=1)
+            for columnas in columnas_por_grupo
+        ]) / len(self.boosters)
         top = np.argsort(-aportes, axis=1, kind="stable")[:, :2]
+        perfiles = [[] for _ in filas]
+        valores_observados = alineado.to_numpy(copy=False)
         for i in range(2):
             if i >= top.shape[1]:
                 resultado[f"motivo_riesgo_{i+1}"] = None
@@ -147,6 +182,14 @@ class ModeloLGB:
                 valores > 0, np.asarray(nombres, dtype=object)[top[:, i]], None
             )
             resultado[f"aporte_riesgo_{i+1}"] = np.where(valores > 0, valores, np.nan)
+            for fila in filas[valores > 0]:
+                grupo = top[fila, i]
+                candidatas = columnas_por_grupo[grupo]
+                columna = candidatas[np.argmax(aportes_columnas[fila, candidatas])]
+                perfiles[fila].append(_texto_motivo(
+                    nombres[grupo], self.cols[columna], valores_observados[fila, columna]
+                ))
+        resultado["perfil_marketing"] = [" · ".join(partes) or None for partes in perfiles]
         return resultado
 
     def importancia_por_variable_base(self) -> dict[str, float]:

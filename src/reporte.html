@@ -9,6 +9,18 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 .pipeline-intro{max-width:940px}.pipeline-guide .banner{margin:14px 0 20px}.pipeline-key{display:flex;flex-wrap:wrap;gap:10px 22px;margin:8px 0 18px;font-size:12px;color:var(--muted)}.pipeline-key span{display:inline-flex;align-items:center;gap:7px}.pipeline-key i{display:inline-block;width:10px;height:10px;border-radius:3px}.pipeline-diagram{margin:12px 0 20px}.pipeline-mobile{display:none;list-style:none;padding:0;margin:20px 0}.pipeline-mobile li{position:relative;margin:0 0 26px;padding:16px;border:1px solid #b8d2d0;border-radius:10px;background:#f8fcfb}.pipeline-mobile li:not(:last-child):after{content:'↓';position:absolute;bottom:-25px;left:25px;color:var(--teal);font-size:20px}.pipeline-mobile h4{font-size:16px;line-height:1.4;margin:0 0 8px}.pipeline-mobile .step-number{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:25px;height:25px;margin-right:8px;border-radius:50%;background:var(--teal);color:white;font-size:13px}.pipeline-mobile p{font-size:13px;margin:6px 0}.pipeline-choice{padding:10px 12px;margin-top:12px;border-radius:6px;font-size:13px;background:#f0f4f6;border-left:3px solid #7e929b}.pipeline-choice.stop{background:#fff0f1;border-color:var(--danger)}.pipeline-choice.continue{background:#fff4df;border-color:#d29023}.pipeline-models{border-top:1px solid var(--line);padding-top:8px}.pipeline-models .terms p{font-size:13px}
 .m3-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--line)}.m3-btns{display:flex;flex-wrap:wrap;gap:6px}.m3-btn{font:600 13px/1.3 inherit;background:#f0f4f6;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}.m3-btn[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal)}.m3-btn:focus-visible{outline:3px solid #e6a037;outline-offset:2px}.m3-svg-wrap{overflow-x:auto;max-width:100%}.m3-svg-wrap svg{min-width:680px}.m3-stackbar{display:flex;height:18px;border-radius:6px;overflow:hidden;border:1px solid var(--line);margin:6px 0 14px}.m3-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.m3-item{border:1px solid var(--line);border-radius:9px;padding:12px;background:#fafcfc}.m3-item.highlight{border-color:var(--teal);background:#f2faf9}.m3-item-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:13px;margin-bottom:6px}.m3-swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}.m3-item p{font-size:12.5px;margin:4px 0;color:var(--muted)}.m3-item .m3-tag{font-family:ui-monospace,monospace;font-size:11.5px;color:var(--ink);font-weight:600}
 @media(max-width:980px){.pipeline-diagram{display:none}.pipeline-mobile{display:block}.pipeline-guide h3{font-size:17px}.m3-cards{grid-template-columns:1fr}}
+[data-segmentos-marketing]{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0}
+.segmento-marketing{display:grid;grid-template-rows:104px auto auto;justify-items:center;align-items:center;gap:4px;border:1px solid #d3dfe4;border-radius:10px;padding:8px;background:#fff;color:#132e3b;font:inherit;text-align:center;cursor:pointer}
+.segmento-marketing[aria-pressed=true]{background:#e6f3f1;border:2px solid #007c78;padding:7px}
+.segmento-marketing:focus-visible{outline:3px solid #007c78;outline-offset:2px}
+.segmento-marketing .burbuja{border-radius:50%;background:#007c78;opacity:.8}
+.segmento-marketing small{color:#526b78}
+.fichas-motivos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:12px 0}
+.ficha-motivo{padding:14px;border:1px solid #d3dfe4;border-radius:10px;background:#f8fcfb}
+.ficha-motivo h4{margin:0 0 7px;color:#006b65}.ficha-motivo p{margin:6px 0}
+.ficha-posicion{height:8px;background:#d3e8e5;border-radius:5px;position:relative;margin:10px 8px}
+.ficha-posicion span{position:absolute;top:50%;width:15px;height:15px;border-radius:50%;background:#007c78;transform:translate(-50%,-50%)}
+.ficha-controles{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ficha-controles input{width:90px}
 </style></head><body>
 <header><div class="eyebrow">Retención de clientes · Seguimiento mensual</div><h1>Una campaña, distintas miradas</h1><p id="contexto"></p></header>
 <div class="wrap"><div id="demo"></div><div id="fallo_actual"></div>
@@ -20,7 +32,47 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 </nav>
 <section id="negocio" role="tabpanel" aria-labelledby="tab-negocio"><div class="section-head"><h2>Campaña actual</h2><span id="estado_campana" class="pill"></span></div><div id="kpis_negocio" class="kpis"></div><div id="madurez" class="banner"></div>
 <div class="grid"><div class="card"><h3>Resultados de campañas evaluadas</h3><div id="ganancias"></div><div id="leg_gan" class="legend"></div><p class="note">Ganancia según la fórmula de la consigna y el cupo entregado. No representa ingresos cobrados ni mide el efecto causal de la campaña.</p></div><div class="card"><h3>Distribución de la cartera actual</h3><div id="segmentos"></div><p class="note">Los segmentos expresan prioridad relativa dentro del mes.</p></div></div><div class="card"><h3>Resultados de campañas que ya podemos evaluar</h3><div id="cierres" class="scroll"></div></div></section>
-<section id="marketing" role="tabpanel" aria-labelledby="tab-marketing" hidden><div class="section-head"><h2>Preparar los contactos</h2><a id="csv_link" class="download" download>Descargar campaña CSV</a></div><div class="banner">Usar <b>enviar = 1</b> para la campaña y <b>rank_riesgo</b> para el orden. El cupo se fija antes de conocer las bajas de este mes.</div><div class="grid"><div class="card"><h3>Cambio de riesgo entre los contactos</h3><div id="tendencias"></div><p class="note">Cambio del percentil mensual del auxiliar largo: subiendo, estable o bajando. Sin historia cuando no se puede comparar.</p></div><div class="card"><h3>Distribución del score en toda la cartera</h3><div id="distribucion"></div><p class="note">El campo obligatorio <b>probabilidad</b> es un score corregido por submuestreo. No se demostró que sea una probabilidad calibrada de BAJA+2.</p></div></div><div class="card"><h3>Cómo leer la salida comercial</h3><div class="scroll"><table><thead><tr><th>Campo</th><th>Uso</th></tr></thead><tbody><tr><td class="mono">prioridad_comercial</td><td>Orden de atención dentro de la campaña, derivado del ranking de riesgo.</td></tr><tr><td class="mono">saldo_cuentas</td><td>Saldo observado. Vacío significa desconocido; no equivale a cero.</td></tr><tr><td class="mono">indice_score_saldo</td><td>Score × saldo positivo: criterio orientativo de prioridad por saldo. No es una pérdida esperada ni el valor total del cliente.</td></tr><tr><td class="mono">motivo_riesgo_1 / 2</td><td>Variables con aportes positivos directos al score para los contactos. Explicación parcial del modelo, no causas de baja ni recomendaciones de canal.</td></tr><tr><td class="mono">prob_congelado_2019</td><td>Score de comparación. La recomendación oficial sigue siendo enviar.</td></tr></tbody></table></div></div></section>
+<section id="marketing" role="tabpanel" aria-labelledby="tab-marketing" hidden><div class="section-head"><h2>Preparar los contactos</h2><a id="csv_link" class="download" download>Descargar campaña CSV</a></div><div class="banner">Usar <b>enviar = 1</b> para la campaña y <b>rank_riesgo</b> para el orden. El cupo se fija antes de conocer las bajas de este mes.</div><div class="card"><h3>Cambio de riesgo entre los contactos</h3><div id="tendencias"></div><p class="note">Cambio del percentil mensual del auxiliar largo: subiendo, estable o bajando. Sin historia cuando no se puede comparar.</p></div><div class="card"><h3>Por qué estos clientes entraron en la campaña</h3>
+<p id="cobertura_perfiles" class="note"></p>
+<div id="detalle_perfiles" hidden>
+<div data-segmentos-marketing role="group" aria-label="Segmentos de negocio" id="segmentos_marketing"></div>
+<p class="note">El tamaño de cada círculo representa la cantidad de contactos. Elegí un segmento para explorarlo.</p>
+<div class="banner"><strong id="titulo_segmento"></strong><p id="motivo_segmento"></p><p class="note">La campaña selecciona los scores más altos hasta cubrir el cupo. Estas señales explican el riesgo estimado. La respuesta a un estímulo se mide por separado.</p></div>
+<div id="ficha_cliente" class="card" hidden>
+<h4 id="ficha_titulo" aria-live="polite"></h4>
+<div class="ficha-controles">
+<button type="button" id="ficha_anterior">Anterior</button>
+<button type="button" id="ficha_siguiente">Siguiente</button>
+<form id="ficha_buscar"><label>Buscar por orden de riesgo <input id="ficha_orden" type="number" min="1" required></label> <button type="submit">Ver contacto</button></form>
+</div>
+<p id="ficha_error" class="note" aria-live="polite"></p>
+<div id="ficha_motivos" class="fichas-motivos"></div>
+<div class="card">
+<h4>Cómo cambió su score de riesgo M3</h4>
+<div id="ficha_score" style="max-width:720px"></div>
+<div id="ficha_score_leyenda" class="legend"></div>
+<p id="ficha_score_actual" class="note" aria-live="polite"></p>
+<p class="note">Cada punto es el score oficial que M3 dio a ese cliente en ese mes. Un valor más alto indica mayor riesgo estimado. Los meses sin score dejan un hueco.</p>
+</div>
+<p class="note">La posición compara el valor de este mes con toda la cartera que tiene dato. La baja es un riesgo estimado.</p>
+</div>
+<details id="desglose_marketing">
+<summary>Ver el detalle de las señales del modelo</summary>
+<div id="senales_segmento" class="scroll"></div>
+<label>Señal principal <select id="grupo_perfiles"></select></label>
+<p id="tamano_grupo" class="note" aria-live="polite"></p>
+<p id="motivo_grupo" aria-live="polite"></p>
+<h4>Qué se observó en la señal principal</h4>
+<div class="scroll" id="lecturas_grupo"></div>
+<p class="note">La dirección describe el dato observado en los contactos. Cada una de estas señales aportó al score en su contexto. El reporte no compara esta medición contra los clientes CONTINUA.</p>
+<h4>Comparación con clientes fuera del cupo</h4>
+<div class="scroll" id="comparacion_cupo"></div>
+<p class="note">Valores observados en las fotos originales. El cambio compara al cliente consigo mismo. Los porcentajes usan solo datos válidos. Fuera del cupo describe la decisión de campaña, mientras que CONTINUA es una etiqueta de resultado.</p>
+<h4>Otras señales que elevaron el score</h4>
+<div class="scroll" id="motivos_secundarios"></div>
+<p class="note">El porcentaje indica en cuántos contactos del grupo apareció cada señal como segundo motivo.</p>
+</details>
+</div></div><div class="card"><h3>Cómo leer la salida comercial</h3><div class="scroll"><table><thead><tr><th>Campo</th><th>Uso</th></tr></thead><tbody><tr><td class="mono">prioridad_comercial</td><td>Orden de atención dentro de la campaña, derivado del ranking de riesgo.</td></tr><tr><td class="mono">saldo_cuentas</td><td>Saldo observado. Vacío significa desconocido; no equivale a cero.</td></tr><tr><td class="mono">indice_score_saldo</td><td>Score × saldo positivo: criterio orientativo de prioridad por saldo. No es una pérdida esperada ni el valor total del cliente.</td></tr><tr><td class="mono">perfil_marketing</td><td>Describe hasta dos señales que elevaron el score del contacto y sus valores observados.</td></tr><tr><td class="mono">motivo_riesgo_1 / 2</td><td>Variables con aportes positivos directos al score para los contactos. Explicación parcial del modelo, no causas de baja ni recomendaciones de canal.</td></tr><tr><td class="mono">prob_congelado_2019</td><td>Score de comparación. La recomendación oficial sigue siendo enviar.</td></tr></tbody></table></div></div></section>
 <section id="alertas" role="tabpanel" aria-labelledby="tab-alertas" hidden>
 <div class="section-head"><h2>Alertas de la corrida</h2><span id="contador_alertas" class="pill"></span></div>
 <p class="note alert-intro">Abrí un aviso para ver qué pasó, cómo afectó a la campaña y qué revisar. Las variables con el mismo problema se agrupan. Una alerta crítica requiere revisión; no significa siempre que la campaña se haya detenido.</p>
@@ -279,7 +331,168 @@ $('segmentos').innerHTML=table(['Segmento','Clientes','Contactos'],(u?.comercial
 $('cierres').innerHTML=table(['Campaña','Contactos','BAJA+2 capturadas','Ganancia M$'],closed.map(h=>[h.mes,fmt(h.realizado.oficial.n_envios),fmt(h.realizado.oficial.n_baja2_contactados),fmt(h.realizado.oficial.gan_entregada_M,2)]));
 if(u)$('csv_link').href=`churn_${u.mes}.csv`;else $('csv_link').hidden=true;
 $('tendencias').innerHTML=table(['Tendencia','Contactos'],Object.entries(u?.comercial?.tendencias||{}).map(([k,v])=>[k.replaceAll('_',' '),fmt(v)]));
-const bins=u?.comercial?.distribucion_score||[],maxBin=Math.max(1,...bins.map(b=>b.clientes));$('distribucion').innerHTML=bins.length?'<div class="bars">'+bins.map(b=>`<div class="bar"><span>${fmt(b.desde,1)}–${fmt(b.hasta,1)}</span><div class="track"><div class="fill" style="width:${100*b.clientes/maxBin}%"></div></div><span>${fmt(b.clientes)}</span></div>`).join('')+'</div>':'<div class="empty">Sin scores disponibles.</div>';
+const perfiles = D.perfiles_marketing;
+const temasMarketing = {
+  mtarjeta_visa_descuentos:'Monto de descuentos con Visa',
+  ctarjeta_visa_descuentos:'Cantidad de descuentos con Visa',
+  cproductos:'Cantidad de productos',
+  mcuenta_corriente:'Saldo en cuenta corriente',
+  mcaja_ahorro:'Saldo en caja de ahorro',
+  ccaja_ahorro:'Cantidad de cajas de ahorro',
+  mcaja_ahorro_dolares:'Saldo en caja de ahorro en dólares',
+  mrentabilidad_annual:'Rentabilidad anual',
+  mrentabilidad:'Rentabilidad del cliente',
+  ctrx_quarter:'Cantidad de transacciones del trimestre',
+  mprestamos_personales:'Monto de préstamos personales',
+  cprestamos_personales:'Cantidad de préstamos personales',
+  chomebanking_transacciones:'Operaciones en banca digital',
+  cmobile_app_trx:'Operaciones en la app',
+  mttarjeta_visa_debitos_automaticos:'Monto de débitos automáticos con Visa',
+  mcuenta_debitos_automaticos:'Monto de débitos automáticos en cuenta',
+  mcuentas_saldo:'Saldo total en cuentas',
+  mpayroll:'Monto de acreditación de sueldo',
+  mcomisiones:'Monto de comisiones',
+  mcomisiones_otras:'Monto de otras comisiones',
+  ccomisiones_mantenimiento:'Cantidad de comisiones de mantenimiento',
+  mcomisiones_mantenimiento:'Monto de comisiones de mantenimiento',
+  mtransferencias_emitidas:'Monto de transferencias emitidas',
+  mtransferencias_recibidas:'Monto de transferencias recibidas',
+  cliente_antiguedad:'Antigüedad como cliente',
+  cliente_edad:'Edad del cliente',
+  mactivos_margen:'Margen de productos activos',
+  mpasivos_margen:'Margen de productos pasivos',
+  Visa_Finiciomora:'Fecha de inicio de mora de Visa',
+  Visa_fultimo_cierre:'Fecha del último cierre de Visa',
+};
+const temaMarketing = nombre => Object.hasOwn(temasMarketing, nombre)
+  ? temasMarketing[nombre]
+  : nombre.replaceAll('_', ' ');
+const segmentosMarketing = [
+  {nombre:'Tarjetas y beneficios', claves:['mtarjeta_visa_descuentos','ctarjeta_visa_descuentos','mttarjeta_visa_debitos_automaticos','Visa_Finiciomora','Visa_fultimo_cierre']},
+  {nombre:'Cuentas y ahorro', claves:['mcuenta_corriente','mcaja_ahorro','ccaja_ahorro','mcaja_ahorro_dolares','mcuentas_saldo','mpasivos_margen']},
+  {nombre:'Productos y atención', claves:['cproductos','cliente_antiguedad','cliente_edad','mrentabilidad','mrentabilidad_annual']},
+  {nombre:'Crédito y financiación', claves:['mprestamos_personales','cprestamos_personales','mactivos_margen']},
+  {nombre:'Pagos y banca digital', claves:['ctrx_quarter','chomebanking_transacciones','cmobile_app_trx','mcuenta_debitos_automaticos','mtransferencias_emitidas','mtransferencias_recibidas']},
+  {nombre:'Sueldo y costos', claves:['mpayroll','mcomisiones','mcomisiones_otras','ccomisiones_mantenimiento','mcomisiones_mantenimiento']},
+];
+if (perfiles?.grupos?.length) {
+  $('cobertura_perfiles').textContent = `${fmt(perfiles.con_perfil)} de ${fmt(perfiles.contactos)} contactos tienen perfil. Cada uno aparece en un segmento según su señal principal.`;
+  $('detalle_perfiles').hidden = false;
+  const porVariable = new Map(segmentosMarketing.flatMap((s, i) => s.claves.map(clave => [clave, i])));
+  const segmentos = segmentosMarketing.map(s => ({...s, grupos:[], contactos:0}));
+  const otros = {nombre:'Otras necesidades', grupos:[], contactos:0};
+  perfiles.grupos.forEach(grupo => {
+    const segmento = segmentos[porVariable.get(grupo.motivo)] ?? otros;
+    segmento.grupos.push(grupo);
+    segmento.contactos += grupo.contactos;
+  });
+  const visibles = [...segmentos, otros].filter(s => s.contactos);
+  const mayor = Math.max(...visibles.map(s => s.contactos));
+  const selector = $('grupo_perfiles');
+  let activo;
+  let fichas = [];
+  let fichaActual = 0;
+  const fichasPorOrden = new Map((perfiles.fichas ?? []).map(ficha => [ficha[0], ficha]));
+  function verFicha(indice) {
+    $('ficha_cliente').hidden = !fichas.length;
+    if (!fichas.length) return;
+    fichaActual = indice;
+    const [orden, motivos, scores = []] = fichas[indice];
+    const meses = (perfiles.meses_score ?? []).map(mes => {
+      const texto = String(mes);
+      return texto.slice(4) + '/' + texto.slice(2, 4);
+    });
+    chart('ficha_score', 'ficha_score_leyenda', meses,
+      [{name:'Score oficial M3', c:'#007c78', y:scores}], 3, '', false);
+    const actual = scores.at(-1);
+    $('ficha_score_actual').textContent = actual == null ? '' : `Score de ${meses.at(-1)}: ${fmt(actual, 4)}`;
+    $('ficha_titulo').textContent = `Contacto #${fmt(orden)} · Riesgo de baja`;
+    $('ficha_orden').value = orden;
+    $('ficha_error').textContent = '';
+    $('ficha_anterior').disabled = indice === 0;
+    $('ficha_siguiente').disabled = indice === fichas.length - 1;
+    $('ficha_motivos').innerHTML = motivos.map(([variable, lectura, posicion]) => {
+      let comparacion = '';
+      if (posicion && posicion.empate >= 20) {
+        const valor = posicion.cero ? 'cero' : 'ese mismo valor';
+        comparacion = `<p class="note">Valor del mes: ${valor}. El ${fmt(posicion.empate, 1)} % de la cartera comparte ese valor.</p>`;
+      } else if (posicion) {
+        const nivel = posicion.p <= 10 ? 'Bajo en la cartera' : posicion.p >= 90 ? 'Alto en la cartera' : 'Posición en la cartera';
+        comparacion = `<div class="ficha-posicion" aria-hidden="true"><span style="left:${posicion.p}%"></span></div><p class="note">${nivel} · percentil ${posicion.p === 0 ? '&lt; 0,1' : fmt(posicion.p, 1)}</p>`;
+      }
+      return `<article class="ficha-motivo"><h4>${esc(temaMarketing(variable))}</h4><p>${esc(lectura)}</p>${comparacion}</article>`;
+    }).join('');
+  }
+  $('ficha_anterior').addEventListener('click', () => verFicha(fichaActual - 1));
+  $('ficha_siguiente').addEventListener('click', () => verFicha(fichaActual + 1));
+  $('ficha_buscar').addEventListener('submit', event => {
+    event.preventDefault();
+    const orden = Number($('ficha_orden').value);
+    const ficha = fichasPorOrden.get(orden);
+    if (!ficha) {
+      $('ficha_error').textContent = 'No hay un contacto con ese orden en la campaña.';
+      return;
+    }
+    const segmento = segmentos[porVariable.get(ficha[1][0][0])] ?? otros;
+    if (segmento !== activo) verSegmento(segmento);
+    verFicha(fichas.findIndex(item => item[0] === orden));
+  });
+  function verGrupo() {
+    const grupo = activo.grupos[Number(selector.value)];
+    $('tamano_grupo').textContent = `${fmt(grupo.contactos)} contactos con esta señal principal`;
+    const sinSegundo = grupo.secundarios.find(([nombre]) => !nombre)?.[1] ?? 0;
+    $('motivo_grupo').textContent = `${temaMarketing(grupo.motivo)} fue la señal con mayor aporte positivo entre las variables directas que mostramos para estos contactos.`;
+    $('lecturas_grupo').innerHTML = table(['Lectura del dato', 'Contactos', '% del grupo'],
+      grupo.lecturas.map(([texto, n]) => [texto, fmt(n), fmt(100 * n / grupo.contactos, 1) + ' %']));
+    const comparacion = (grupo.comparacion ?? []).flatMap(({medida, elegidos, fuera}) =>
+      [[medida, 'Contactos de este grupo', elegidos], [medida, 'Fuera del cupo', fuera]]
+        .map(([nombre, poblacion, v]) => [nombre, poblacion, fmt(v.n), fmt(v.mediana, 2),
+          v.n ? `${fmt(v.p25, 2)} a ${fmt(v.p75, 2)}` : '—',
+          v.n ? fmt(v.pct_cero, 1) + ' %' : '—',
+          v.n ? fmt(v.pct_positivo, 1) + ' %' : '—', fmt(v.mediana_positivos, 2)]));
+    $('comparacion_cupo').innerHTML = table(['Medición', 'Población', 'Con dato', 'Mediana',
+      'Mitad central', '% con cero', '% positivo', 'Mediana de positivos'], comparacion);
+    const filas = grupo.secundarios.filter(([nombre]) => nombre).slice(0, 6)
+      .map(([nombre, n]) => {
+        const lectura = grupo.lecturas_secundarias[nombre];
+        return [temaMarketing(nombre), fmt(n), fmt(100 * n / grupo.contactos, 1) + ' %',
+          lectura ? `${lectura[0]} (${fmt(lectura[1])} de ${fmt(n)})` : '—'];
+      });
+    if (sinSegundo) filas.push(['Sin segundo motivo directo', fmt(sinSegundo), fmt(100 * sinSegundo / grupo.contactos, 1) + ' %', '—']);
+    $('motivos_secundarios').innerHTML = table(['Segunda señal', 'Contactos', '% del grupo', 'Lectura más frecuente'], filas);
+  }
+  function verSegmento(segmento) {
+    activo = segmento;
+    const claves = new Set(segmento.grupos.map(grupo => grupo.motivo));
+    fichas = (perfiles.fichas ?? []).filter(([, motivos]) => claves.has(motivos[0][0]));
+    verFicha(0);
+    botones.forEach((boton, i) => boton.setAttribute('aria-pressed', visibles[i] === segmento));
+    $('titulo_segmento').textContent = segmento.nombre;
+    const principales = segmento.grupos.slice(0, 2)
+      .map(grupo => `${temaMarketing(grupo.motivo)} (${fmt(grupo.contactos)} contactos)`);
+    $('motivo_segmento').textContent = `Las señales principales más frecuentes en este segmento fueron ${principales.join(' y ')}.`;
+    $('senales_segmento').innerHTML = table(['Señal principal', 'Contactos', '% del segmento'],
+      segmento.grupos.map(grupo => [temaMarketing(grupo.motivo), fmt(grupo.contactos),
+        fmt(100 * grupo.contactos / segmento.contactos, 1) + ' %']));
+    selector.replaceChildren(...segmento.grupos.map((grupo, i) =>
+      new Option(temaMarketing(grupo.motivo), i)));
+    verGrupo();
+  }
+  const botones = visibles.map(segmento => {
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'segmento-marketing';
+    const diametro = 100 * Math.sqrt(segmento.contactos / mayor);
+    boton.innerHTML = `<span aria-hidden="true" class="burbuja" style="width:${diametro}px;height:${diametro}px"></span><strong>${esc(segmento.nombre)}</strong><small>${fmt(segmento.contactos)} · ${fmt(100 * segmento.contactos / perfiles.contactos, 1)} %</small>`;
+    boton.addEventListener('click', () => verSegmento(segmento));
+    return boton;
+  });
+  $('segmentos_marketing').replaceChildren(...botones);
+  selector.addEventListener('change', verGrupo);
+  verSegmento(visibles.reduce((a, b) => a.contactos >= b.contactos ? a : b));
+} else {
+  $('cobertura_perfiles').textContent = 'Esta campaña no tiene perfiles de marketing disponibles.';
+}
 function chart(id,leg,xs,series,dec=1,suffix='',zero=true){const vals=series.flatMap(s=>s.y).filter(v=>v!=null&&Number.isFinite(v));if(!vals.length){$(id).innerHTML='<div class="empty">Esperando meses con datos suficientes.</div>';$(leg).innerHTML='';return}const W=620,HH=245,L=58,R=16,T=18,B=35;let lo=zero?Math.min(0,...vals):Math.min(...vals),hi=Math.max(...vals);if(hi===lo)hi=lo+(zero?1:.01);const pad=(hi-lo)*.1;hi+=pad;lo-=pad;const X=i=>L+(xs.length<2?(W-L-R)/2:i*(W-L-R)/(xs.length-1)),Y=v=>T+(hi-v)*(HH-T-B)/(hi-lo);let svg=`<svg viewBox="0 0 ${W} ${HH}" role="img" aria-label="${esc(id)}">`;for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);svg+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e4ebed"/><text x="${L-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#5b707c">${esc(fmt(v,dec)+suffix)}</text>`}xs.forEach((x,i)=>{if(i%Math.max(1,Math.ceil(xs.length/7))===0||i===xs.length-1)svg+=`<text x="${X(i)}" y="${HH-8}" text-anchor="middle" font-size="10" fill="#5b707c">${esc(x)}</text>`});series.forEach(s=>{let d='',open=false;s.y.forEach((v,i)=>{if(v==null||!Number.isFinite(v)){open=false;return}d+=(open?'L':'M')+X(i)+','+Y(v);open=true;if(xs.length<15)svg+=`<circle cx="${X(i)}" cy="${Y(v)}" r="3" fill="${s.c}"/>`});svg+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2.6"/>`});$(id).innerHTML=svg+'</svg>';$(leg).innerHTML=series.map(s=>`<span><i class="dot" style="background:${s.c}"></i>${esc(s.name)}</span>`).join('')}
 chart('ganancias','leg_gan',closed.map(h=>h.mes),models.map(m=>({name:names[m],c:colors[m],y:closed.map(h=>h.realizado[m]?.gan_entregada_M)})),0,'M');
 chart('psi','leg_psi',H.map(h=>h.mes),[{name:'PSI ponderado',c:colors.oficial,y:H.map(h=>h.drift?.psi_ponderado)},{name:'PSI score',c:colors.congelado_2019,y:H.map(h=>h.drift?.psi_score)}],2);
