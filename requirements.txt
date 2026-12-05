@@ -4,3 +4,4 @@ lightgbm>=4.0
 scikit-learn
 pyarrow
 duckdb
+umap-learn

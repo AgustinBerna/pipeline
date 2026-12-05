@@ -39,4 +39,4 @@ def leer_salida(path):
     """Parsea scores con float de Python para conservar el ranking en empates."""
     columnas = pd.read_csv(path, nrows=0).columns
     converters = {c: float for c in columnas if c == 'probabilidad' or c.startswith('prob_')}
-    return pd.read_csv(path, converters=converters)
+    return pd.read_csv(path, converters=converters, low_memory=False)

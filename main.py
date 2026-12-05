@@ -42,7 +42,7 @@ import numpy as np
 import pandas as pd
 
 import config as cfg
-from src import datos, calidad, features, stacking, modelos, monitoreo, reporte, operacion, comercial, progreso
+from src import datos, calidad, features, stacking, modelos, monitoreo, reporte, operacion, comercial, progreso, marketing
 
 
 # ------------------------------------------------------------------------------
@@ -575,6 +575,27 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     }).sort_values("rank_riesgo").reset_index(drop=True)
 
     cfg.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    inicio_mkt = time.time()
+    analisis_mkt = marketing.construir_analisis_marketing(
+        mes=mes,
+        m3=m3,
+        X_mes=X_mes,
+        fuente_mes=fuente_corr[mes],
+        fuente_prev=fuente_corr.get(anterior),
+        df_out=df_out,
+        spec=spec,
+        output_dir=cfg.OUTPUT_DIR,
+    )
+    etiquetas_mkt = marketing.etiquetas_para_csv(analisis_mkt, df_out[cfg.ID_COL])
+    for col in etiquetas_mkt.columns:
+        df_out[col] = etiquetas_mkt[col].array
+    if analisis_mkt is not None:
+        marketing.guardar_analisis_marketing(mes, analisis_mkt)
+        print(
+            f"   Clustering marketing ({analisis_mkt['k_clusters']} clusters, "
+            f"{analisis_mkt['metodo_proyeccion']}): {time.time()-inicio_mkt:.1f}s"
+        )
+
     comercial.validar_salida(df_out, X_mes.index, k_envios)
     operacion.escribir_atomico(csv_out, lambda p: df_out.to_csv(p, sep=",", index=False))
     comercial.validar_salida(comercial.leer_salida(csv_out), X_mes.index, k_envios)

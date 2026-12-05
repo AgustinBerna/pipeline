@@ -12,6 +12,7 @@ from src.monitoreo import FR_GRID
 from src.operacion import escribir_atomico
 from src.alertas import catalogo_alertas, preparar_alertas
 from src.datos import mes_menos
+from src import marketing
 
 
 def _seguro(obj):
@@ -222,16 +223,22 @@ def generar_reportes(historial, meses_excluidos, bundle=None):
     eventos_path = cfg.ESTADO_DIR / 'eventos.json'
     eventos = json.loads(eventos_path.read_text()) if eventos_path.exists() else []
     campana = cfg.OUTPUT_DIR / f'churn_{hist[-1]["mes"]}.csv' if hist else None
-    perfiles = _perfiles_marketing(campana) if campana else None
-    if perfiles and perfiles["grupos"]:
-        meses_score = [h["mes"] for h in hist]
-        perfiles["meses_score"] = meses_score
-        comparaciones, perfiles["fichas"] = _comparar_con_fuera_de_cupo(
-            hist[-1]["mes"], campana, bundle.get("spec", {}).get("fechas", []), meses_score,
-        )
-        for grupo in perfiles["grupos"]:
-            grupo["comparacion"] = comparaciones.get(grupo["motivo"], [])
-    payload = _seguro(dict(perfiles_marketing=perfiles, historial=hist, eventos=eventos, excluidos=sorted(set(meses_excluidos)),
+    marketing_clusters = (
+        marketing.cargar_o_generar_analisis_marketing(hist[-1]["mes"], bundle, cfg.OUTPUT_DIR)
+        if hist else None
+    )
+    perfiles = None
+    if marketing_clusters is None and campana:
+        perfiles = _perfiles_marketing(campana)
+        if perfiles and perfiles["grupos"]:
+            meses_score = [h["mes"] for h in hist]
+            perfiles["meses_score"] = meses_score
+            comparaciones, perfiles["fichas"] = _comparar_con_fuera_de_cupo(
+                hist[-1]["mes"], campana, bundle.get("spec", {}).get("fechas", []), meses_score,
+            )
+            for grupo in perfiles["grupos"]:
+                grupo["comparacion"] = comparaciones.get(grupo["motivo"], [])
+    payload = _seguro(dict(marketing_clusters=marketing_clusters, perfiles_marketing=perfiles, historial=hist, eventos=eventos, excluidos=sorted(set(meses_excluidos)),
                           generado=datetime.datetime.now().strftime('%Y-%m-%d %H:%M'),
                           fr_grid=FR_GRID.tolist(), train_inicial=bundle.get('train_inicial'),
                           causal_ok=bundle.get('causal_ok'), demo=bundle.get('demo', False),
@@ -249,7 +256,11 @@ def generar_reportes(historial, meses_excluidos, bundle=None):
     js = json.dumps(payload, ensure_ascii=False, allow_nan=False).replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
     template = Path(__file__).with_name('reporte.html').read_text(encoding='utf-8')
     html = cfg.OUTPUT_DIR / 'reporte_produccion.html'
-    escribir_atomico(html, lambda p: p.write_text(template.replace('/*__DATA__*/', 'const D=' + js + ';'), encoding='utf-8'))
+    html_render = template.replace('/*__DATA__*/', 'const D=' + js + ';')
+    escribir_atomico(html, lambda p: p.write_text(html_render, encoding='utf-8'))
+    if hist:
+        html_mes = cfg.OUTPUT_DIR / f'reporte_{hist[-1]["mes"]}.html'
+        escribir_atomico(html_mes, lambda p: p.write_text(html_render, encoding='utf-8'))
     # Permite abrir con file://; no usa fetch, servidores ni CDN.
     tiempos = cfg.OUTPUT_DIR / 'tiempos.json'
     contenido = tiempos.read_text() if tiempos.exists() else '{}'

@@ -1,6 +1,7 @@
 """Publicación recuperable y presupuesto de entrenamiento. Sin servicios externos."""
 from contextlib import contextmanager
 from contextvars import ContextVar
+import errno
 import functools
 import json
 import os
@@ -52,7 +53,7 @@ def _recuperar(root):
         if root.exists():
             shutil.rmtree(root)
         return
-    j = json.loads(journal.read_text())
+    j = json.loads(journal.read_text(encoding='utf-8'))
     if j['fase'] == 'publicando':
         for item in j['rutas']:
             dest, backup = Path(item['destino']), root / item['backup']
@@ -65,6 +66,13 @@ def _recuperar(root):
     shutil.rmtree(root)
 
 
+def _copiar_enlace(src, dst):
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)
+
+
 @contextmanager
 def transaccion(finalizar=None):
     """Snapshot con hardlinks: TODA escritura del pipeline debe usar replace.
@@ -75,14 +83,23 @@ def transaccion(finalizar=None):
     if _ACTIVA.get():
         yield
         return
-    import fcntl
     estado, salida = cfg.ESTADO_DIR, cfg.OUTPUT_DIR
     estado.parent.mkdir(parents=True, exist_ok=True)
     root = estado.parent / '.pipeline-transaccion'
-    with (estado.parent / '.pipeline.lock').open('a') as lock:
+    with (estado.parent / '.pipeline.lock').open('a+b') as lock:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if os.name == "nt":
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as e:
+            raise RuntimeError('Hay otra ejecución del pipeline en curso.') from e
+        except OSError as e:
+            if e.errno not in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES, errno.EDEADLK):
+                raise
             raise RuntimeError('Hay otra ejecución del pipeline en curso.') from e
         _recuperar(root)
         root.mkdir()
@@ -91,7 +108,7 @@ def transaccion(finalizar=None):
             staged = root / nombre
             rutas.append(dict(destino=str(dest.resolve()), backup=f'{nombre}.anterior', existia=dest.exists()))
             if dest.exists():
-                shutil.copytree(dest, staged, copy_function=os.link)
+                shutil.copytree(dest, staged, copy_function=_copiar_enlace)
             else:
                 staged.mkdir()
         j = dict(fase='preparando', rutas=rutas)

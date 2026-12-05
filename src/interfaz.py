@@ -1,6 +1,6 @@
 """Servidor local de operación. Solo stdlib; un proceso aislado por ejecución."""
 from contextlib import contextmanager
-import fcntl
+import errno
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -49,15 +49,34 @@ def evento(carpeta, tipo, **datos):
 @contextmanager
 def bloqueo(path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    f = path.open('a')
+    f = path.open('a+b')
     try:
         try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if os.name == "nt":
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
+            raise ValueError('Ya hay una ejecución en curso. Esperá a que termine.') from None
+        except OSError as exc:
+            if exc.errno not in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES, errno.EDEADLK):
+                raise
             raise ValueError('Ya hay una ejecución en curso. Esperá a que termine.') from None
         yield f
     finally:
-        f.close()
+        worker = getattr(f, "worker_windows", None)
+        if worker is None:
+            f.close()
+        else:
+            def cerrar_al_terminar():
+                try:
+                    worker.wait()
+                finally:
+                    f.close()
+            threading.Thread(target=cerrar_al_terminar, daemon=True).start()
 
 
 def ocupado(path):
@@ -166,10 +185,17 @@ class Controlador:
                            '--entorno', str(self.entorno), '--trabajo', str(carpeta)]
                     env = {**os.environ, 'PROD_HILOS': os.environ.get('PROD_HILOS', '4')}
                     with (carpeta / 'tecnico.log').open('w') as log:
+                        opciones = (
+                            {"creationflags": subprocess.CREATE_NO_WINDOW}
+                            if os.name == "nt" else
+                            {"pass_fds": (lock.fileno(),), "start_new_session": True}
+                        )
                         proceso = subprocess.Popen(cmd, cwd=REPO, env=env, stdout=log,
-                                                   stderr=subprocess.STDOUT, pass_fds=(lock.fileno(),),
-                                                   start_new_session=True)
-                    threading.Thread(target=proceso.wait, daemon=True).start()
+                                                   stderr=subprocess.STDOUT, **opciones)
+                    if os.name == "nt":
+                        lock.worker_windows = proceso
+                    else:
+                        threading.Thread(target=proceso.wait, daemon=True).start()
                 except Exception as e:
                     guardar(carpeta / 'resultado.json', dict(estado='error', error=str(e),
                             tiempo_total_s=round(time.time() - inicio, 3)))

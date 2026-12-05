@@ -9,18 +9,67 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 .pipeline-intro{max-width:940px}.pipeline-guide .banner{margin:14px 0 20px}.pipeline-key{display:flex;flex-wrap:wrap;gap:10px 22px;margin:8px 0 18px;font-size:12px;color:var(--muted)}.pipeline-key span{display:inline-flex;align-items:center;gap:7px}.pipeline-key i{display:inline-block;width:10px;height:10px;border-radius:3px}.pipeline-diagram{margin:12px 0 20px}.pipeline-mobile{display:none;list-style:none;padding:0;margin:20px 0}.pipeline-mobile li{position:relative;margin:0 0 26px;padding:16px;border:1px solid #b8d2d0;border-radius:10px;background:#f8fcfb}.pipeline-mobile li:not(:last-child):after{content:'↓';position:absolute;bottom:-25px;left:25px;color:var(--teal);font-size:20px}.pipeline-mobile h4{font-size:16px;line-height:1.4;margin:0 0 8px}.pipeline-mobile .step-number{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:25px;height:25px;margin-right:8px;border-radius:50%;background:var(--teal);color:white;font-size:13px}.pipeline-mobile p{font-size:13px;margin:6px 0}.pipeline-choice{padding:10px 12px;margin-top:12px;border-radius:6px;font-size:13px;background:#f0f4f6;border-left:3px solid #7e929b}.pipeline-choice.stop{background:#fff0f1;border-color:var(--danger)}.pipeline-choice.continue{background:#fff4df;border-color:#d29023}.pipeline-models{border-top:1px solid var(--line);padding-top:8px}.pipeline-models .terms p{font-size:13px}
 .m3-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--line)}.m3-btns{display:flex;flex-wrap:wrap;gap:6px}.m3-btn{font:600 13px/1.3 inherit;background:#f0f4f6;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}.m3-btn[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal)}.m3-btn:focus-visible{outline:3px solid #e6a037;outline-offset:2px}.m3-svg-wrap{overflow-x:auto;max-width:100%}.m3-svg-wrap svg{min-width:680px}.m3-stackbar{display:flex;height:18px;border-radius:6px;overflow:hidden;border:1px solid var(--line);margin:6px 0 14px}.m3-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.m3-item{border:1px solid var(--line);border-radius:9px;padding:12px;background:#fafcfc}.m3-item.highlight{border-color:var(--teal);background:#f2faf9}.m3-item-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:13px;margin-bottom:6px}.m3-swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}.m3-item p{font-size:12.5px;margin:4px 0;color:var(--muted)}.m3-item .m3-tag{font-family:ui-monospace,monospace;font-size:11.5px;color:var(--ink);font-weight:600}
 @media(max-width:980px){.pipeline-diagram{display:none}.pipeline-mobile{display:block}.pipeline-guide h3{font-size:17px}.m3-cards{grid-template-columns:1fr}}
-[data-segmentos-marketing]{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0}
-.segmento-marketing{display:grid;grid-template-rows:104px auto auto;justify-items:center;align-items:center;gap:4px;border:1px solid #d3dfe4;border-radius:10px;padding:8px;background:#fff;color:#132e3b;font:inherit;text-align:center;cursor:pointer}
-.segmento-marketing[aria-pressed=true]{background:#e6f3f1;border:2px solid #007c78;padding:7px}
-.segmento-marketing:focus-visible{outline:3px solid #007c78;outline-offset:2px}
-.segmento-marketing .burbuja{border-radius:50%;background:#007c78;opacity:.8}
-.segmento-marketing small{color:#526b78}
-.fichas-motivos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:12px 0}
-.ficha-motivo{padding:14px;border:1px solid #d3dfe4;border-radius:10px;background:#f8fcfb}
-.ficha-motivo h4{margin:0 0 7px;color:#006b65}.ficha-motivo p{margin:6px 0}
-.ficha-posicion{height:8px;background:#d3e8e5;border-radius:5px;position:relative;margin:10px 8px}
-.ficha-posicion span{position:absolute;top:50%;width:15px;height:15px;border-radius:50%;background:#007c78;transform:translate(-50%,-50%)}
-.ficha-controles{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ficha-controles input{width:90px}
+.mkt-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.mkt-kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px 16px;min-width:0}
+.mkt-kpi .label{font-size:12px;color:var(--muted)}.mkt-kpi .value{font-size:24px;font-weight:700;letter-spacing:-.03em;margin:4px 0}.mkt-kpi small{font-size:11.5px;color:var(--muted)}
+.mkt-kpi.agudo{border-left:4px solid #c43e3e}.mkt-kpi.creciente{border-left:4px solid #d17a00}.mkt-kpi.cronico{border-left:4px solid #2b5c9f}.mkt-kpi.clusters{border-left:4px solid var(--teal)}
+.mkt-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:9px;margin:12px 0 16px}
+.mkt-chip{display:flex;flex-direction:column;gap:4px;text-align:left;padding:11px 12px;border:1px solid #d3dfe4;border-radius:10px;background:#fff;color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s,background .15s;min-width:0}
+.mkt-chip:hover{border-color:#8db6b4;box-shadow:0 2px 8px rgba(19,46,59,.06)}
+.mkt-chip[aria-pressed=true]{border-color:var(--teal);background:#ecf7f5;box-shadow:0 0 0 1px var(--teal)}
+.mkt-chip:focus-visible{outline:3px solid #e6a037;outline-offset:2px}
+.mkt-chip-head{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;line-height:1.25}
+.mkt-chip-dot{width:10px;height:10px;border-radius:50%;flex:none}
+.mkt-chip-meta{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--muted)}
+.mkt-chip-bar{height:4px;border-radius:3px;background:#e6eeef;overflow:hidden;margin-top:3px}.mkt-chip-bar span{display:block;height:100%;border-radius:3px}
+.mkt-workspace{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:18px}
+.mkt-toolbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.mkt-seg-btns{display:inline-flex;flex-wrap:wrap;gap:4px;background:#eef3f5;padding:3px;border-radius:8px;max-width:100%}
+.mkt-seg-btn{font:600 12px/1.2 inherit;border:0;background:transparent;color:var(--muted);padding:6px 10px;border-radius:6px;cursor:pointer}
+.mkt-seg-btn[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(19,46,59,.12)}
+.mkt-seg-btn:focus-visible{outline:2px solid #e6a037;outline-offset:1px}
+.mkt-canvas-wrap{position:relative;border:1px solid #d7e3e7;border-radius:11px;background:radial-gradient(circle at 50% 45%,#ffffff 0%,#f5f9fa 100%);overflow:hidden;user-select:none;touch-action:none}
+.mkt-canvas-wrap canvas{display:block;width:100%;height:460px;cursor:crosshair}
+.mkt-zoom{position:absolute;right:10px;top:10px;display:flex;gap:4px;z-index:2}
+.mkt-zoom button{font:700 13px/1 inherit;width:30px;height:30px;border:1px solid #cbd9de;border-radius:7px;background:rgba(255,255,255,.92);color:var(--ink);cursor:pointer;padding:0}
+.mkt-zoom button:hover{background:#fff;border-color:var(--teal)}
+.mkt-tip{position:absolute;pointer-events:none;z-index:5;background:rgba(19,46,59,.95);color:#fff;padding:9px 11px;border-radius:8px;font-size:12px;line-height:1.4;max-width:250px;box-shadow:0 6px 20px rgba(0,0,0,.22);display:none}
+.mkt-tip strong{display:block;font-size:12.5px;margin-bottom:2px}.mkt-tip small{color:#b8d0d8}
+.mkt-map-leg{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12px;color:var(--muted);margin-top:10px}
+.mkt-grad{display:inline-block;width:110px;height:9px;border-radius:5px;background:linear-gradient(90deg,#1a8f89,#f0b429,#c43e3e);vertical-align:middle;margin:0 5px}
+.mkt-dossier{min-width:0}
+.mkt-search{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.mkt-search input{flex:1 1 150px;min-width:0;font:inherit;font-size:13px;padding:7px 10px;border:1px solid #b5c6cd;border-radius:7px;background:#fff;color:var(--ink)}
+.mkt-btn{font:600 12.5px/1.2 inherit;border:1px solid #b9cbcf;border-radius:7px;background:#fff;color:var(--ink);padding:7px 11px;cursor:pointer}
+.mkt-btn:hover:not(:disabled){border-color:var(--teal);background:#f2faf9}
+.mkt-btn.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+.mkt-btn.primary:hover{background:#006764}
+.mkt-btn:disabled{opacity:.45;cursor:default}
+.mkt-person-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px;padding:12px 14px;border-radius:10px;background:#f4f8f9;border:1px solid #dde7ea;margin-bottom:12px}
+.mkt-person-id{font-size:17px;font-weight:700;letter-spacing:-.02em}.mkt-person-sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.mkt-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.mkt-badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:20px}
+.mkt-badge.din-2{background:#fce7e7;color:#a82424}.mkt-badge.din-1{background:#fff1d6;color:#995400}.mkt-badge.din-0{background:#e6eef8;color:#204c8a}.mkt-badge.din-3{background:#edf1f3;color:#526873}
+.mkt-stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.mkt-mini{background:#fafcfc;border:1px solid #e2eaec;border-radius:8px;padding:8px 10px;min-width:0}
+.mkt-mini span{display:block;font-size:11px;color:var(--muted)}.mkt-mini b{font-size:15px;font-variant-numeric:tabular-nums}
+.mkt-box{border:1px solid #e0e9ec;border-radius:10px;padding:12px 13px;background:#fff;margin-bottom:12px}
+.mkt-box h4{margin:0 0 8px;font-size:13.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.mkt-verdict{font-size:12.5px;margin:8px 0 0;padding:8px 10px;border-radius:7px;background:#f4f8f9;color:var(--ink)}
+.mkt-verdict.din-2{background:#fff3f3;border-left:3px solid #c43e3e}.mkt-verdict.din-1{background:#fff8eb;border-left:3px solid #d17a00}.mkt-verdict.din-0{background:#f2f6fc;border-left:3px solid #2b5c9f}
+.mkt-shap-list{display:grid;gap:9px}
+.mkt-shap-item{padding:8px 10px;border-radius:8px;background:#f8fbfb;border:1px solid #e3ecef}
+.mkt-shap-top{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:650;margin-bottom:4px}
+.mkt-shap-track{height:6px;border-radius:4px;background:#e3ecee;overflow:hidden;margin-bottom:5px}
+.mkt-shap-fill{height:100%;border-radius:4px;background:var(--teal)}
+.mkt-shap-obs{font-size:11.8px;color:var(--muted);line-height:1.35}
+.mkt-examples{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.mkt-ex-btn{font:600 12px/1.2 inherit;border:1px solid #cddbe0;border-radius:7px;background:#fafcfc;color:var(--ink);padding:6px 10px;cursor:pointer}
+.mkt-ex-btn:hover{border-color:var(--teal);background:#eaf6f4}
+.mkt-ex-btn[aria-current=true]{border-color:var(--teal);background:#dff2ef;color:#005f5b}
+.mkt-cluster-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+@media(max-width:960px){.mkt-workspace{grid-template-columns:1fr}.mkt-canvas-wrap canvas{height:360px}}
+@media(max-width:760px){.mkt-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.mkt-kpi{padding:12px}.mkt-kpi .value{font-size:20px}.mkt-stat-row{grid-template-columns:repeat(2,minmax(0,1fr))}.mkt-canvas-wrap canvas{height:310px}}
 </style></head><body>
 <header><div class="eyebrow">Retención de clientes · Seguimiento mensual</div><h1>Una campaña, distintas miradas</h1><p id="contexto"></p></header>
 <div class="wrap"><div id="demo"></div><div id="fallo_actual"></div>
@@ -32,47 +81,81 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 </nav>
 <section id="negocio" role="tabpanel" aria-labelledby="tab-negocio"><div class="section-head"><h2>Campaña actual</h2><span id="estado_campana" class="pill"></span></div><div id="kpis_negocio" class="kpis"></div><div id="madurez" class="banner"></div>
 <div class="grid"><div class="card"><h3>Resultados de campañas evaluadas</h3><div id="ganancias"></div><div id="leg_gan" class="legend"></div><p class="note">Ganancia según la fórmula de la consigna y el cupo entregado. No representa ingresos cobrados ni mide el efecto causal de la campaña.</p></div><div class="card"><h3>Distribución de la cartera actual</h3><div id="segmentos"></div><p class="note">Los segmentos expresan prioridad relativa dentro del mes.</p></div></div><div class="card"><h3>Resultados de campañas que ya podemos evaluar</h3><div id="cierres" class="scroll"></div></div></section>
-<section id="marketing" role="tabpanel" aria-labelledby="tab-marketing" hidden><div class="section-head"><h2>Preparar los contactos</h2><a id="csv_link" class="download" download>Descargar campaña CSV</a></div><div class="banner">Usar <b>enviar = 1</b> para la campaña y <b>rank_riesgo</b> para el orden. El cupo se fija antes de conocer las bajas de este mes.</div><div class="card"><h3>Cambio de riesgo entre los contactos</h3><div id="tendencias"></div><p class="note">Cambio del percentil mensual del auxiliar largo: subiendo, estable o bajando. Sin historia cuando no se puede comparar.</p></div><div class="card"><h3>Por qué estos clientes entraron en la campaña</h3>
-<p id="cobertura_perfiles" class="note"></p>
-<div id="detalle_perfiles" hidden>
-<div data-segmentos-marketing role="group" aria-label="Segmentos de negocio" id="segmentos_marketing"></div>
-<p class="note">El tamaño de cada círculo representa la cantidad de contactos. Elegí un segmento para explorarlo.</p>
-<div class="banner"><strong id="titulo_segmento"></strong><p id="motivo_segmento"></p><p class="note">La campaña selecciona los scores más altos hasta cubrir el cupo. Estas señales explican el riesgo estimado. La respuesta a un estímulo se mide por separado.</p></div>
-<div id="ficha_cliente" class="card" hidden>
-<h4 id="ficha_titulo" aria-live="polite"></h4>
-<div class="ficha-controles">
-<button type="button" id="ficha_anterior">Anterior</button>
-<button type="button" id="ficha_siguiente">Siguiente</button>
-<form id="ficha_buscar"><label>Buscar por orden de riesgo <input id="ficha_orden" type="number" min="1" required></label> <button type="submit">Ver contacto</button></form>
-</div>
-<p id="ficha_error" class="note" aria-live="polite"></p>
-<div id="ficha_motivos" class="fichas-motivos"></div>
+<section id="marketing" role="tabpanel" aria-labelledby="tab-marketing" hidden>
+<div class="section-head"><div><h2>Segmentación de campaña para Marketing</h2><p id="mkt_subtitulo" class="note" style="margin:4px 0 0"></p></div><a id="csv_link" class="download" download>Descargar campaña CSV</a></div>
+<div class="banner">Usar <b>enviar = 1</b> para la campaña y <b>rank_riesgo</b> para el orden. Los clusters agrupan a los estimulados según sus aportes <b>TreeSHAP bancarios de M3</b> (sin trayectoria <span class="mono">stk_*</span>) para separar motivos accionables; la evolución histórica del score muestra si el riesgo es <b>agudo</b> o <b>crónico</b>.</div>
+<div id="mkt_studio" hidden>
+<div id="mkt_kpis" class="mkt-kpis"></div>
 <div class="card">
-<h4>Cómo cambió su score de riesgo M3</h4>
-<div id="ficha_score" style="max-width:720px"></div>
-<div id="ficha_score_leyenda" class="legend"></div>
-<p id="ficha_score_actual" class="note" aria-live="polite"></p>
-<p class="note">Cada punto es el score oficial que M3 dio a ese cliente en ese mes. Un valor más alto indica mayor riesgo estimado. Los meses sin score dejan un hueco.</p>
+<div class="mkt-cluster-head"><div><h3 style="margin:0">Clusters de motivos bancarios del mes</h3><p id="mkt_calidad" class="note" style="margin:3px 0 0"></p></div></div>
+<div id="mkt_clusters_strip" class="mkt-strip" role="group" aria-label="Filtrar por cluster de motivo bancario"></div>
 </div>
-<p class="note">La posición compara el valor de este mes con toda la cartera que tiene dato. La baja es un riesgo estimado.</p>
+<div class="mkt-workspace">
+<div class="card" style="margin-bottom:0">
+<div class="mkt-toolbar">
+<div><h3 id="mkt_map_title" style="margin:0">Mapa de clientes estimulados</h3><p id="mkt_map_note" class="note" style="margin:2px 0 0"></p></div>
 </div>
-<details id="desglose_marketing">
-<summary>Ver el detalle de las señales del modelo</summary>
-<div id="senales_segmento" class="scroll"></div>
-<label>Señal principal <select id="grupo_perfiles"></select></label>
-<p id="tamano_grupo" class="note" aria-live="polite"></p>
-<p id="motivo_grupo" aria-live="polite"></p>
-<h4>Qué se observó en la señal principal</h4>
-<div class="scroll" id="lecturas_grupo"></div>
-<p class="note">La dirección describe el dato observado en los contactos. Cada una de estas señales aportó al score en su contexto. El reporte no compara esta medición contra los clientes CONTINUA.</p>
-<h4>Comparación con clientes fuera del cupo</h4>
-<div class="scroll" id="comparacion_cupo"></div>
-<p class="note">Valores observados en las fotos originales. El cambio compara al cliente consigo mismo. Los porcentajes usan solo datos válidos. Fuera del cupo describe la decisión de campaña, mientras que CONTINUA es una etiqueta de resultado.</p>
-<h4>Otras señales que elevaron el score</h4>
-<div class="scroll" id="motivos_secundarios"></div>
-<p class="note">El porcentaje indica en cuántos contactos del grupo apareció cada señal como segundo motivo.</p>
-</details>
-</div></div><div class="card"><h3>Cómo leer la salida comercial</h3><div class="scroll"><table><thead><tr><th>Campo</th><th>Uso</th></tr></thead><tbody><tr><td class="mono">prioridad_comercial</td><td>Orden de atención dentro de la campaña, derivado del ranking de riesgo.</td></tr><tr><td class="mono">saldo_cuentas</td><td>Saldo observado. Vacío significa desconocido; no equivale a cero.</td></tr><tr><td class="mono">indice_score_saldo</td><td>Score × saldo positivo: criterio orientativo de prioridad por saldo. No es una pérdida esperada ni el valor total del cliente.</td></tr><tr><td class="mono">perfil_marketing</td><td>Describe hasta dos señales que elevaron el score del contacto y sus valores observados.</td></tr><tr><td class="mono">motivo_riesgo_1 / 2</td><td>Variables con aportes positivos directos al score para los contactos. Explicación parcial del modelo, no causas de baja ni recomendaciones de canal.</td></tr><tr><td class="mono">prob_congelado_2019</td><td>Score de comparación. La recomendación oficial sigue siendo enviar.</td></tr></tbody></table></div></div></section>
+<div class="mkt-toolbar">
+<div class="mkt-seg-btns" role="group" aria-label="Colorear mapa por" id="mkt_color_btns">
+<button type="button" class="mkt-seg-btn" data-color="cluster" aria-pressed="true">Cluster</button>
+<button type="button" class="mkt-seg-btn" data-color="dinamica" aria-pressed="false">Agudo / Crónico</button>
+<button type="button" class="mkt-seg-btn" data-color="score" aria-pressed="false">Score M3</button>
+</div>
+<div class="mkt-seg-btns" role="group" aria-label="Filtrar dinámica temporal" id="mkt_din_btns">
+<button type="button" class="mkt-seg-btn" data-din="all" aria-pressed="true">Todos</button>
+<button type="button" class="mkt-seg-btn" data-din="2" aria-pressed="false">Agudos</button>
+<button type="button" class="mkt-seg-btn" data-din="1" aria-pressed="false">Crecientes</button>
+<button type="button" class="mkt-seg-btn" data-din="0" aria-pressed="false">Crónicos</button>
+</div>
+</div>
+<div class="mkt-canvas-wrap" id="mkt_canvas_wrap">
+<div class="mkt-zoom"><button type="button" id="mkt_zin" title="Acercar">+</button><button type="button" id="mkt_zout" title="Alejar">−</button><button type="button" id="mkt_zreset" title="Restablecer vista">⟲</button></div>
+<canvas id="mkt_canvas" aria-label="Mapa de clusters de clientes estimulados"></canvas>
+<div id="mkt_tip" class="mkt-tip"></div>
+</div>
+<div id="mkt_map_leg" class="mkt-map-leg"></div>
+<p class="note" style="margin-bottom:0">Hacé clic en cualquier punto del mapa para inspeccionar su histórico de score y sus motivos. Usá la rueda del mouse para hacer zoom o arrastrá para moverte.</p>
+</div>
+<div class="card mkt-dossier" style="margin-bottom:0">
+<h3 style="margin-bottom:10px">Ficha del individuo seleccionado</h3>
+<form id="mkt_buscar" class="mkt-search">
+<input id="mkt_query" type="text" inputmode="numeric" placeholder="Buscar por N° cliente o #rank" aria-label="Buscar por número de cliente o orden de riesgo">
+<button type="submit" class="mkt-btn primary">Buscar</button>
+<button type="button" id="mkt_prev" class="mkt-btn" title="Anterior en la vista">←</button>
+<button type="button" id="mkt_next" class="mkt-btn" title="Siguiente en la vista">→</button>
+<button type="button" id="mkt_jump_agudo" class="mkt-btn" title="Ver el caso más agudo de esta vista">Más agudo</button>
+</form>
+<p id="mkt_search_err" class="note" aria-live="polite" style="margin:0 0 8px;color:var(--danger)"></p>
+<div id="mkt_person_head" class="mkt-person-head"></div>
+<div id="mkt_person_stats" class="mkt-stat-row"></div>
+<div class="mkt-box">
+<h4><span>Histórico de score oficial M3</span><span id="mkt_hist_meta" class="note" style="font-weight:400"></span></h4>
+<div id="mkt_hist_chart"></div>
+<div id="mkt_hist_leg" class="legend" style="margin-bottom:0"></div>
+<div id="mkt_verdict" class="mkt-verdict"></div>
+</div>
+<div class="mkt-box" style="margin-bottom:0">
+<h4><span>Por qué M3 estima riesgo (Top 5 TreeSHAP bancario)</span></h4>
+<div id="mkt_shap_bars" class="mkt-shap-list"></div>
+</div>
+</div>
+</div>
+<div class="card">
+<div class="mkt-cluster-head"><div><h3 id="mkt_cl_title" style="margin:0"></h3><p id="mkt_cl_desc" class="note" style="margin:4px 0 0"></p></div><span id="mkt_cl_pill" class="pill"></span></div>
+<div id="mkt_cl_table" class="scroll"></div>
+<div id="mkt_cl_examples_wrap" style="margin-top:12px"><div class="note" style="margin-bottom:4px"><b>Casos representativos para explorar:</b> (clic para abrir ficha y ubicar en el mapa)</div><div id="mkt_cl_examples" class="mkt-examples"></div></div>
+<p class="note" style="margin-bottom:0">Valores observados en las fotos mensuales de la cartera. El aporte % corresponde a la contribución TreeSHAP positiva promedio dentro de las variables bancarias de M3.</p>
+</div>
+</div>
+<div id="mkt_vacio" class="card" hidden><p class="note" id="mkt_vacio_txt">Esta campaña todavía no cuenta con el análisis de clustering para marketing.</p></div>
+<div class="card"><details><summary>Ver tabla de tendencia de riesgo y diccionario de la salida comercial</summary>
+<h4 style="margin:12px 0 8px">Cambio de riesgo entre los contactos (auxiliar largo)</h4>
+<div id="tendencias"></div>
+<p class="note">Cambio del percentil mensual del auxiliar largo: subiendo, estable o bajando. Sin historia cuando no se puede comparar.</p>
+<h4 style="margin:16px 0 8px">Cómo leer la salida comercial (CSV)</h4>
+<div class="scroll"><table><thead><tr><th>Campo</th><th>Uso</th></tr></thead><tbody><tr><td class="mono">prioridad_comercial</td><td>Orden de atención dentro de la campaña, derivado del ranking de riesgo.</td></tr><tr><td class="mono">saldo_cuentas</td><td>Saldo observado. Vacío significa desconocido; no equivale a cero.</td></tr><tr><td class="mono">indice_score_saldo</td><td>Score × saldo positivo: criterio orientativo de prioridad por saldo. No es una pérdida esperada ni el valor total del cliente.</td></tr><tr><td class="mono">perfil_marketing</td><td>Describe hasta dos señales que elevaron el score del contacto y sus valores observados.</td></tr><tr><td class="mono">motivo_riesgo_1 / 2</td><td>Variables con aportes positivos directos al score para los contactos.</td></tr><tr><td class="mono">cluster_marketing_id / cluster_marketing</td><td>Identificador y nombre del cluster TreeSHAP bancario asignado en este reporte (solo para <span class="mono">enviar = 1</span>).</td></tr><tr><td class="mono">dinamica_riesgo_marketing</td><td>Clasificación histórica del score M3: <b>Agudo</b>, <b>Creciente</b>, <b>Crónico</b> o <b>Sin historia</b>.</td></tr><tr><td class="mono">motivo_shap_1 / 2</td><td>Las dos señales bancarias con mayor aporte positivo TreeSHAP en M3 para cada cliente estimulado.</td></tr><tr><td class="mono">prob_congelado_2019</td><td>Score de comparación. La recomendación oficial sigue siendo enviar.</td></tr></tbody></table></div>
+</details></div>
+</section>
 <section id="alertas" role="tabpanel" aria-labelledby="tab-alertas" hidden>
 <div class="section-head"><h2>Alertas de la corrida</h2><span id="contador_alertas" class="pill"></span></div>
 <p class="note alert-intro">Abrí un aviso para ver qué pasó, cómo afectó a la campaña y qué revisar. Las variables con el mismo problema se agrupan. Una alerta crítica requiere revisión; no significa siempre que la campaña se haya detenido.</p>
@@ -290,7 +373,7 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 <p><b>Calibración y AUC adversarial:</b> aún no se calculan en este pipeline. El dashboard de referencia sí los presenta; no se trasladaron sus valores porque pertenecen a otra corrida.</p>
 </div><p class="note">Las comparaciones A/B/C/D, Optuna e IPC del archivo de referencia son evidencia de experimentación separada. Debe verificarse su código y el corte temporal antes de usarlas para defender esta versión.</p></details></div>
 <div class="card"><h3>Historial de ejecución</h3><div id="operacion" class="scroll"></div><p class="note">El tiempo incluye CSV, reportes y publicación cuando existe una recepción final. Con el comando recibir se mide desde el inicio de copia; con procesar, desde el inicio del comando. Límite: 900 s.</p></div><div class="card"><h3>Controles registrados y evidencia pendiente</h3><div id="auditoria"></div><p class="note">Target de entrenamiento: BAJA+1 y BAJA+2, con peso 1,3952× para BAJA+2. Evaluación: solo BAJA+2. Comparaciones de target y de IPC: pendientes de evidencia.</p></div></section>
-<footer>Reporte local · Sin datos personales embebidos · <span id="generado"></span></footer></div>
+<footer>Reporte local · Uso interno · <span id="generado"></span></footer></div>
 <script src="tiempos.js"></script><script>
 /*__DATA__*/
 const $=id=>document.getElementById(id), esc=x=>String(x??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -316,7 +399,8 @@ $('flujo_lectura').innerHTML=flowSteps.map((step,i)=>'<li><h4><span class="step-
 const flowPolicies={siempre:'Configuración del reporte: M3 se reentrena cada mes. El PSI genera alertas; no hace falta que suba para reentrenar.',auto:'Configuración del reporte: la actualización de M3 se decide según cambios en los datos, calidad, rendimiento previo y antigüedad del modelo.',nunca:'Configuración del reporte: se conserva el M3 vigente; los auxiliares siguen actualizándose.'};
 $('flujo_politica').textContent=(flowPolicies[D.politica]||'La actualización de M3 sigue la política configurada.')+' El historial de ejecución muestra la decisión efectiva de cada mes, incluidos cambios de modo y recuperaciones. Este diagrama explica el proceso; no es un indicador de avance en vivo.';
 
-const tabs=[...document.querySelectorAll('[role=tab]')];function activate(t){tabs.forEach(b=>{const on=b===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;$(b.dataset.panel).hidden=!on})}tabs.forEach((t,i)=>{t.onclick=()=>activate(t);t.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;activate(tabs[n]);tabs[n].focus()}}});
+let onMarketingVisible=()=>{};
+const tabs=[...document.querySelectorAll('[role=tab]')];function activate(t){tabs.forEach(b=>{const on=b===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;$(b.dataset.panel).hidden=!on});if(t.dataset.panel==='marketing')requestAnimationFrame(()=>onMarketingVisible())}tabs.forEach((t,i)=>{t.onclick=()=>activate(t);t.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;activate(tabs[n]);tabs[n].focus()}}});
 const m3Btns=[...document.querySelectorAll('[data-m3]')];m3Btns.forEach(b=>{b.onclick=()=>{const k=b.dataset.m3;m3Btns.forEach(x=>{x.setAttribute('aria-pressed',x===b);$('m3_panel_'+x.dataset.m3).hidden=x!==b})}});
 $('contexto').textContent=u?`Foto actual: ${u.mes} · Último mes evaluado: ${last?.mes??'pendiente'} · ${H.length} meses procesados`:'Sin meses confirmados';$('generado').textContent=D.generado;
 if(D.demo)$('demo').innerHTML='<div class="banner warning"><b>DEMOSTRACIÓN CON DATOS SINTÉTICOS.</b> Sirve para verificar el reporte; no mide la ganancia real del pipeline.</div>';
@@ -331,167 +415,609 @@ $('segmentos').innerHTML=table(['Segmento','Clientes','Contactos'],(u?.comercial
 $('cierres').innerHTML=table(['Campaña','Contactos','BAJA+2 capturadas','Ganancia M$'],closed.map(h=>[h.mes,fmt(h.realizado.oficial.n_envios),fmt(h.realizado.oficial.n_baja2_contactados),fmt(h.realizado.oficial.gan_entregada_M,2)]));
 if(u)$('csv_link').href=`churn_${u.mes}.csv`;else $('csv_link').hidden=true;
 $('tendencias').innerHTML=table(['Tendencia','Contactos'],Object.entries(u?.comercial?.tendencias||{}).map(([k,v])=>[k.replaceAll('_',' '),fmt(v)]));
-const perfiles = D.perfiles_marketing;
-const temasMarketing = {
-  mtarjeta_visa_descuentos:'Monto de descuentos con Visa',
-  ctarjeta_visa_descuentos:'Cantidad de descuentos con Visa',
-  cproductos:'Cantidad de productos',
-  mcuenta_corriente:'Saldo en cuenta corriente',
-  mcaja_ahorro:'Saldo en caja de ahorro',
-  ccaja_ahorro:'Cantidad de cajas de ahorro',
-  mcaja_ahorro_dolares:'Saldo en caja de ahorro en dólares',
-  mrentabilidad_annual:'Rentabilidad anual',
-  mrentabilidad:'Rentabilidad del cliente',
-  ctrx_quarter:'Cantidad de transacciones del trimestre',
-  mprestamos_personales:'Monto de préstamos personales',
-  cprestamos_personales:'Cantidad de préstamos personales',
-  chomebanking_transacciones:'Operaciones en banca digital',
-  cmobile_app_trx:'Operaciones en la app',
-  mttarjeta_visa_debitos_automaticos:'Monto de débitos automáticos con Visa',
-  mcuenta_debitos_automaticos:'Monto de débitos automáticos en cuenta',
-  mcuentas_saldo:'Saldo total en cuentas',
-  mpayroll:'Monto de acreditación de sueldo',
-  mcomisiones:'Monto de comisiones',
-  mcomisiones_otras:'Monto de otras comisiones',
-  ccomisiones_mantenimiento:'Cantidad de comisiones de mantenimiento',
-  mcomisiones_mantenimiento:'Monto de comisiones de mantenimiento',
-  mtransferencias_emitidas:'Monto de transferencias emitidas',
-  mtransferencias_recibidas:'Monto de transferencias recibidas',
-  cliente_antiguedad:'Antigüedad como cliente',
-  cliente_edad:'Edad del cliente',
-  mactivos_margen:'Margen de productos activos',
-  mpasivos_margen:'Margen de productos pasivos',
-  Visa_Finiciomora:'Fecha de inicio de mora de Visa',
-  Visa_fultimo_cierre:'Fecha del último cierre de Visa',
-};
-const temaMarketing = nombre => Object.hasOwn(temasMarketing, nombre)
-  ? temasMarketing[nombre]
-  : nombre.replaceAll('_', ' ');
-const segmentosMarketing = [
-  {nombre:'Tarjetas y beneficios', claves:['mtarjeta_visa_descuentos','ctarjeta_visa_descuentos','mttarjeta_visa_debitos_automaticos','Visa_Finiciomora','Visa_fultimo_cierre']},
-  {nombre:'Cuentas y ahorro', claves:['mcuenta_corriente','mcaja_ahorro','ccaja_ahorro','mcaja_ahorro_dolares','mcuentas_saldo','mpasivos_margen']},
-  {nombre:'Productos y atención', claves:['cproductos','cliente_antiguedad','cliente_edad','mrentabilidad','mrentabilidad_annual']},
-  {nombre:'Crédito y financiación', claves:['mprestamos_personales','cprestamos_personales','mactivos_margen']},
-  {nombre:'Pagos y banca digital', claves:['ctrx_quarter','chomebanking_transacciones','cmobile_app_trx','mcuenta_debitos_automaticos','mtransferencias_emitidas','mtransferencias_recibidas']},
-  {nombre:'Sueldo y costos', claves:['mpayroll','mcomisiones','mcomisiones_otras','ccomisiones_mantenimiento','mcomisiones_mantenimiento']},
-];
-if (perfiles?.grupos?.length) {
-  $('cobertura_perfiles').textContent = `${fmt(perfiles.con_perfil)} de ${fmt(perfiles.contactos)} contactos tienen perfil. Cada uno aparece en un segmento según su señal principal.`;
-  $('detalle_perfiles').hidden = false;
-  const porVariable = new Map(segmentosMarketing.flatMap((s, i) => s.claves.map(clave => [clave, i])));
-  const segmentos = segmentosMarketing.map(s => ({...s, grupos:[], contactos:0}));
-  const otros = {nombre:'Otras necesidades', grupos:[], contactos:0};
-  perfiles.grupos.forEach(grupo => {
-    const segmento = segmentos[porVariable.get(grupo.motivo)] ?? otros;
-    segmento.grupos.push(grupo);
-    segmento.contactos += grupo.contactos;
-  });
-  const visibles = [...segmentos, otros].filter(s => s.contactos);
-  const mayor = Math.max(...visibles.map(s => s.contactos));
-  const selector = $('grupo_perfiles');
-  let activo;
-  let fichas = [];
-  let fichaActual = 0;
-  const fichasPorOrden = new Map((perfiles.fichas ?? []).map(ficha => [ficha[0], ficha]));
-  function verFicha(indice) {
-    $('ficha_cliente').hidden = !fichas.length;
-    if (!fichas.length) return;
-    fichaActual = indice;
-    const [orden, motivos, scores = []] = fichas[indice];
-    const meses = (perfiles.meses_score ?? []).map(mes => {
-      const texto = String(mes);
-      return texto.slice(4) + '/' + texto.slice(2, 4);
-    });
-    chart('ficha_score', 'ficha_score_leyenda', meses,
-      [{name:'Score oficial M3', c:'#007c78', y:scores}], 3, '', false);
-    const actual = scores.at(-1);
-    $('ficha_score_actual').textContent = actual == null ? '' : `Score de ${meses.at(-1)}: ${fmt(actual, 4)}`;
-    $('ficha_titulo').textContent = `Contacto #${fmt(orden)} · Riesgo de baja`;
-    $('ficha_orden').value = orden;
-    $('ficha_error').textContent = '';
-    $('ficha_anterior').disabled = indice === 0;
-    $('ficha_siguiente').disabled = indice === fichas.length - 1;
-    $('ficha_motivos').innerHTML = motivos.map(([variable, lectura, posicion]) => {
-      let comparacion = '';
-      if (posicion && posicion.empate >= 20) {
-        const valor = posicion.cero ? 'cero' : 'ese mismo valor';
-        comparacion = `<p class="note">Valor del mes: ${valor}. El ${fmt(posicion.empate, 1)} % de la cartera comparte ese valor.</p>`;
-      } else if (posicion) {
-        const nivel = posicion.p <= 10 ? 'Bajo en la cartera' : posicion.p >= 90 ? 'Alto en la cartera' : 'Posición en la cartera';
-        comparacion = `<div class="ficha-posicion" aria-hidden="true"><span style="left:${posicion.p}%"></span></div><p class="note">${nivel} · percentil ${posicion.p === 0 ? '&lt; 0,1' : fmt(posicion.p, 1)}</p>`;
-      }
-      return `<article class="ficha-motivo"><h4>${esc(temaMarketing(variable))}</h4><p>${esc(lectura)}</p>${comparacion}</article>`;
-    }).join('');
+const MKT = D.marketing_clusters;
+if (MKT?.clientes?.length) {
+  $('mkt_studio').hidden = false;
+  const CL_COLORS = ['#007c78','#2b5c9f','#c96a00','#9e2b63','#4f7a1c','#6a4fb5','#c43e3e','#4b6b78'];
+  const DIN_NAMES = ['Crónico','Creciente','Agudo','Sin historia'];
+  const DIN_COLORS = ['#2b5c9f','#d17a00','#c43e3e','#7d9099'];
+  const fmtMes = m => { const s = String(m); return s.slice(4) + '/' + s.slice(2, 4); };
+  const fmtVal = (v, tipo) => {
+    if (v == null || !Number.isFinite(Number(v))) return '—';
+    const n = Number(v);
+    if (tipo === 'm') return (n < 0 ? '-$ ' : '$ ') + fmt(Math.abs(n), 0);
+    if (tipo === 'c') return fmt(n, Math.abs(n % 1) > 1e-6 ? 1 : 0);
+    return fmt(n, 2);
+  };
+  const lerpColor = t => {
+    const c = Math.max(0, Math.min(1, t));
+    const stops = [[26,143,137],[240,180,41],[196,62,62]];
+    const p = c < .5 ? c * 2 : (c - .5) * 2;
+    const a = c < .5 ? stops[0] : stops[1], b = c < .5 ? stops[1] : stops[2];
+    return `rgb(${Math.round(a[0]+(b[0]-a[0])*p)},${Math.round(a[1]+(b[1]-a[1])*p)},${Math.round(a[2]+(b[2]-a[2])*p)})`;
+  };
+  const clById = new Map(MKT.clusters.map(c => [c.id, c]));
+  const byId = new Map();
+  const byRank = new Map();
+  MKT.clientes.forEach((c, idx) => { byId.set(c[0], idx); byRank.set(c[1], idx); });
+  const scoresSorted = MKT.clientes.map(c => c[5]).sort((a, b) => a - b);
+  const sMin = scoresSorted[0] ?? 0;
+  const sHi = scoresSorted[Math.floor(scoresSorted.length * 0.95)] ?? Math.max(sMin + .01, 1);
+
+  $('mkt_subtitulo').textContent = `Campaña ${MKT.mes} · ${fmt(MKT.n_contactos)} estimulados · ${MKT.k_clusters} clusters TreeSHAP bancarios (${MKT.metodo_proyeccion})`;
+  const dr = MKT.dinamica_resumen || {};
+  const tot = Math.max(MKT.n_contactos, 1);
+  $('mkt_kpis').innerHTML = [
+    ['Clusters descubiertos', fmt(MKT.k_clusters), `${fmt(MKT.n_vars_evaluadas)} variables bancarias`, 'clusters'],
+    ['Casos agudos', fmt(dr.agudo), `${fmt(100*(dr.agudo||0)/tot, 1)}% · salto brusco este mes`, 'agudo'],
+    ['En ascenso (crecientes)', fmt(dr.creciente), `${fmt(100*(dr.creciente||0)/tot, 1)}% · riesgo subiendo`, 'creciente'],
+    ['Casos crónicos', fmt(dr.cronico), `${fmt(100*(dr.cronico||0)/tot, 1)}% · riesgo sostenido`, 'cronico'],
+  ].map(([l, v, s, cls]) => `<div class="mkt-kpi ${cls}"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div><small>${esc(s)}</small></div>`).join('');
+
+  const qParts = [];
+  if (MKT.silueta != null) qParts.push(`Silueta coseno ${fmt(MKT.silueta, 3)}`);
+  if (MKT.estabilidad != null) qParts.push(`estabilidad entre semillas (ARI) ${fmt(MKT.estabilidad, 3)}`);
+  if (MKT.trustworthiness != null) qParts.push(`fidelidad mapa ${MKT.metodo_proyeccion} ${fmt(MKT.trustworthiness, 3)}`);
+  $('mkt_calidad').textContent = qParts.join(' · ');
+  $('mkt_map_title').textContent = `Mapa ${MKT.metodo_proyeccion} de perfiles bancarios (${fmt(MKT.n_contactos)} estimulados)`;
+  $('mkt_map_note').textContent = 'Distancia coseno sobre contribuciones TreeSHAP bancarias de M3. Clientes cercanos comparten los mismos motivos de riesgo.';
+
+  let activeCluster = null;
+  let activeDin = 'all';
+  let colorMode = 'cluster';
+  let selectedIdx = 0;
+  let hoveredIdx = -1;
+  let filteredIndices = [];
+  let zoom = 1, panX = 0, panY = 0;
+  let dragging = false, dragMoved = false, dragStartX = 0, dragStartY = 0, panStartX = 0, panStartY = 0;
+
+  const canvas = $('mkt_canvas');
+  const ctx = canvas.getContext('2d');
+  const tip = $('mkt_tip');
+  let cw = 600, ch = 460;
+
+  const isVisible = c => (activeCluster === null || c[4] === activeCluster) && (activeDin === 'all' || String(c[6]) === activeDin);
+  const pointColor = c => {
+    if (colorMode === 'dinamica') return DIN_COLORS[c[6]] || '#7d9099';
+    if (colorMode === 'score') return lerpColor((c[5] - sMin) / Math.max(sHi - sMin, 1e-6));
+    return CL_COLORS[c[4] % CL_COLORS.length];
+  };
+  const toScreen = (wx, wy) => {
+    const pad = 28;
+    const bx = pad + ((wx + 1) * 0.5) * (cw - 2 * pad);
+    const by = ch - pad - ((wy + 1) * 0.5) * (ch - 2 * pad);
+    return [cw / 2 + (bx - cw / 2) * zoom + panX, ch / 2 + (by - ch / 2) * zoom + panY];
+  };
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cw = rect.width; ch = rect.height;
+    const nw = Math.round(cw * dpr), nh = Math.round(ch * dpr);
+    if (canvas.width !== nw || canvas.height !== nh) { canvas.width = nw; canvas.height = nh; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return true;
   }
-  $('ficha_anterior').addEventListener('click', () => verFicha(fichaActual - 1));
-  $('ficha_siguiente').addEventListener('click', () => verFicha(fichaActual + 1));
-  $('ficha_buscar').addEventListener('submit', event => {
-    event.preventDefault();
-    const orden = Number($('ficha_orden').value);
-    const ficha = fichasPorOrden.get(orden);
-    if (!ficha) {
-      $('ficha_error').textContent = 'No hay un contacto con ese orden en la campaña.';
+
+  function drawMap() {
+    if (!resizeCanvas()) return;
+    ctx.clearRect(0, 0, cw, ch);
+
+    // Subtle coordinate grid
+    ctx.strokeStyle = 'rgba(19,46,59,0.045)';
+    ctx.lineWidth = 1;
+    for (let g = -0.5; g <= 0.5; g += 0.5) {
+      const [gx] = toScreen(g, 0), [, gy] = toScreen(0, g);
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, ch); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(cw, gy); ctx.stroke();
+    }
+
+    const rBase = Math.max(2.1, Math.min(4.2, 2.5 * Math.sqrt(zoom)));
+    const pts = MKT.clientes;
+    const hasFilter = activeCluster !== null || activeDin !== 'all';
+
+    // 1) Inactive points (if filtered)
+    if (hasFilter) {
+      ctx.fillStyle = 'rgba(120,145,155,0.12)';
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const c = pts[i];
+        if (isVisible(c)) continue;
+        const [sx, sy] = toScreen(c[2], c[3]);
+        if (sx < -6 || sx > cw + 6 || sy < -6 || sy > ch + 6) continue;
+        ctx.moveTo(sx + rBase * 0.8, sy);
+        ctx.arc(sx, sy, rBase * 0.8, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+
+    // 2) Active points grouped slightly by fill for speed
+    ctx.globalAlpha = hasFilter ? 0.82 : 0.72;
+    for (let i = 0; i < pts.length; i++) {
+      if (i === selectedIdx) continue;
+      const c = pts[i];
+      if (!isVisible(c)) continue;
+      const [sx, sy] = toScreen(c[2], c[3]);
+      if (sx < -6 || sx > cw + 6 || sy < -6 || sy > ch + 6) continue;
+      ctx.fillStyle = pointColor(c);
+      ctx.beginPath();
+      ctx.arc(sx, sy, rBase, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 3) Cluster centroid labels (clean pill badges)
+    if (colorMode === 'cluster' && zoom < 3.5) {
+      ctx.font = '600 11px system-ui,-apple-system,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      MKT.clusters.forEach(cl => {
+        if (activeCluster !== null && cl.id !== activeCluster) return;
+        const [cx, cy] = toScreen(cl.centroid[0], cl.centroid[1]);
+        if (cx < 20 || cx > cw - 20 || cy < 16 || cy > ch - 16) return;
+        const label = cl.nombre.length > 28 ? cl.nombre.slice(0, 27) + '…' : cl.nombre;
+        const w = ctx.measureText(label).width + 18;
+        const h = 21;
+        const lx = Math.max(w / 2 + 8, Math.min(cw - w / 2 - 8, cx));
+        const ly = Math.max(h / 2 + 8, Math.min(ch - h / 2 - 8, cy));
+        ctx.fillStyle = 'rgba(255,255,255,0.90)';
+        ctx.strokeStyle = CL_COLORS[cl.id % CL_COLORS.length];
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(lx - w / 2, ly - h / 2, w, h, 10);
+        else ctx.rect(lx - w / 2, ly - h / 2, w, h);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#132e3b';
+        ctx.fillText(label, lx, ly + 0.5);
+      });
+    }
+
+    // 4) Hovered point ring
+    if (hoveredIdx >= 0 && hoveredIdx !== selectedIdx) {
+      const hc = pts[hoveredIdx];
+      const [hx, hy] = toScreen(hc[2], hc[3]);
+      ctx.beginPath();
+      ctx.arc(hx, hy, rBase + 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = pointColor(hc);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#132e3b';
+      ctx.stroke();
+    }
+
+    // 5) Selected individual highlight (unmistakable halo)
+    if (selectedIdx >= 0 && selectedIdx < pts.length) {
+      const sc = pts[selectedIdx];
+      const [sx, sy] = toScreen(sc[2], sc[3]);
+      ctx.beginPath();
+      ctx.arc(sx, sy, rBase + 8, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(19,46,59,0.14)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(sx, sy, rBase + 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = '#132e3b';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(sx, sy, rBase + 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = pointColor(sc);
+      ctx.fill();
+    }
+  }
+
+  function renderMapLegend() {
+    if (colorMode === 'cluster') {
+      $('mkt_map_leg').innerHTML = MKT.clusters.map(cl =>
+        `<span><i class="dot" style="background:${CL_COLORS[cl.id % CL_COLORS.length]}"></i>${esc(cl.nombre)}</span>`
+      ).join('');
+    } else if (colorMode === 'dinamica') {
+      $('mkt_map_leg').innerHTML = [2, 1, 0, 3].map(code =>
+        `<span><i class="dot" style="background:${DIN_COLORS[code]}"></i>${esc(DIN_NAMES[code])}</span>`
+      ).join('');
+    } else {
+      $('mkt_map_leg').innerHTML = `<span>Menor (${fmt(sMin, 3)})<span class="mkt-grad"></span>Mayor (${fmt(sHi, 3)}+)</span>`;
+    }
+  }
+
+  function renderClusterStrip() {
+    const maxN = Math.max(...MKT.clusters.map(c => c.n), 1);
+    const mkAll = () => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'mkt-chip';
+      b.setAttribute('aria-pressed', activeCluster === null);
+      b.innerHTML = `<div class="mkt-chip-head"><span class="mkt-chip-dot" style="background:#132e3b"></span><span>Todos los clusters</span></div>`
+        + `<div class="mkt-chip-meta"><span>${fmt(MKT.n_contactos)} contactos</span><span>100 %</span></div>`
+        + `<div class="mkt-chip-bar"><span style="width:100%;background:#132e3b"></span></div>`;
+      b.onclick = () => { activeCluster = null; updateView(); };
+      return b;
+    };
+    const chips = MKT.clusters.map(cl => {
+      const col = CL_COLORS[cl.id % CL_COLORS.length];
+      const pctAg = cl.n ? (100 * cl.dinamica.agudo / cl.n) : 0;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'mkt-chip';
+      b.setAttribute('aria-pressed', activeCluster === cl.id);
+      b.innerHTML = `<div class="mkt-chip-head"><span class="mkt-chip-dot" style="background:${col}"></span><span>${esc(cl.nombre)}</span></div>`
+        + `<div class="mkt-chip-meta"><span>${fmt(cl.n)} (${fmt(cl.pct_campana, 1)}%)</span><span>${fmt(pctAg, 0)}% agudos</span></div>`
+        + `<div class="mkt-chip-bar"><span style="width:${(100 * cl.n / maxN).toFixed(1)}%;background:${col}"></span></div>`;
+      b.onclick = () => { activeCluster = activeCluster === cl.id ? null : cl.id; updateView(); };
+      return b;
+    });
+    $('mkt_clusters_strip').replaceChildren(mkAll(), ...chips);
+  }
+
+  function renderScoreHistory(c) {
+    const scores = c[10] || [];
+    const envs = c[11] || [];
+    const meses = MKT.meses || [];
+    const cortes = MKT.cortes || [];
+    const validos = scores.filter(v => v != null && Number.isFinite(v));
+    const validCortes = cortes.filter(v => v != null && Number.isFinite(v));
+    if (!validos.length) {
+      $('mkt_hist_chart').innerHTML = '<div class="empty">Sin histórico de scores disponible.</div>';
+      $('mkt_hist_leg').innerHTML = '';
       return;
     }
-    const segmento = segmentos[porVariable.get(ficha[1][0][0])] ?? otros;
-    if (segmento !== activo) verSegmento(segmento);
-    verFicha(fichas.findIndex(item => item[0] === orden));
-  });
-  function verGrupo() {
-    const grupo = activo.grupos[Number(selector.value)];
-    $('tamano_grupo').textContent = `${fmt(grupo.contactos)} contactos con esta señal principal`;
-    const sinSegundo = grupo.secundarios.find(([nombre]) => !nombre)?.[1] ?? 0;
-    $('motivo_grupo').textContent = `${temaMarketing(grupo.motivo)} fue la señal con mayor aporte positivo entre las variables directas que mostramos para estos contactos.`;
-    $('lecturas_grupo').innerHTML = table(['Lectura del dato', 'Contactos', '% del grupo'],
-      grupo.lecturas.map(([texto, n]) => [texto, fmt(n), fmt(100 * n / grupo.contactos, 1) + ' %']));
-    const comparacion = (grupo.comparacion ?? []).flatMap(({medida, elegidos, fuera}) =>
-      [[medida, 'Contactos de este grupo', elegidos], [medida, 'Fuera del cupo', fuera]]
-        .map(([nombre, poblacion, v]) => [nombre, poblacion, fmt(v.n), fmt(v.mediana, 2),
-          v.n ? `${fmt(v.p25, 2)} a ${fmt(v.p75, 2)}` : '—',
-          v.n ? fmt(v.pct_cero, 1) + ' %' : '—',
-          v.n ? fmt(v.pct_positivo, 1) + ' %' : '—', fmt(v.mediana_positivos, 2)]));
-    $('comparacion_cupo').innerHTML = table(['Medición', 'Población', 'Con dato', 'Mediana',
-      'Mitad central', '% con cero', '% positivo', 'Mediana de positivos'], comparacion);
-    const filas = grupo.secundarios.filter(([nombre]) => nombre).slice(0, 6)
-      .map(([nombre, n]) => {
-        const lectura = grupo.lecturas_secundarias[nombre];
-        return [temaMarketing(nombre), fmt(n), fmt(100 * n / grupo.contactos, 1) + ' %',
-          lectura ? `${lectura[0]} (${fmt(lectura[1])} de ${fmt(n)})` : '—'];
-      });
-    if (sinSegundo) filas.push(['Sin segundo motivo directo', fmt(sinSegundo), fmt(100 * sinSegundo / grupo.contactos, 1) + ' %', '—']);
-    $('motivos_secundarios').innerHTML = table(['Segunda señal', 'Contactos', '% del grupo', 'Lectura más frecuente'], filas);
+    const W = 520, HH = 188, L = 52, R = 16, T = 16, B = 30;
+    const hi = Math.max(0.05, ...validos, ...validCortes) * 1.12;
+    const lo = 0;
+    const X = i => L + (meses.length < 2 ? (W - L - R) / 2 : i * (W - L - R) / (meses.length - 1));
+    const Y = v => T + (hi - v) * (HH - T - B) / (hi - lo || 1);
+    const dinColor = DIN_COLORS[c[6]] || '#007c78';
+
+    let svg = `<svg viewBox="0 0 ${W} ${HH}" role="img" aria-label="Evolución del score oficial M3 del cliente">`;
+    svg += `<defs><linearGradient id="mktArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${dinColor}" stop-opacity="0.22"/><stop offset="100%" stop-color="${dinColor}" stop-opacity="0.01"/></linearGradient></defs>`;
+    for (let k = 0; k <= 4; k++) {
+      const v = lo + (hi - lo) * k / 4, y = Y(v);
+      svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#e5eef0"/>`
+        + `<text x="${L - 7}" y="${y + 3.5}" text-anchor="end" font-size="10" fill="#5b707c">${fmt(v, 3)}</text>`;
+    }
+    meses.forEach((m, i) => {
+      svg += `<text x="${X(i)}" y="${HH - 8}" text-anchor="middle" font-size="10" fill="#5b707c">${esc(fmtMes(m))}</text>`;
+    });
+
+    // Campaign cutoff dashed line
+    let dCut = '', openCut = false;
+    cortes.forEach((cv, i) => {
+      if (cv == null || !Number.isFinite(cv)) { openCut = false; return; }
+      dCut += (openCut ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(cv).toFixed(1);
+      openCut = true;
+    });
+    if (dCut) svg += `<path d="${dCut}" fill="none" stroke="#8aa0aa" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+
+    // Area + line for client score
+    let dLine = '', segs = [], curSeg = [];
+    scores.forEach((v, i) => {
+      if (v == null || !Number.isFinite(v)) { if (curSeg.length) { segs.push(curSeg); curSeg = []; } return; }
+      curSeg.push([X(i), Y(v)]);
+    });
+    if (curSeg.length) segs.push(curSeg);
+    segs.forEach(seg => {
+      const pStr = seg.map((p, k) => (k ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('');
+      dLine += pStr;
+      if (seg.length >= 2) {
+        const y0 = Y(0).toFixed(1);
+        svg += `<path d="${pStr}L${seg.at(-1)[0].toFixed(1)},${y0}L${seg[0][0].toFixed(1)},${y0}Z" fill="url(#mktArea)"/>`;
+      }
+    });
+    if (dLine) svg += `<path d="${dLine}" fill="none" stroke="${dinColor}" stroke-width="2.5"/>`;
+
+    // Dots (solid if stimulated that month, hollow if not)
+    scores.forEach((v, i) => {
+      if (v == null || !Number.isFinite(v)) return;
+      const x = X(i), y = Y(v), stim = envs[i] === 1, lastPt = i === meses.length - 1;
+      const tipTxt = `${fmtMes(meses[i])}: score ${fmt(v, 4)} · ${stim ? 'En campaña (enviar=1)' : 'Fuera de cupo'}`;
+      svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${lastPt ? 5.2 : 3.8}" fill="${stim ? dinColor : '#ffffff'}" stroke="${dinColor}" stroke-width="${lastPt ? 2.4 : 2}"><title>${esc(tipTxt)}</title></circle>`;
+    });
+
+    svg += '</svg>';
+    $('mkt_hist_chart').innerHTML = svg;
+    $('mkt_hist_leg').innerHTML = `<span><i class="dot" style="background:${dinColor}"></i>En campaña</span>`
+      + `<span><i class="dot" style="background:#fff;border:2px solid ${dinColor}"></i>Fuera de cupo</span>`
+      + `<span><i class="dot" style="background:#8aa0aa;border-radius:0;height:2px;width:14px;vertical-align:middle"></i>Umbral de corte mensual</span>`;
   }
-  function verSegmento(segmento) {
-    activo = segmento;
-    const claves = new Set(segmento.grupos.map(grupo => grupo.motivo));
-    fichas = (perfiles.fichas ?? []).filter(([, motivos]) => claves.has(motivos[0][0]));
-    verFicha(0);
-    botones.forEach((boton, i) => boton.setAttribute('aria-pressed', visibles[i] === segmento));
-    $('titulo_segmento').textContent = segmento.nombre;
-    const principales = segmento.grupos.slice(0, 2)
-      .map(grupo => `${temaMarketing(grupo.motivo)} (${fmt(grupo.contactos)} contactos)`);
-    $('motivo_segmento').textContent = `Las señales principales más frecuentes en este segmento fueron ${principales.join(' y ')}.`;
-    $('senales_segmento').innerHTML = table(['Señal principal', 'Contactos', '% del segmento'],
-      segmento.grupos.map(grupo => [temaMarketing(grupo.motivo), fmt(grupo.contactos),
-        fmt(100 * grupo.contactos / segmento.contactos, 1) + ' %']));
-    selector.replaceChildren(...segmento.grupos.map((grupo, i) =>
-      new Option(temaMarketing(grupo.motivo), i)));
-    verGrupo();
+
+  function renderPerson(idx) {
+    if (idx < 0 || idx >= MKT.clientes.length) return;
+    selectedIdx = idx;
+    const c = MKT.clientes[idx];
+    const [id, rank, , , clId, score, din, saldo, nPrev, ratioSalto, scoresHist, , motivos] = c;
+    const cl = clById.get(clId) || { nombre: `Cluster ${clId + 1}` };
+    const clColor = CL_COLORS[clId % CL_COLORS.length];
+
+    const posInView = filteredIndices.indexOf(idx);
+    $('mkt_prev').disabled = posInView <= 0;
+    $('mkt_next').disabled = posInView < 0 || posInView >= filteredIndices.length - 1;
+    $('mkt_search_err').textContent = '';
+
+    $('mkt_person_head').innerHTML = `<div><div class="mkt-person-id">Cliente ${esc(id)} <span class="note" style="font-weight:500">· Rank #${fmt(rank)}</span></div>`
+      + `<div class="mkt-badges">`
+      + `<span class="mkt-badge" style="background:${clColor}18;color:${clColor}"><i class="dot" style="background:${clColor};margin:0"></i>${esc(cl.nombre)}</span>`
+      + `<span class="mkt-badge din-${din}">${esc(DIN_NAMES[din])}</span>`
+      + `</div></div>`;
+
+    const saldoCart = MKT.saldo_cartera_mediano;
+    $('mkt_person_stats').innerHTML = [
+      ['Score M3 del mes', fmt(score, 4), `Corte: ${fmt(MKT.corte_actual, 4)}`],
+      ['Saldo en cuentas', fmtVal(saldo, 'm'), saldoCart != null ? `Mediana cartera: ${fmtVal(saldoCart, 'm')}` : 'Observado en el mes'],
+      ['Últimos 3 meses', `${fmt(nPrev)} / 3`, nPrev === 0 ? 'Primer contacto reciente' : 'Meses previos en campaña'],
+    ].map(([l, v, s]) => `<div class="mkt-mini"><span>${esc(l)}</span><b>${esc(v)}</b><span style="font-size:10.5px;margin-top:2px">${esc(s)}</span></div>`).join('');
+
+    $('mkt_hist_meta').textContent = `${fmtMes(MKT.meses[0])} → ${fmtMes(MKT.meses.at(-1))}`;
+    renderScoreHistory(c);
+
+    const prevValid = (scoresHist || []).slice(0, -1).filter(v => v != null && Number.isFinite(v));
+    const prevLast = prevValid.length ? prevValid.at(-1) : null;
+    let verdict = '';
+    if (din === 2) {
+      verdict = `<b>Salto agudo:</b> su score subió ${ratioSalto != null ? `×${fmt(ratioSalto, 1)} frente a su mediana previa` : 'bruscamente este mes'}${prevLast != null ? ` (mes anterior: ${fmt(prevLast, 4)} → actual: ${fmt(score, 4)})` : ''} y no había estado en campaña en los últimos 3 meses.`;
+    } else if (din === 1) {
+      verdict = `<b>Riesgo creciente:</b> viene aumentando su score${prevLast != null ? ` (${fmt(prevLast, 4)} → ${fmt(score, 4)})` : ''}, con ${nPrev} contacto(s) previo(s) en los últimos 3 meses.`;
+    } else if (din === 0) {
+      verdict = `<b>Riesgo crónico:</b> ya venía con probabilidad elevada de baja (${nPrev} de los últimos 3 meses en campaña).`;
+    } else {
+      verdict = '<b>Sin historia previa:</b> no hay scores anteriores registrados para evaluar si es agudo o crónico.';
+    }
+    const vEl = $('mkt_verdict');
+    vEl.className = `mkt-verdict din-${din}`;
+    vEl.innerHTML = verdict;
+
+    const maxShare = Math.max(...(motivos || []).map(m => m[1] || 0), 1);
+    $('mkt_shap_bars').innerHTML = (motivos && motivos.length) ? motivos.map(([vIdx, share, obs, prev, pct, emp]) => {
+      const [, vName, vTipo] = MKT.vars[vIdx] || ['', 'Variable', 'r'];
+      const partes = [];
+      if (obs != null) {
+        partes.push(`Mes actual: <b>${esc(fmtVal(obs, vTipo))}</b>`);
+        if (prev != null) {
+          const d = obs - prev;
+          const dir = d < 0 ? 'bajó' : d > 0 ? 'subió' : 'sin cambio';
+          const pctChg = prev !== 0 ? ` (${d > 0 ? '+' : ''}${fmt(100 * d / Math.abs(prev), 0)}%)` : '';
+          partes.push(d === 0 ? `mes anterior: ${esc(fmtVal(prev, vTipo))} (igual)` : `${dir} desde ${esc(fmtVal(prev, vTipo))}${esc(pctChg)}`);
+        }
+        if (emp != null && emp >= 20) {
+          partes.push(`${fmt(emp, 0)}% de la cartera tiene ese valor`);
+        } else if (pct != null) {
+          partes.push(`percentil ${fmt(pct, 1)} de la cartera`);
+        }
+      } else {
+        partes.push('Aporte calculado sobre historial / variable derivada del mes');
+      }
+      return `<div class="mkt-shap-item">`
+        + `<div class="mkt-shap-top"><span>${esc(vName)}</span><span style="color:var(--teal)">+${fmt(share, 1)}%</span></div>`
+        + `<div class="mkt-shap-track"><div class="mkt-shap-fill" style="width:${(100 * share / maxShare).toFixed(1)}%;background:${clColor}"></div></div>`
+        + `<div class="mkt-shap-obs">${partes.join(' · ')}</div>`
+        + `</div>`;
+    }).join('') : '<p class="note">Sin desglose TreeSHAP disponible para este individuo.</p>';
+
+    // Sync active highlight in representative examples
+    document.querySelectorAll('.mkt-ex-btn').forEach(b => b.setAttribute('aria-current', Number(b.dataset.rank) === rank));
+    drawMap();
   }
-  const botones = visibles.map(segmento => {
-    const boton = document.createElement('button');
-    boton.type = 'button';
-    boton.className = 'segmento-marketing';
-    const diametro = 100 * Math.sqrt(segmento.contactos / mayor);
-    boton.innerHTML = `<span aria-hidden="true" class="burbuja" style="width:${diametro}px;height:${diametro}px"></span><strong>${esc(segmento.nombre)}</strong><small>${fmt(segmento.contactos)} · ${fmt(100 * segmento.contactos / perfiles.contactos, 1)} %</small>`;
-    boton.addEventListener('click', () => verSegmento(segmento));
-    return boton;
+
+  function renderClusterDetail() {
+    if (activeCluster === null) {
+      $('mkt_cl_title').textContent = 'Resumen comparativo de todos los clusters';
+      $('mkt_cl_desc').textContent = 'Elegí un cluster arriba para ver sus señales bancarias comparadas contra los clientes fuera de cupo.';
+      $('mkt_cl_pill').textContent = `${MKT.k_clusters} clusters`;
+      $('mkt_cl_table').innerHTML = table(
+        ['Cluster de motivo bancario', 'Contactos', '% cupo', 'Score mediano', 'Saldo mediano', '% agudos', 'Señal principal'],
+        MKT.clusters.map(cl => [
+          cl.nombre,
+          fmt(cl.n),
+          fmt(cl.pct_campana, 1) + ' %',
+          fmt(cl.score_mediano, 4),
+          fmtVal(cl.saldo_mediano, 'm'),
+          cl.n ? fmt(100 * cl.dinamica.agudo / cl.n, 1) + ' %' : '—',
+          cl.senales[0]?.nombre || '—',
+        ])
+      );
+      const exs = MKT.clusters.map(cl => cl.ejemplos?.[0]).filter(r => r != null);
+      $('mkt_cl_examples').innerHTML = exs.map(r => {
+        const idx = byRank.get(r); if (idx == null) return '';
+        const c = MKT.clientes[idx];
+        const cl = clById.get(c[4]);
+        return `<button type="button" class="mkt-ex-btn" data-rank="${r}">#${fmt(r)} · ID ${esc(c[0])} (${esc(cl?.nombre.slice(0, 18) || '')})</button>`;
+      }).join('');
+      return;
+    }
+
+    const cl = clById.get(activeCluster);
+    if (!cl) return;
+    $('mkt_cl_title').textContent = `Cluster: ${cl.nombre}`;
+    const pctAg = cl.n ? (100 * cl.dinamica.agudo / cl.n) : 0;
+    const pctCr = cl.n ? (100 * cl.dinamica.cronico / cl.n) : 0;
+    $('mkt_cl_desc').textContent = `${fmt(cl.n)} estimulados (${fmt(cl.pct_campana, 1)}% de la campaña) · Score mediano ${fmt(cl.score_mediano, 4)} · Saldo mediano ${fmtVal(cl.saldo_mediano, 'm')}${MKT.saldo_cartera_mediano != null ? ` (vs. ${fmtVal(MKT.saldo_cartera_mediano, 'm')} fuera de cupo)` : ''} · ${fmt(pctAg, 1)}% agudos / ${fmt(pctCr, 1)}% crónicos.`;
+    $('mkt_cl_pill').textContent = `${fmt(cl.n)} clientes`;
+    $('mkt_cl_table').innerHTML = table(
+      ['Señal bancaria (TreeSHAP)', 'Peso en cluster', '% afectados', 'Mediana cluster', 'Mediana fuera cupo', 'Cambio vs. mes ant.', '% en cero'],
+      (cl.senales || []).map(s => [
+        s.nombre,
+        fmt(s.pct_aporte, 1) + ' %',
+        fmt(s.pct_afectados, 1) + ' %',
+        fmtVal(s.mediana_cluster, s.tipo),
+        fmtVal(s.mediana_fuera, s.tipo),
+        s.cambio_mediano != null ? (s.cambio_mediano > 0 ? '+' : '') + fmtVal(s.cambio_mediano, s.tipo) : '—',
+        s.pct_cero != null ? fmt(s.pct_cero, 1) + ' %' : '—',
+      ])
+    );
+    $('mkt_cl_examples').innerHTML = (cl.ejemplos || []).map(r => {
+      const idx = byRank.get(r); if (idx == null) return '';
+      const c = MKT.clientes[idx];
+      return `<button type="button" class="mkt-ex-btn" data-rank="${r}">#${fmt(r)} · ID ${esc(c[0])} · ${esc(DIN_NAMES[c[6]])} (${fmt(c[5], 3)})</button>`;
+    }).join('');
+  }
+
+  function updateView(keepSelected = false) {
+    filteredIndices = [];
+    for (let i = 0; i < MKT.clientes.length; i++) {
+      if (isVisible(MKT.clientes[i])) filteredIndices.push(i);
+    }
+    renderClusterStrip();
+    renderMapLegend();
+    renderClusterDetail();
+    if (!filteredIndices.length) {
+      drawMap();
+      return;
+    }
+    if (!keepSelected || !filteredIndices.includes(selectedIdx)) {
+      selectedIdx = filteredIndices[0];
+    }
+    renderPerson(selectedIdx);
+  }
+
+  // Controls
+  $('mkt_color_btns').addEventListener('click', e => {
+    const btn = e.target.closest('[data-color]'); if (!btn) return;
+    colorMode = btn.dataset.color;
+    document.querySelectorAll('#mkt_color_btns [data-color]').forEach(b => b.setAttribute('aria-pressed', b === btn));
+    renderMapLegend();
+    drawMap();
   });
-  $('segmentos_marketing').replaceChildren(...botones);
-  selector.addEventListener('change', verGrupo);
-  verSegmento(visibles.reduce((a, b) => a.contactos >= b.contactos ? a : b));
+  $('mkt_din_btns').addEventListener('click', e => {
+    const btn = e.target.closest('[data-din]'); if (!btn) return;
+    activeDin = btn.dataset.din;
+    document.querySelectorAll('#mkt_din_btns [data-din]').forEach(b => b.setAttribute('aria-pressed', b === btn));
+    updateView();
+  });
+  $('mkt_cl_examples').addEventListener('click', e => {
+    const btn = e.target.closest('[data-rank]'); if (!btn) return;
+    const idx = byRank.get(Number(btn.dataset.rank));
+    if (idx != null) renderPerson(idx);
+  });
+  $('mkt_prev').onclick = () => {
+    const p = filteredIndices.indexOf(selectedIdx);
+    if (p > 0) renderPerson(filteredIndices[p - 1]);
+  };
+  $('mkt_next').onclick = () => {
+    const p = filteredIndices.indexOf(selectedIdx);
+    if (p >= 0 && p < filteredIndices.length - 1) renderPerson(filteredIndices[p + 1]);
+  };
+  $('mkt_jump_agudo').onclick = () => {
+    const agudos = filteredIndices.filter(i => MKT.clientes[i][6] === 2);
+    const pool = agudos.length ? agudos : filteredIndices;
+    if (!pool.length) return;
+    const best = pool.reduce((a, b) => (MKT.clientes[b][9] ?? 0) > (MKT.clientes[a][9] ?? 0) ? b : a, pool[0]);
+    renderPerson(best);
+  };
+  $('mkt_buscar').addEventListener('submit', e => {
+    e.preventDefault();
+    const raw = $('mkt_query').value.trim();
+    if (!raw) return;
+    const soloRank = raw.startsWith('#');
+    const num = Number(raw.replace(/^#/, '').replace(/[.,\s]/g, ''));
+    if (!Number.isFinite(num)) { $('mkt_search_err').textContent = 'Ingresá un número de cliente o un orden (#rank).'; return; }
+    let idx = soloRank ? byRank.get(num) : (byId.has(num) ? byId.get(num) : byRank.get(num));
+    if (idx == null) {
+      $('mkt_search_err').textContent = `No se encontró el cliente ni el orden "${raw}" entre los estimulados de ${MKT.mes}.`;
+      return;
+    }
+    const c = MKT.clientes[idx];
+    if (!isVisible(c)) {
+      activeCluster = null; activeDin = 'all';
+      document.querySelectorAll('#mkt_din_btns [data-din]').forEach(b => b.setAttribute('aria-pressed', b.dataset.din === 'all'));
+      selectedIdx = idx;
+      updateView(true);
+    } else {
+      renderPerson(idx);
+    }
+  });
+
+  // Canvas hit-test, hover tooltip, click, pan & zoom
+  function nearestPoint(mx, my, maxDist = 16) {
+    let best = -1, bestD2 = maxDist * maxDist;
+    const pts = MKT.clientes;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < pts.length; i++) {
+        const vis = isVisible(pts[i]);
+        if ((pass === 0 && !vis) || (pass === 1 && vis)) continue;
+        const [sx, sy] = toScreen(pts[i][2], pts[i][3]);
+        const dx = sx - mx, dy = sy - my, d2 = dx * dx + dy * dy;
+        if (d2 < bestD2) { bestD2 = d2; best = i; }
+      }
+      if (best >= 0) return best;
+    }
+    return -1;
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    dragging = true; dragMoved = false;
+    dragStartX = e.clientX; dragStartY = e.clientY;
+    panStartX = panX; panStartY = panY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    if (dragging) {
+      const dx = e.clientX - dragStartX, dy = e.clientY - dragStartY;
+      if (Math.hypot(dx, dy) > 4) dragMoved = true;
+      if (dragMoved) { panX = panStartX + dx; panY = panStartY + dy; tip.style.display = 'none'; drawMap(); return; }
+    }
+    const hit = nearestPoint(mx, my, 15);
+    if (hit !== hoveredIdx) { hoveredIdx = hit; drawMap(); }
+    if (hit >= 0) {
+      const c = MKT.clientes[hit];
+      const cl = clById.get(c[4]);
+      const topMot = c[12]?.[0] ? (MKT.vars[c[12][0][0]]?.[1] || '') : '';
+      tip.innerHTML = `<strong>Cliente ${esc(c[0])} · #${fmt(c[1])}</strong>`
+        + `${esc(cl?.nombre || '')}<br>`
+        + `Score: <b>${fmt(c[5], 4)}</b> · ${esc(DIN_NAMES[c[6]])}<br>`
+        + (topMot ? `<small>Top motivo: ${esc(topMot)}</small>` : '');
+      tip.style.display = 'block';
+      const tx = Math.min(cw - 255, Math.max(8, mx + 14));
+      const ty = my > ch - 110 ? Math.max(8, my - 92) : my + 14;
+      tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
+    } else {
+      tip.style.display = 'none';
+    }
+  });
+  canvas.addEventListener('pointerup', e => {
+    if (!dragging) return;
+    dragging = false;
+    if (!dragMoved) {
+      const rect = canvas.getBoundingClientRect();
+      const hit = nearestPoint(e.clientX - rect.left, e.clientY - rect.top, 18);
+      if (hit >= 0) {
+        const c = MKT.clientes[hit];
+        if (!isVisible(c)) {
+          activeCluster = null; activeDin = 'all';
+          document.querySelectorAll('#mkt_din_btns [data-din]').forEach(b => b.setAttribute('aria-pressed', b.dataset.din === 'all'));
+          selectedIdx = hit;
+          updateView(true);
+        } else {
+          renderPerson(hit);
+        }
+      }
+    }
+  });
+  canvas.addEventListener('pointerleave', () => { dragging = false; hoveredIdx = -1; tip.style.display = 'none'; drawMap(); });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.25 : 0.8;
+    const nextZoom = Math.max(1, Math.min(12, zoom * factor));
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left - cw / 2, my = e.clientY - rect.top - ch / 2;
+    const k = nextZoom / zoom;
+    panX = mx - (mx - panX) * k;
+    panY = my - (my - panY) * k;
+    zoom = nextZoom;
+    if (zoom <= 1.01) { zoom = 1; panX = 0; panY = 0; }
+    drawMap();
+  }, { passive: false });
+  $('mkt_zin').onclick = () => { zoom = Math.min(12, zoom * 1.4); drawMap(); };
+  $('mkt_zout').onclick = () => { zoom = Math.max(1, zoom / 1.4); if (zoom <= 1.01) { zoom = 1; panX = 0; panY = 0; } drawMap(); };
+  $('mkt_zreset').onclick = () => { zoom = 1; panX = 0; panY = 0; drawMap(); };
+
+  onMarketingVisible = () => drawMap();
+  window.addEventListener('resize', () => { if (!$('marketing').hidden) drawMap(); });
+  updateView();
 } else {
-  $('cobertura_perfiles').textContent = 'Esta campaña no tiene perfiles de marketing disponibles.';
+  $('mkt_vacio').hidden = false;
+  $('mkt_subtitulo').textContent = u ? `Campaña ${u.mes}` : 'Sin campaña confirmada';
 }
 function chart(id,leg,xs,series,dec=1,suffix='',zero=true){const vals=series.flatMap(s=>s.y).filter(v=>v!=null&&Number.isFinite(v));if(!vals.length){$(id).innerHTML='<div class="empty">Esperando meses con datos suficientes.</div>';$(leg).innerHTML='';return}const W=620,HH=245,L=58,R=16,T=18,B=35;let lo=zero?Math.min(0,...vals):Math.min(...vals),hi=Math.max(...vals);if(hi===lo)hi=lo+(zero?1:.01);const pad=(hi-lo)*.1;hi+=pad;lo-=pad;const X=i=>L+(xs.length<2?(W-L-R)/2:i*(W-L-R)/(xs.length-1)),Y=v=>T+(hi-v)*(HH-T-B)/(hi-lo);let svg=`<svg viewBox="0 0 ${W} ${HH}" role="img" aria-label="${esc(id)}">`;for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);svg+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e4ebed"/><text x="${L-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#5b707c">${esc(fmt(v,dec)+suffix)}</text>`}xs.forEach((x,i)=>{if(i%Math.max(1,Math.ceil(xs.length/7))===0||i===xs.length-1)svg+=`<text x="${X(i)}" y="${HH-8}" text-anchor="middle" font-size="10" fill="#5b707c">${esc(x)}</text>`});series.forEach(s=>{let d='',open=false;s.y.forEach((v,i)=>{if(v==null||!Number.isFinite(v)){open=false;return}d+=(open?'L':'M')+X(i)+','+Y(v);open=true;if(xs.length<15)svg+=`<circle cx="${X(i)}" cy="${Y(v)}" r="3" fill="${s.c}"/>`});svg+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2.6"/>`});$(id).innerHTML=svg+'</svg>';$(leg).innerHTML=series.map(s=>`<span><i class="dot" style="background:${s.c}"></i>${esc(s.name)}</span>`).join('')}
 chart('ganancias','leg_gan',closed.map(h=>h.mes),models.map(m=>({name:names[m],c:colors[m],y:closed.map(h=>h.realizado[m]?.gan_entregada_M)})),0,'M');
