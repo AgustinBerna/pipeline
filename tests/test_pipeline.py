@@ -135,3 +135,44 @@ def test_ffill_solo_estado_recupera_niveles_y_deja_variaciones_en_nan(base,monke
     for col_var in ('mcuentas_saldo_delta1', 'mcuentas_saldo_delta2', 'mcuentas_saldo_ratiolag1', 'pctdelta1_mcuentas_saldo', 'ctrx_quarter_delta1'):
         assert X_ff[col_var].isna().all(), f'{col_var} debería quedar en NaN'
     assert X_ff['mpayroll_delta1'].notna().sum() > 0
+
+
+def test_shap_aditivo_ensemble_m5_y_marketing(base):
+    import numpy as np
+    from src import features, marketing
+    assert modelos._origen_directo('dpct_mcuentas_saldo_slope4', {'mcuentas_saldo'}) == 'mcuentas_saldo'
+    assert modelos._origen_directo('dpct_ctrx_quarter', {'ctrx_quarter'}) == 'ctrx_quarter'
+
+    main.cmd_procesar(202001)
+    m3 = modelos.cargar_modelo('stack_v2', cfg.ESTADO_DIR / 'modelos')
+    m4 = modelos.cargar_modelo('et_drift_pruned', cfg.ESTADO_DIR / 'modelos')
+    fuente = datos.cargar_historia([201910, 201911, 201912, 202001])
+    bundle = json.loads((cfg.ESTADO_DIR / 'bundle.json').read_text())
+    spec = bundle['spec']
+    X_fe = features.construir_features_mes(fuente, spec, 202001)
+    X_stk = stacking.construir_features_stack(202001, X_fe.index)
+    X_m3 = pd.concat([X_fe, X_stk], axis=1).head(25)
+    X_m4 = features.preparar_matriz_m2(X_fe, fuente, 202001, m4.drifted_vars, set(spec['base'])).head(25)
+
+    # Aditividad exacta en espacio de probabilidad calibrada: sum_j phi_prob_j == p_cal - p0_cal
+    for mod, Xm in ((m3, X_m3), (m4, X_m4)):
+        phi = mod.shap_prob_por_columna(Xm)
+        Xa = modelos.alinear_columnas(Xm, mod.cols)
+        esperado = np.zeros(len(Xm), dtype=np.float64)
+        for b in mod.boosters:
+            c = np.asarray(b.predict(Xa, pred_contrib=True, num_threads=cfg.NUM_HILOS), dtype=np.float64)
+            p_raw = 1.0 / (1.0 + np.exp(-np.clip(c.sum(axis=1), -30.0, 30.0)))
+            p0_raw = 1.0 / (1.0 + np.exp(-np.clip(c[:, -1], -30.0, 30.0)))
+            esperado += modelos.corregir_probabilidad(p_raw, mod.frac_continua) - modelos.corregir_probabilidad(p0_raw, mod.frac_continua)
+        esperado /= len(mod.boosters)
+        assert np.allclose(phi.sum(axis=1), esperado, atol=1e-6)
+
+    mot = m3.motivos_contacto(X_m3, spec['base'], m4=m4, X_m4=X_m4, peso_m4=0.40)
+    assert mot['motivo_riesgo_1'].notna().any()
+    assert (mot['aporte_riesgo_1'].dropna() > 0).all()
+
+    mkt = json.loads((cfg.ESTADO_DIR / 'marketing' / '202001.json').read_text(encoding='utf-8'))
+    assert mkt['version'] == marketing.VERSION_ANALISIS
+    assert mkt['modelo_explicado'] == 'M5 (60% M3 + 40% M4)'
+    assert mkt['clusters'] and mkt['clientes']
+

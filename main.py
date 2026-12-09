@@ -787,6 +787,10 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
             )
         except (TimeoutError, ValueError, modelos.lgb.basic.LightGBMError, MemoryError) as e:
             m3 = mod_vigente
+            if usar_m2 and m2 is not None and m2.drifted_vars:
+                X_m2_mes = features.preparar_matriz_m2(X_fe_mes, fuente_corr, mes, m2.drifted_vars, orig_set, cache_pct_extra)
+            else:
+                X_m2_mes = X_fe_mes
             recuperaciones.append(f"M3: se usó el último modelo válido. {type(e).__name__}: {e}")
             decision = {**decision, "accion": "respaldo", "motivo": recuperaciones[-1]}
             progreso.aviso("No se pudo completar el nuevo M3. Se calcularán los scores con el último M3 válido; la campaña puede continuar. Revisar la causa antes del próximo mes.", recuperaciones[-1])
@@ -797,6 +801,7 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     prob_m3 = m3.predecir(X_mes)
     preds = {}
     modelo_oficial_nombre = "stack_v2"
+    w2 = 0.0
     if usar_m2 and m2 is not None:
         w2 = float(getattr(cfg, "PESO_MODELO_2", 0.40))
         prob_m2 = m2.predecir(X_m2_mes)
@@ -859,8 +864,15 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     tendencia = np.where(np.isnan(d1_rk), "Sin_historia", np.where(d1_rk > 0.05, "Subiendo", np.where(d1_rk < -0.05, "Bajando", "Estable")))
     saldo = fuente_corr[mes]["mcuentas_saldo"].reindex(X_mes.index).to_numpy("float64") if "mcuentas_saldo" in fuente_corr[mes].columns else np.full(n_clientes, np.nan)
 
+    m4_activo = m2 if (usar_m2 and m2 is not None and w2 > 0.0) else None
     inicio_motivos = time.time()
-    motivos = m3.motivos_contacto(X_mes.iloc[orden[:k_envios]], spec["base"]).reindex(X_mes.index)
+    motivos = m3.motivos_contacto(
+        X_mes.iloc[orden[:k_envios]],
+        spec["base"],
+        m4=m4_activo,
+        X_m4=X_m2_mes.iloc[orden[:k_envios]] if m4_activo is not None else None,
+        peso_m4=w2,
+    ).reindex(X_mes.index)
     print(f"   Motivos del score para {k_envios:,} contactos: {time.time()-inicio_motivos:.1f}s")
     df_out = pd.DataFrame({
         cfg.ID_COL: X_mes.index.to_numpy(),
@@ -890,6 +902,9 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
         df_out=df_out,
         spec=spec,
         output_dir=cfg.OUTPUT_DIR,
+        m4=m4_activo,
+        X_m4_mes=X_m2_mes if m4_activo is not None else None,
+        peso_m4=w2,
     )
     etiquetas_mkt = marketing.etiquetas_para_csv(analisis_mkt, df_out[cfg.ID_COL])
     for col in etiquetas_mkt.columns:
@@ -897,7 +912,8 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     if analisis_mkt is not None:
         marketing.guardar_analisis_marketing(mes, analisis_mkt)
         print(
-            f"   Clustering marketing ({analisis_mkt['k_clusters']} clusters, "
+            f"   Clustering marketing ({analisis_mkt.get('modelo_explicado', 'M3')} · "
+            f"{analisis_mkt['k_clusters']} clusters, "
             f"{analisis_mkt['metodo_proyeccion']}): {time.time()-inicio_mkt:.1f}s"
         )
 

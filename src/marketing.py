@@ -34,7 +34,7 @@ import config as cfg
 from src import calidad, datos, features, modelos, stacking
 from src.operacion import json_atomico
 
-VERSION_ANALISIS = 3
+VERSION_ANALISIS = 4
 
 # Catálogo legible de variables bancarias y features de dominio
 NOMBRES_VARS: dict[str, str] = {
@@ -522,6 +522,28 @@ def _valor_y_contexto_cartera(
     return info
 
 
+def _agrupar_shap_bancario(
+    modelo: modelos.ModeloLGB,
+    X_env: pd.DataFrame,
+    orig_set: set[str],
+    fechas_set: set[str],
+) -> dict[str, np.ndarray]:
+    """Calcula TreeSHAP en espacio de probabilidad calibrada y lo agrupa por variable bancaria."""
+    phi_prob = modelo.shap_prob_por_columna(X_env)
+    var_cols: dict[str, list[int]] = {}
+    for i, col in enumerate(modelo.cols):
+        if col.startswith("stk_"):
+            continue
+        base = modelos._origen_directo(col, orig_set)
+        if base is not None:
+            if base in fechas_set:
+                continue
+            var_cols.setdefault(base, []).append(i)
+        elif col.startswith("dom_"):
+            var_cols.setdefault(col, []).append(i)
+    return {v: phi_prob[:, idxs].sum(axis=1) for v, idxs in var_cols.items()}
+
+
 def construir_analisis_marketing(
     mes: int,
     m3: modelos.ModeloLGB,
@@ -531,8 +553,12 @@ def construir_analisis_marketing(
     df_out: pd.DataFrame,
     spec: dict,
     output_dir: Path | None = None,
+    m4: modelos.ModeloLGB | None = None,
+    X_m4_mes: pd.DataFrame | None = None,
+    peso_m4: float = 0.0,
 ) -> dict | None:
-    """Construye el payload completo de Marketing basado en TreeSHAP bancario de M3."""
+    """Construye el payload completo de Marketing basado en TreeSHAP bancario en espacio
+    de probabilidad calibrada: si `m4` está presente, combina M5 = (1-w)*M3 + w*M4."""
     output_dir = output_dir or cfg.OUTPUT_DIR
     env = df_out.loc[df_out["enviar"] == 1].sort_values("rank_riesgo")
     if env.empty:
@@ -544,42 +570,37 @@ def construir_analisis_marketing(
     probs = env["probabilidad"].to_numpy(dtype=np.float64)
     corte_actual = float(np.min(probs))
 
-    X_env = X_mes.reindex(ids_env)
-    Xa = features.alinear_columnas(X_env, m3.cols)
-
-    # 1) TreeSHAP nativo de LightGBM promediado entre las semillas de M3
-    contribs = np.mean(
-        [b.predict(Xa, pred_contrib=True, num_threads=cfg.NUM_HILOS) for b in m3.boosters],
-        axis=0,
-    )
-    shap_feats = contribs[:, :-1]
-
-    # 2) Agrupar contribuciones por variable bancaria (excluyendo stk_*)
+    # 1-2) TreeSHAP bancario en espacio de probabilidad calibrada (M5 = 60% M3 + 40% M4, o M3 solo)
     orig_set = set(spec.get("base", []))
     fechas_set = set(spec.get("fechas", []))
-    var_cols: dict[str, list[int]] = {}
-    for i, col in enumerate(m3.cols):
-        if col.startswith("stk_"):
-            continue
-        base = modelos._origen_directo(col, orig_set)
-        if base is not None:
-            if base in fechas_set:
-                continue
-            var_cols.setdefault(base, []).append(i)
-        elif col.startswith("dom_"):
-            var_cols.setdefault(col, []).append(i)
+    X_env = X_mes.reindex(ids_env)
+    shap_m3 = _agrupar_shap_bancario(m3, X_env, orig_set, fechas_set)
 
-    if not var_cols:
+    usar_m5 = m4 is not None and X_m4_mes is not None and float(peso_m4) > 0.0
+    if usar_m5:
+        w4 = float(peso_m4)
+        w3 = 1.0 - w4
+        shap_m4 = _agrupar_shap_bancario(m4, X_m4_mes.reindex(ids_env), orig_set, fechas_set)
+        todas_vars = sorted(set(shap_m3) | set(shap_m4))
+        zeros = np.zeros(len(ids_env), dtype=np.float64)
+        shap_comb = {
+            v: w3 * shap_m3.get(v, zeros) + w4 * shap_m4.get(v, zeros)
+            for v in todas_vars
+        }
+        modelo_explicado = f"M5 ({int(round(w3 * 100))}% M3 + {int(round(w4 * 100))}% M4)"
+    else:
+        shap_comb = shap_m3
+        modelo_explicado = "M3 (stack_v2)"
+
+    if not shap_comb:
         return None
 
-    var_names = sorted(var_cols.keys())
-    M_shap = np.column_stack(
-        [shap_feats[:, var_cols[v]].sum(axis=1) for v in var_names]
-    ).astype(np.float32)
+    var_names = sorted(shap_comb.keys())
+    M_shap = np.column_stack([shap_comb[v] for v in var_names]).astype(np.float32)
     M_pos = np.maximum(M_shap, 0.0)
 
-    # Filtrar columnas que nunca tienen aporte positivo en el mes
-    activas = M_pos.sum(axis=0) > 1e-6
+    # Filtrar columnas que nunca tienen aporte positivo en el mes (en espacio de probabilidad)
+    activas = M_pos.sum(axis=0) > 1e-7
     if not activas.any():
         return None
     var_names = [v for v, ok in zip(var_names, activas) if ok]
@@ -755,7 +776,7 @@ def construir_analisis_marketing(
         motivos_i = []
         for j in top_idx_clientes[i]:
             val_shap = float(M_pos[i, j])
-            if val_shap <= 1e-4:
+            if val_shap <= 1e-6:
                 continue
             v = var_names[int(j)]
             ctx = ctx_cartera.get(v)
@@ -801,6 +822,7 @@ def construir_analisis_marketing(
     return dict(
         version=VERSION_ANALISIS,
         mes=int(mes),
+        modelo_explicado=modelo_explicado,
         n_contactos=int(n_clientes),
         n_vars_evaluadas=len(var_names),
         k_clusters=int(k_opt),
@@ -911,6 +933,7 @@ def cargar_o_generar_analisis_marketing(
         return None
 
     fuente_corr = {}
+    ch_mes = None
     prev = None
     ref_cal = bundle.get("ref_calidad", {})
     imp_base = bundle.get("imp_base")
@@ -919,14 +942,37 @@ def cargar_o_generar_analisis_marketing(
         ch = calidad.chequear_mes(df_m, ref_cal, spec["base"], mes=m, prev=prev, imp_base=imp_base)
         df_c = calidad.corregir_mes(df_m, ch, spec["base"])
         fuente_corr[m] = df_c
+        if m == mes:
+            ch_mes = ch
         prev = df_c
 
-    X_fe = features.construir_features_mes(fuente_corr, spec, mes)
+    mes_prev = datos.mes_menos(mes, 1)
+    df_estado_mes = None
+    cols_ffill_mes = []
+    min_ffill = int(getattr(cfg, "FFILL_SOLO_ESTADO_MIN_ROTAS", 20))
+    if ch_mes and len(ch_mes["rotas"]) >= min_ffill and mes_prev in fuente_corr:
+        df_estado_mes, cols_ffill_mes = calidad.aplicar_ffill_solo_estado(
+            fuente_corr[mes], fuente_corr[mes_prev], ch_mes["rotas"],
+        )
+
+    X_fe = features.construir_features_mes(
+        fuente_corr, spec, mes, df_estado=df_estado_mes, cols_ffill=cols_ffill_mes,
+    )
     X_stk = stacking.construir_features_stack(mes, X_fe.index)
     X_mes = pd.concat([X_fe, X_stk], axis=1)
     m3 = modelos.cargar_modelo("stack_v2", cfg.ESTADO_DIR / "modelos")
+    m4 = None
+    X_m4 = None
+    w4 = 0.0
+    m4_meta = cfg.ESTADO_DIR / "modelos" / "et_drift_pruned.json"
+    if getattr(cfg, "USAR_MODELO_2", False) and m4_meta.is_file():
+        try:
+            m4 = modelos.cargar_modelo("et_drift_pruned", cfg.ESTADO_DIR / "modelos")
+            X_m4 = features.preparar_matriz_m2(X_fe, fuente_corr, mes, m4.drifted_vars, set(spec["base"]))
+            w4 = float(getattr(cfg, "PESO_MODELO_2", 0.40))
+        except Exception:
+            m4, X_m4, w4 = None, None, 0.0
     df_out = pd.read_csv(csv_mes, low_memory=False)
-    mes_prev = datos.mes_menos(mes, 1)
 
     analisis = construir_analisis_marketing(
         mes=mes,
@@ -937,6 +983,9 @@ def cargar_o_generar_analisis_marketing(
         df_out=df_out,
         spec=spec,
         output_dir=output_dir,
+        m4=m4,
+        X_m4_mes=X_m4,
+        peso_m4=w4,
     )
     if analisis is not None:
         try:

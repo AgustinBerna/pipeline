@@ -117,7 +117,7 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 <div class="grid"><div class="card"><h3>Resultados de campañas evaluadas</h3><div id="ganancias"></div><div id="leg_gan" class="legend"></div><p class="note">Ganancia según la fórmula de la consigna y el cupo entregado. No representa ingresos cobrados ni mide el efecto causal de la campaña.</p></div><div class="card"><h3>Distribución de la cartera actual</h3><div id="segmentos"></div><p class="note">Los segmentos expresan prioridad relativa dentro del mes.</p></div></div><div class="card"><h3>Resultados de campañas que ya podemos evaluar</h3><div id="cierres" class="scroll"></div></div></section>
 <section id="marketing" role="tabpanel" aria-labelledby="tab-marketing" hidden>
 <div class="section-head"><div><h2>Segmentación de campaña para Marketing</h2><p id="mkt_subtitulo" class="note" style="margin:4px 0 0"></p></div><a id="csv_link" class="download" download>Descargar campaña CSV</a></div>
-<div class="banner">Usar <b>enviar = 1</b> para la campaña y <b>rank_riesgo</b> para el orden. Los clusters agrupan a los estimulados según sus aportes <b>TreeSHAP bancarios de M3</b> (sin trayectoria <span class="mono">stk_*</span>) para separar motivos accionables; la evolución histórica del score muestra si el riesgo es <b>agudo</b> o <b>crónico</b>.</div>
+<div id="mkt_banner" class="banner">Usar <b>enviar = 1</b> para la campaña y <b>rank_riesgo</b> para el orden. Los clusters agrupan a los estimulados según sus aportes <b>TreeSHAP bancarios de M5 (60% M3 + 40% M4)</b> en espacio de probabilidad calibrada (sin trayectoria <span class="mono">stk_*</span>) para separar motivos accionables; la evolución histórica del score muestra si el riesgo es <b>agudo</b> o <b>crónico</b>.</div>
 <div id="mkt_studio" hidden>
 <div id="mkt_kpis" class="mkt-kpis"></div>
 <div class="card">
@@ -133,7 +133,7 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 <div class="mkt-seg-btns" role="group" aria-label="Colorear mapa por" id="mkt_color_btns">
 <button type="button" class="mkt-seg-btn" data-color="cluster" aria-pressed="true">Cluster</button>
 <button type="button" class="mkt-seg-btn" data-color="dinamica" aria-pressed="false">Agudo / Crónico</button>
-<button type="button" class="mkt-seg-btn" data-color="score" aria-pressed="false">Score M3</button>
+<button type="button" class="mkt-seg-btn" data-color="score" aria-pressed="false" id="mkt_btn_score">Score M5</button>
 </div>
 <div class="mkt-seg-btns" role="group" aria-label="Filtrar dinámica temporal" id="mkt_din_btns">
 <button type="button" class="mkt-seg-btn" data-din="all" aria-pressed="true">Todos</button>
@@ -163,13 +163,13 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 <div id="mkt_person_head" class="mkt-person-head"></div>
 <div id="mkt_person_stats" class="mkt-stat-row"></div>
 <div class="mkt-box">
-<h4><span>Histórico de score oficial M3</span><span id="mkt_hist_meta" class="note" style="font-weight:400"></span></h4>
+<h4><span id="mkt_hist_title">Histórico de score oficial (M5)</span><span id="mkt_hist_meta" class="note" style="font-weight:400"></span></h4>
 <div id="mkt_hist_chart"></div>
 <div id="mkt_hist_leg" class="legend" style="margin-bottom:0"></div>
 <div id="mkt_verdict" class="mkt-verdict"></div>
 </div>
 <div class="mkt-box" style="margin-bottom:0">
-<h4><span>Por qué M3 estima riesgo (Top 5 TreeSHAP bancario)</span></h4>
+<h4><span id="mkt_shap_title">Por qué M5 estima riesgo (Top 5 TreeSHAP bancario)</span></h4>
 <div id="mkt_shap_bars" class="mkt-shap-list"></div>
 </div>
 </div>
@@ -178,7 +178,7 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 <div class="mkt-cluster-head"><div><h3 id="mkt_cl_title" style="margin:0"></h3><p id="mkt_cl_desc" class="note" style="margin:4px 0 0"></p></div><span id="mkt_cl_pill" class="pill"></span></div>
 <div id="mkt_cl_table" class="scroll"></div>
 <div id="mkt_cl_examples_wrap" style="margin-top:12px"><div class="note" style="margin-bottom:4px"><b>Casos representativos para explorar:</b> (clic para abrir ficha y ubicar en el mapa)</div><div id="mkt_cl_examples" class="mkt-examples"></div></div>
-<p class="note" style="margin-bottom:0">Valores observados en las fotos mensuales de la cartera. El aporte % corresponde a la contribución TreeSHAP positiva promedio dentro de las variables bancarias de M3.</p>
+<p id="mkt_cl_foot" class="note" style="margin-bottom:0">Valores observados en las fotos mensuales de la cartera. El aporte % corresponde a la contribución TreeSHAP positiva promedio en probabilidad calibrada dentro de las variables bancarias de M5 (60% M3 + 40% M4).</p>
 </div>
 </div>
 <div id="mkt_vacio" class="card" hidden><p class="note" id="mkt_vacio_txt">Esta campaña todavía no cuenta con el análisis de clustering para marketing.</p></div>
@@ -187,7 +187,7 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 <div id="tendencias"></div>
 <p class="note">Cambio del percentil mensual del auxiliar largo: subiendo, estable o bajando. Sin historia cuando no se puede comparar.</p>
 <h4 style="margin:16px 0 8px">Cómo leer la salida comercial (CSV)</h4>
-<div class="scroll"><table><thead><tr><th>Campo</th><th>Uso</th></tr></thead><tbody><tr><td class="mono">prioridad_comercial</td><td>Orden de atención dentro de la campaña, derivado del ranking de riesgo.</td></tr><tr><td class="mono">saldo_cuentas</td><td>Saldo observado. Vacío significa desconocido; no equivale a cero.</td></tr><tr><td class="mono">indice_score_saldo</td><td>Score × saldo positivo: criterio orientativo de prioridad por saldo. No es una pérdida esperada ni el valor total del cliente.</td></tr><tr><td class="mono">perfil_marketing</td><td>Describe hasta dos señales que elevaron el score del contacto y sus valores observados.</td></tr><tr><td class="mono">motivo_riesgo_1 / 2</td><td>Variables con aportes positivos directos al score para los contactos.</td></tr><tr><td class="mono">cluster_marketing_id / cluster_marketing</td><td>Identificador y nombre del cluster TreeSHAP bancario asignado en este reporte (solo para <span class="mono">enviar = 1</span>).</td></tr><tr><td class="mono">dinamica_riesgo_marketing</td><td>Clasificación histórica del score M3: <b>Agudo</b>, <b>Creciente</b>, <b>Crónico</b> o <b>Sin historia</b>.</td></tr><tr><td class="mono">motivo_shap_1 / 2</td><td>Las dos señales bancarias con mayor aporte positivo TreeSHAP en M3 para cada cliente estimulado.</td></tr><tr><td class="mono">prob_congelado_2019</td><td>Score de comparación. La recomendación oficial sigue siendo enviar.</td></tr></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Campo</th><th>Uso</th></tr></thead><tbody><tr><td class="mono">prioridad_comercial</td><td>Orden de atención dentro de la campaña, derivado del ranking de riesgo.</td></tr><tr><td class="mono">saldo_cuentas</td><td>Saldo observado. Vacío significa desconocido; no equivale a cero.</td></tr><tr><td class="mono">indice_score_saldo</td><td>Score × saldo positivo: criterio orientativo de prioridad por saldo. No es una pérdida esperada ni el valor total del cliente.</td></tr><tr><td class="mono">perfil_marketing</td><td>Describe hasta dos señales que elevaron el score del contacto y sus valores observados.</td></tr><tr><td class="mono">motivo_riesgo_1 / 2</td><td>Variables con aportes positivos directos al score para los contactos.</td></tr><tr><td class="mono">cluster_marketing_id / cluster_marketing</td><td>Identificador y nombre del cluster TreeSHAP bancario asignado en este reporte (solo para <span class="mono">enviar = 1</span>).</td></tr><tr><td class="mono">dinamica_riesgo_marketing</td><td>Clasificación histórica del score oficial (M5): <b>Agudo</b>, <b>Creciente</b>, <b>Crónico</b> o <b>Sin historia</b>.</td></tr><tr><td class="mono">motivo_shap_1 / 2</td><td>Las dos señales bancarias con mayor aporte positivo TreeSHAP en probabilidad calibrada (M5 = 60% M3 + 40% M4) para cada cliente estimulado.</td></tr><tr><td class="mono">prob_congelado_2019</td><td>Score de comparación. La recomendación oficial sigue siendo enviar.</td></tr></tbody></table></div>
 </details></div>
 </section>
 <section id="alertas" role="tabpanel" aria-labelledby="tab-alertas" hidden>
@@ -689,7 +689,14 @@ if (MKT?.clientes?.length) {
   const sMin = scoresSorted[0] ?? 0;
   const sHi = scoresSorted[Math.floor(scoresSorted.length * 0.95)] ?? Math.max(sMin + .01, 1);
 
-  $('mkt_subtitulo').textContent = `Campaña ${MKT.mes} · ${fmt(MKT.n_contactos)} estimulados · ${MKT.k_clusters} clusters TreeSHAP bancarios (${MKT.metodo_proyeccion})`;
+  const mktMod = MKT.modelo_explicado || 'M5 (60% M3 + 40% M4)';
+  const mktModCorto = mktMod.split(' ')[0];
+  $('mkt_subtitulo').textContent = `Campaña ${MKT.mes} · ${fmt(MKT.n_contactos)} estimulados · ${MKT.k_clusters} clusters TreeSHAP bancarios de ${mktMod} (${MKT.metodo_proyeccion})`;
+  $('mkt_banner').innerHTML = `Usar <b>enviar = 1</b> para la campaña y <b>rank_riesgo</b> para el orden. Los clusters agrupan a los estimulados según sus aportes <b>TreeSHAP bancarios de ${esc(mktMod)}</b> en espacio de probabilidad calibrada (sin trayectoria <span class="mono">stk_*</span>) para separar motivos accionables; la evolución histórica del score muestra si el riesgo es <b>agudo</b> o <b>crónico</b>.`;
+  $('mkt_btn_score').textContent = `Score ${mktModCorto}`;
+  $('mkt_hist_title').textContent = `Histórico de score oficial (${mktModCorto})`;
+  $('mkt_shap_title').textContent = `Por qué ${mktModCorto} estima riesgo (Top 5 TreeSHAP bancario)`;
+  $('mkt_cl_foot').textContent = `Valores observados en las fotos mensuales de la cartera. El aporte % corresponde a la contribución TreeSHAP positiva promedio en probabilidad calibrada dentro de las variables bancarias de ${mktMod}.`;
   const dr = MKT.dinamica_resumen || {};
   const tot = Math.max(MKT.n_contactos, 1);
   $('mkt_kpis').innerHTML = [
@@ -705,7 +712,7 @@ if (MKT?.clientes?.length) {
   if (MKT.trustworthiness != null) qParts.push(`fidelidad mapa ${MKT.metodo_proyeccion} ${fmt(MKT.trustworthiness, 3)}`);
   $('mkt_calidad').textContent = qParts.join(' · ');
   $('mkt_map_title').textContent = `Mapa ${MKT.metodo_proyeccion} de perfiles bancarios (${fmt(MKT.n_contactos)} estimulados)`;
-  $('mkt_map_note').textContent = 'Distancia coseno sobre contribuciones TreeSHAP bancarias de M3. Clientes cercanos comparten los mismos motivos de riesgo.';
+  $('mkt_map_note').textContent = `Distancia coseno sobre contribuciones TreeSHAP bancarias en probabilidad calibrada de ${mktMod}. Clientes cercanos comparten los mismos motivos de riesgo.`;
 
   let activeCluster = null;
   let activeDin = 'all';
@@ -914,7 +921,7 @@ if (MKT?.clientes?.length) {
     const Y = v => T + (hi - v) * (HH - T - B) / (hi - lo || 1);
     const dinColor = DIN_COLORS[c[6]] || '#007c78';
 
-    let svg = `<svg viewBox="0 0 ${W} ${HH}" role="img" aria-label="Evolución del score oficial M3 del cliente">`;
+    let svg = `<svg viewBox="0 0 ${W} ${HH}" role="img" aria-label="Evolución del score oficial ${esc(mktModCorto)} del cliente">`;
     svg += `<defs><linearGradient id="mktArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${dinColor}" stop-opacity="0.22"/><stop offset="100%" stop-color="${dinColor}" stop-opacity="0.01"/></linearGradient></defs>`;
     for (let k = 0; k <= 4; k++) {
       const v = lo + (hi - lo) * k / 4, y = Y(v);
@@ -987,7 +994,7 @@ if (MKT?.clientes?.length) {
 
     const saldoCart = MKT.saldo_cartera_mediano;
     $('mkt_person_stats').innerHTML = [
-      ['Score M3 del mes', fmt(score, 4), `Corte: ${fmt(MKT.corte_actual, 4)}`],
+      [`Score ${mktModCorto} del mes`, fmt(score, 4), `Corte: ${fmt(MKT.corte_actual, 4)}`],
       ['Saldo en cuentas', fmtVal(saldo, 'm'), saldoCart != null ? `Mediana cartera: ${fmtVal(saldoCart, 'm')}` : 'Observado en el mes'],
       ['Últimos 3 meses', `${fmt(nPrev)} / 3`, nPrev === 0 ? 'Primer contacto reciente' : 'Meses previos en campaña'],
     ].map(([l, v, s]) => `<div class="mkt-mini"><span>${esc(l)}</span><b>${esc(v)}</b><span style="font-size:10.5px;margin-top:2px">${esc(s)}</span></div>`).join('');
