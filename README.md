@@ -7,6 +7,12 @@ El modelo oficial es **M5 (`Ensemble 60% M3 + 40% M4`)**, que entrena en paralel
 
 El entrenamiento base usa las fotos de enero a diciembre de 2019 y etiquetas maduras hasta octubre (`201910`).
 
+## Presentación interactiva
+
+**[Abrir la presentación](https://agustinberna.github.io/pipeline/)** · [Archivo HTML](docs/index.html) · [Cómo abrirla y publicar en GitHub Pages](docs/PRESENTACION.md)
+
+Recorrido de 10 diapositivas por los datos, modelos, campaña, monitoreo y experimentos, con diagramas y decisiones desplegables. La dirección pública requiere habilitar GitHub Pages desde `main` y `/docs`, según las instrucciones enlazadas. El HTML también puede descargarse y abrirse directamente en el navegador.
+
 ## Cómo funciona M4 (`ET_drift_pruned`) y el Ensemble M5
 
 | Paso | Qué hace M4 (`ET_drift_pruned`) | Por qué aporta al Ensemble M5 |
