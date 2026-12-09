@@ -1,6 +1,20 @@
 # Pipeline Productivo de Churn (Competencia 2)
 
-El modelo productivo es **M3 (`stack_v2`)**. Genera un ranking mensual de riesgo y marca el top `N` para la campaña. El entrenamiento base usa las fotos de enero a diciembre de 2019 y etiquetas maduras hasta octubre.
+El modelo oficial es **M5 (`Ensemble 60% M3 + 40% M4`)**, que entrena en paralelo dos modelos heterogéneos compartiendo una sola copia de la matriz en RAM:
+- **M3 (`stack_v2` · 60%):** LightGBM GBDT con stacking temporal Nivel 1 OOT (`1.554` features).
+- **M4 (`ET_drift_pruned` · 40%):** LightGBM **ExtraTrees** **sin stacking** + reemplazo quirúrgico ante drift (`PSI > 0,50 → 9 dpct_*` en percentiles intracorte).
+- **M5 (`0,60·p_M3 + 0,40·p_M4`):** combina probabilidades calibradas, genera el ranking oficial, aplica el cupo causal R2 y al cierre `T−2` evalúa siempre **Ganancia y AUC** (curvas interactivas + valores) de **M5, M3, M4 y Congelado 2019** desde `201910`.
+
+El entrenamiento base usa las fotos de enero a diciembre de 2019 y etiquetas maduras hasta octubre (`201910`).
+
+## Cómo funciona M4 (`ET_drift_pruned`) y el Ensemble M5
+
+| Paso | Qué hace M4 (`ET_drift_pruned`) | Por qué aporta al Ensemble M5 |
+| --- | --- | --- |
+| **1. Detección causal de drift (solo X)** | Compara cada variable base de la foto `T` contra los últimos 6 meses sanos de train (`≤ T−2`) mediante PSI en 10 bins (cero target). | Detecta quiebres de distribución antes de puntuar `T`, sin fuga temporal. |
+| **2. Reemplazo quirúrgico (`PSI > 0,50`)** | Elimina las columnas crudas/derivadas de escala de las variables con quiebre y genera 9 features en escala percentil intracorte `[-100, 100]` (`dpct_*`, `lag1..3`, `delta1..3`, `avg3`, `slope4`). | Conserva la trayectoria relativa del cliente sin romperse ante cambios de escala/estacionalidad. |
+| **3. ExtraTrees sin stacking (`stk_*`)** | LightGBM con `extra_trees=True`, `feature_fraction=0,20`, `num_leaves=63`, `max_depth=10`, `500` rondas, 3 semillas (`101, 202, 303`) y `20%` `CONTINUA` (calibración Bayesiana). | Aporta señal ortogonal a M3 y no colapsa si el Nivel 1 estático sufre shocks (ej. `202006` o `202106`). |
+| **4. Paralelismo + Ensemble M5** | M3 y M4 entrenan en paralelo (`ENTRENAR_EN_PARALELO = True`) compartiendo una sola copia de la matriz en RAM (~11 GB) y se combinan en `p_M5 = 0,60·p_M3 + 0,40·p_M4`. | En 10 meses (`201910–202007`) suma **+22,0M** sobre M3 solo (`+13,2M` en `202006` y `+3,3M @R2 / +5,6M opt` en `202007` ciego). |
 
 ## Cómo se construye el M3 actual
 
@@ -100,24 +114,25 @@ source .venv/bin/activate          # macOS / Linux
 pip install -r requirements-lock.txt
 ```
 
-### 2. Entrenar la base con las 12 fotos de 2019
+### 2. Entrenar la base con las 12 fotos de 2019 (genera M3, M4 y M5 desde `201910`)
 ```bash
-PROD_HILOS=4 python3 main.py entrenar_base --dataset /ruta/a/competencia_02_pq
+# macOS / Linux (16 hilos recomendados; usar PROD_HILOS según tu equipo)
+PROD_HILOS=16 python3 main.py entrenar_base --dataset /ruta/a/competencia_02_crudo.csv.gz
 ```
 
 ### 3. Correr la secuencia `202001 → 202006` (antes de la clase)
 ```bash
 # Genera input/202001.csv .. input/202006.csv sin clase
-python3 main.py exportar_meses --dataset /ruta/a/competencia_02_pq --desde 202001 --hasta 202006
+python3 main.py exportar_meses --dataset /ruta/a/competencia_02_crudo.csv.gz --desde 202001 --hasta 202006
 
-# Procesa los 6 meses en orden (reentrena M3 y cierra T-2 con la política por defecto)
-PROD_HILOS=4 python3 main.py procesar_pendientes
+# Procesa los 6 meses en orden (entrena M3 + M4 en paralelo -> M5 y cierra T-2 desde 201911)
+PROD_HILOS=16 python3 main.py procesar_pendientes
 ```
 
 ### 4. En clase (`202007`, `202008`, `202009`)
 Recibí el archivo que entrega la cátedra con este comando, que mide desde el inicio de copia hasta las salidas publicadas:
 ```bash
-PROD_HILOS=4 python3 main.py recibir 202007 --archivo /ruta/202007.csv --modo recalibrar
+PROD_HILOS=16 python3 main.py recibir 202007 --archivo /ruta/202007.csv --modo recalibrar
 ```
 Si ya está en `input/`, usar `python3 main.py procesar 202007`; sin un recibo previo, ese comando mide desde su inicio. El entorno debe conservar el estado confirmado hasta junio.
 *(Para forzar una acción puntual en un mes: `--modo recalibrar` o `--modo score`. Los meses confirmados no se reprocesan; los intentos fallidos pueden repetirse.)*

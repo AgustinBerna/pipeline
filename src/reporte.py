@@ -7,11 +7,12 @@ import math
 import re
 from pathlib import Path
 import pandas as pd
+import copy
 import config as cfg
-from src.monitoreo import FR_GRID
+from src.monitoreo import FR_GRID, ROC_FPR_GRID, calcular_curva_roc
 from src.operacion import escribir_atomico
 from src.alertas import catalogo_alertas, preparar_alertas
-from src.datos import mes_menos
+from src.datos import mes_menos, cargar_historia, calcular_clase_ternaria
 from src import marketing
 
 
@@ -203,20 +204,67 @@ def _perfiles_marketing(ruta):
     return dict(contactos=contactos, con_perfil=con_perfil, grupos=resumen)
 
 
+def _completar_curvas_roc(hist):
+    """Completa curva_roc en memoria para meses ya cerrados que fueron evaluados antes de guardar ROC."""
+    hist_out = copy.deepcopy(hist)
+    carpeta_hist = cfg.ESTADO_DIR / "historia"
+    for h in hist_out:
+        real = h.get("realizado") or {}
+        if not real or all((m_val or {}).get("curva_roc") for m_val in real.values()):
+            continue
+        mes = int(h["mes"])
+        m1, m2 = mes_menos(mes, -1), mes_menos(mes, -2)
+        csv_out = cfg.OUTPUT_DIR / f"churn_{mes}.csv"
+        if not csv_out.is_file():
+            continue
+        if not all((carpeta_hist / f"{mm}.parquet").is_file() for mm in (mes, m1, m2)):
+            continue
+        try:
+            fuente_3 = cargar_historia([mes, m1, m2])
+            clase = calcular_clase_ternaria(fuente_3, hasta_mes=m2)[mes]
+            df_cols = pd.read_csv(csv_out, nrows=0).columns.tolist()
+            cols_leer = [c for c in df_cols if c == cfg.ID_COL or c == "probabilidad" or c.startswith("prob_")]
+            df_out = pd.read_csv(csv_out, usecols=cols_leer).set_index(cfg.ID_COL)
+            c_al = clase.reindex(df_out.index)
+            ok = c_al.notna().to_numpy()
+            if not ok.any():
+                continue
+            y_b2 = (c_al == "BAJA+2").to_numpy().astype("int8")[ok]
+            for clave, m_val in real.items():
+                if not isinstance(m_val, dict) or m_val.get("curva_roc"):
+                    continue
+                col_prob = "probabilidad" if clave == "oficial" else f"prob_{clave}"
+                if col_prob in df_out.columns:
+                    p = pd.to_numeric(df_out[col_prob], errors="coerce").to_numpy()[ok]
+                    if pd.notna(p).all():
+                        m_val["curva_roc"] = calcular_curva_roc(y_b2, p)
+        except Exception:
+            continue
+    return hist_out
+
+
 def generar_reportes(historial, meses_excluidos, bundle=None):
     bundle = bundle or {}
     cfg.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    hist = sorted(historial, key=lambda h: h['mes'])
+    hist = _completar_curvas_roc(sorted(historial, key=lambda h: h['mes']))
     filas = []
     for h in hist:
         of = (h.get('realizado') or {}).get('oficial') or {}
         cg = (h.get('realizado') or {}).get('congelado_2019') or {}
-        filas.append(dict(mes=h['mes'], decision=h.get('decision'), train_hasta=h.get('train_hasta'),
+        m3s = (h.get('realizado') or {}).get('stack_v2') or {}
+        m2s = (h.get('realizado') or {}).get('et_drift_pruned') or {}
+        filas.append(dict(mes=h['mes'], modelo_oficial=h.get('modelo_oficial', 'stack_v2'),
+                          decision=h.get('decision'), train_hasta=h.get('train_hasta'),
                           n_clientes=h.get('n_clientes'), n_envios=h.get('n_envios'),
                           tiempo_hasta_reportes_s=h.get('tiempo_s'),
                           n_rotas=h.get('calidad', {}).get('n_rotas'),
-                          gan_oficial_M=of.get('gan_entregada_M'), gan_congelado_M=cg.get('gan_entregada_M'),
-                          auc_oficial=of.get('auc'), auc_congelado=cg.get('auc'),
+                          n_drift_m2=len(h.get('drifted_vars_m2') or []),
+                          gan_oficial_M=of.get('gan_entregada_M'), gan_opt_oficial_M=of.get('gan_opt_M'),
+                          gan_congelado_M=cg.get('gan_entregada_M'),
+                          gan_stack_v2_M=m3s.get('gan_entregada_M'), gan_opt_stack_v2_M=m3s.get('gan_opt_M'),
+                          gan_et_drift_M=m2s.get('gan_entregada_M'), gan_opt_et_drift_M=m2s.get('gan_opt_M'),
+                          auc_oficial=of.get('auc'), auc_stack_v2=m3s.get('auc'),
+                          auc_et_drift=m2s.get('auc'), auc_congelado=cg.get('auc'),
                           baja2_oficial=of.get('n_baja2_contactados'), baja2_congelado=cg.get('n_baja2_contactados')))
     csv = cfg.OUTPUT_DIR / 'reporte_acumulado.csv'
     escribir_atomico(csv, lambda p: pd.DataFrame(filas, columns=list(filas[0]) if filas else ['mes','n_clientes','n_envios']).to_csv(p, index=False))
@@ -238,9 +286,35 @@ def generar_reportes(historial, meses_excluidos, bundle=None):
             )
             for grupo in perfiles["grupos"]:
                 grupo["comparacion"] = comparaciones.get(grupo["motivo"], [])
-    payload = _seguro(dict(marketing_clusters=marketing_clusters, perfiles_marketing=perfiles, historial=hist, eventos=eventos, excluidos=sorted(set(meses_excluidos)),
+    meses_hist = {int(h['mes']) for h in hist}
+    cal_2019 = []
+    for c in sorted(bundle.get('cortes_calibracion') or [], key=lambda x: int(x.get('mes', 0))):
+        m_cal = int(c.get('mes', 0))
+        if m_cal < 201910 or m_cal in meses_hist:
+            continue
+        real_c = c.get('realizado') or {}
+        if not real_c.get('oficial'):
+            continue
+        of_c = real_c['oficial']
+        n_env_c = c.get('n_envios') or c.get('n_simulado') or of_c.get('n_envios')
+        frac_c = c.get('frac_corte')
+        if frac_c is None and n_env_c and of_c.get('n'):
+            frac_c = round(float(n_env_c) / float(of_c['n']), 5)
+        cal_2019.append(dict(
+            mes=m_cal,
+            es_calibracion_2019=True,
+            modelo_oficial=c.get('modelo_oficial', 'stack_v2'),
+            n_envios=n_env_c,
+            frac_corte=frac_c,
+            drifted_vars_m2=c.get('drifted_vars_m2') or [],
+            realizado=real_c,
+        ))
+    cfg_m3 = getattr(cfg, 'CFG_STACK_V2', {})
+    cfg_m2 = getattr(cfg, 'CFG_ET_DRIFT', {})
+    payload = _seguro(dict(marketing_clusters=marketing_clusters, perfiles_marketing=perfiles, historial=hist, calibracion_2019=cal_2019, eventos=eventos, excluidos=sorted(set(meses_excluidos)),
                           generado=datetime.datetime.now().strftime('%Y-%m-%d %H:%M'),
-                          fr_grid=FR_GRID.tolist(), train_inicial=bundle.get('train_inicial'),
+                          fr_grid=FR_GRID.tolist(), roc_fpr_grid=ROC_FPR_GRID.tolist(),
+                          train_inicial=bundle.get('train_inicial'),
                           causal_ok=bundle.get('causal_ok'), demo=bundle.get('demo', False),
                           validacion_muestra=bundle.get('validacion_muestra'),
                           politica=cfg.POLITICA_RECALIBRACION, limite=cfg.LIMITE_TIEMPO_SEG,
@@ -250,7 +324,22 @@ def generar_reportes(historial, meses_excluidos, bundle=None):
                           imp_base=bundle.get('imp_base', {}),
                           umbrales=dict(psi_score=cfg.ALARMA_PSI_SCORE,
                                         psi_ponderado=cfg.ALARMA_PSI_PONDERADO,
-                                        top_movidas=cfg.ALARMA_TOP_MOVIDAS)))
+                                        top_movidas=cfg.ALARMA_TOP_MOVIDAS),
+                          ensemble=dict(activo=bool(getattr(cfg, 'USAR_MODELO_2', False)),
+                                        peso_m2=float(getattr(cfg, 'PESO_MODELO_2', 0.40)),
+                                        umbral_psi=float(getattr(cfg, 'UMBRAL_PSI_DRIFT_M2', 0.50)),
+                                        paralelo=bool(getattr(cfg, 'ENTRENAR_EN_PARALELO', True)),
+                                        cortar_por_tiempo=bool(getattr(cfg, 'CORTAR_ENTRENAMIENTO_POR_TIEMPO', False)),
+                                        num_hilos=int(getattr(cfg, 'NUM_HILOS', 4)),
+                                        ventana=int(getattr(cfg, 'VENTANA_LARGA', 12)),
+                                        semillas_m3=list(getattr(cfg, 'SEMILLAS_OFICIAL', [])),
+                                        semillas_m2=list(getattr(cfg, 'SEMILLAS_MODELO_2', [])),
+                                        frac_m3=float(getattr(cfg, 'FRAC_CONTINUA_M3', 0.20)),
+                                        frac_m2=float(getattr(cfg, 'FRAC_CONTINUA_M2', 0.20)),
+                                        hp_m3=dict(rondas=cfg_m3.get('rondas'), decay=cfg_m3.get('decay'),
+                                                   peso_b2=cfg_m3.get('peso_b2'), **(cfg_m3.get('params') or {})),
+                                        hp_m2=dict(rondas=cfg_m2.get('rondas'), decay=cfg_m2.get('decay'),
+                                                   peso_b2=cfg_m2.get('peso_b2'), **(cfg_m2.get('params') or {})))))
     # Los nombres de variables / errores pueden contener HTML. Se escapan tanto
     # en el JSON embebido como al renderizar cada celda en el navegador.
     js = json.dumps(payload, ensure_ascii=False, allow_nan=False).replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')

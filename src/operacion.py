@@ -40,6 +40,9 @@ def verificar_presupuesto(env=None):
 
 @contextmanager
 def presupuesto(inicio):
+    if not getattr(cfg, 'CORTAR_ENTRENAMIENTO_POR_TIEMPO', True):
+        yield
+        return
     token = _DEADLINE.set(inicio + cfg.LIMITE_TIEMPO_SEG - cfg.RESERVA_SALIDA_SEG)
     try:
         yield

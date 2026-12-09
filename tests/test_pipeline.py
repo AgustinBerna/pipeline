@@ -17,7 +17,14 @@ def test_secuencia_completa_mismo_cupo_y_congelado_inmutable(base):
     assert frozen==huellas(cfg.ESTADO_DIR/'congelado')
     historial=json.loads((cfg.ESTADO_DIR/'historial.json').read_text())
     enero=historial[0]
-    assert set(enero['realizado'])=={'oficial','congelado_2019'}
+    assert {'oficial','congelado_2019'} <= set(enero['realizado'])
+    if getattr(cfg, 'USAR_MODELO_2', False):
+        assert {'stack_v2','et_drift_pruned'} <= set(enero['realizado'])
+        bundle=json.loads((cfg.ESTADO_DIR/'bundle.json').read_text())
+        cal={int(c['mes']):c for c in bundle.get('cortes_calibracion',[])}
+        for m_ref in (201910, 201911, 201912):
+            assert m_ref in cal and {'oficial','stack_v2','et_drift_pruned'} <= set(cal[m_ref]['realizado'])
+            assert cal[m_ref]['realizado']['oficial'].get('curva_roc')
     assert all(r['n_envios']==enero['n_envios'] for r in enero['realizado'].values())
     assert historial[-1]['train_hasta']==202001
     assert historial[-1]['congelado_train_hasta']==201910
@@ -73,6 +80,7 @@ def test_fallo_auxiliar_recupera_par_completo(base,monkeypatch):
 
 
 def test_presupuesto_agotado_recupera_sin_reentrenar(base,monkeypatch):
+    monkeypatch.setattr(cfg,'CORTAR_ENTRENAMIENTO_POR_TIEMPO',True)
     monkeypatch.setattr(cfg,'LIMITE_TIEMPO_SEG',0)
     r=main.cmd_procesar(202001)
     assert r['decision']=='respaldo'

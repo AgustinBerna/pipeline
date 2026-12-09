@@ -22,6 +22,12 @@ def configurar(monkeypatch, root):
     params.update(rondas=5)
     params['params'].update(min_data_in_leaf=8, min_gain_to_split=0, lambda_l2=1, num_leaves=7)
     monkeypatch.setattr(cfg, 'CFG_STACK_V2', params)
+    params_m4 = copy.deepcopy(cfg.CFG_ET_DRIFT)
+    params_m4.update(rondas=5)
+    params_m4['params'].update(min_data_in_leaf=8, min_gain_to_split=0, lambda_l2=1, num_leaves=7)
+    monkeypatch.setattr(cfg, 'CFG_ET_DRIFT', params_m4)
+    monkeypatch.setattr(cfg, 'SEMILLAS_MODELO_2', [101])
+    monkeypatch.setattr(cfg, 'FRAC_CONTINUA_M2', 1.0)
     monkeypatch.setattr(cfg, 'PARAMS_NIVEL1', {**cfg.PARAMS_NIVEL1, 'min_data_in_leaf':8, 'num_leaves':7})
     monkeypatch.setattr(cfg, 'FRAC_CONTINUA_M3', 1.0)
 

@@ -255,3 +255,158 @@ def alinear_columnas(X: pd.DataFrame, cols_esperadas: list[str]) -> pd.DataFrame
     """Garantiza que X tenga EXACTAMENTE las columnas esperadas por un modelo (en orden).
     Si falta alguna columna (ej. archivo incompleto), la crea en NaN sin romper."""
     return X.reindex(columns=cols_esperadas).astype("float32")
+
+
+# ------------------------------------------------------------------------------
+# Defensa quirurgica ante drift para Modelo 2 (100% causal: solo mira X)
+# ------------------------------------------------------------------------------
+def _psi_10bins(ref: np.ndarray, cur: np.ndarray) -> float:
+    ref = ref[np.isfinite(ref)]
+    cur = cur[np.isfinite(cur)]
+    if len(ref) < 200 or len(cur) < 200:
+        return 0.0
+    qs = np.unique(np.quantile(ref, np.linspace(0.0, 1.0, 11)))
+    if len(qs) < 3:
+        return 0.0
+    qs[0], qs[-1] = -np.inf, np.inf
+    p = np.histogram(ref, bins=qs)[0].astype("float64")
+    q = np.histogram(cur, bins=qs)[0].astype("float64")
+    p = np.clip(p / max(p.sum(), 1.0), 1e-4, 1.0)
+    q = np.clip(q / max(q.sum(), 1.0), 1e-4, 1.0)
+    return float(np.sum((q - p) * np.log(q / p)))
+
+
+def _origen_variable_fe(col: str, originales: set[str]):
+    """Identifica la variable cruda de origen de una columna generada en features.py."""
+    if col in originales:
+        return col
+    if col.startswith(("stk_", "dom_", "dpct_")):
+        return None
+    for prefijo in ("cur_", "pctdelta1_", "pctlag1_", "pct_"):
+        if col.startswith(prefijo):
+            col = col[len(prefijo):]
+            break
+    if col in originales:
+        return col
+    sufijos = (
+        "_pos_rango4", "_ratio_avg4", "_desvio_tend4", "_ratiolag1",
+        "_ratioavg3", "_ratiomax3", "_delta1", "_delta2", "_delta3",
+        "_lag1", "_lag2", "_lag3", "_avg3", "_avg4", "_max3",
+        "_max4", "_min3", "_min4", "_rango4", "_slope4", "_zscore4",
+    )
+    for sufijo in sufijos:
+        if col.endswith(sufijo) and col[:-len(sufijo)] in originales:
+            return col[:-len(sufijo)]
+    return None
+
+
+def detectar_vars_drift_m2(
+    fuente_corr: dict[int, pd.DataFrame],
+    meses_tr: list[int],
+    mes_te: int,
+    base_vars: list[str],
+    umbral_psi: float = 0.50,
+) -> list[tuple[str, float]]:
+    """Detecta variables con quiebre de distribucion en mes_te vs ventana de train (cero target)."""
+    if not meses_tr or mes_te not in fuente_corr:
+        return []
+    df_te = fuente_corr[mes_te]
+    muestras = [
+        fuente_corr[m].sample(min(4000, len(fuente_corr[m])), random_state=int(m))
+        for m in meses_tr[-6:] if m in fuente_corr
+    ]
+    if not muestras:
+        return []
+    df_ref = pd.concat(muestras, axis=0)
+    drifted = []
+    for v in base_vars:
+        if v not in df_te.columns or v not in df_ref.columns:
+            continue
+        psi = _psi_10bins(
+            pd.to_numeric(df_ref[v], errors="coerce").to_numpy("float64"),
+            pd.to_numeric(df_te[v], errors="coerce").to_numpy("float64"),
+        )
+        if psi > umbral_psi:
+            drifted.append((v, round(psi, 3)))
+    drifted.sort(key=lambda x: -x[1])
+    return drifted
+
+
+def construir_bloque_pct_drift(
+    fuente_corr: dict[int, pd.DataFrame],
+    vars_drift: list[str],
+    mes: int,
+    idx: pd.Index,
+    cache_pct_extra: dict | None = None,
+) -> pd.DataFrame:
+    """Construye trayectoria completa en percentiles intracorte (-100..100, cero fijo)
+    para las variables con drift: dpct, lag1..3, delta1..3, avg3 y slope4 (100% causal)."""
+    if not vars_drift:
+        return pd.DataFrame(index=idx, dtype="float32")
+    vars_ok = [v for v in vars_drift if v in fuente_corr[mes].columns]
+    if not vars_ok:
+        return pd.DataFrame(index=idx, dtype="float32")
+
+    def _pct_vars(m_):
+        clave = (int(m_), tuple(vars_ok))
+        if cache_pct_extra is not None and clave in cache_pct_extra:
+            return cache_pct_extra[clave]
+        if m_ not in fuente_corr:
+            return None
+        p_ = percentiles_mes(fuente_corr[m_], vars_ok)
+        if cache_pct_extra is not None:
+            cache_pct_extra[clave] = p_
+        return p_
+
+    def _arr(k: int) -> np.ndarray:
+        pk = _pct_vars(mes_menos(mes, k))
+        if pk is None:
+            return np.full((len(idx), len(vars_ok)), np.nan, dtype="float32")
+        return pk.reindex(idx).reindex(columns=vars_ok).to_numpy("float32")
+
+    p0, p1, p2, p3 = _arr(0), _arr(1), _arr(2), _arr(3)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        avg3 = np.nanmean(np.stack([p0, p1, p2], axis=0), axis=0).astype("float32")
+
+    out = {}
+    for i, v in enumerate(vars_ok):
+        c0, c1, c2, c3 = p0[:, i], p1[:, i], p2[:, i], p3[:, i]
+        out[f"dpct_{v}"] = c0
+        out[f"dpct_{v}_lag1"] = c1
+        out[f"dpct_{v}_lag2"] = c2
+        out[f"dpct_{v}_lag3"] = c3
+        out[f"dpct_{v}_delta1"] = (c0 - c1).astype("float32")
+        out[f"dpct_{v}_delta2"] = (c0 - c2).astype("float32")
+        out[f"dpct_{v}_delta3"] = (c0 - c3).astype("float32")
+        out[f"dpct_{v}_avg3"] = avg3[:, i]
+        out[f"dpct_{v}_slope4"] = pendiente_4m(c0, c1, c2, c3)
+    return pd.DataFrame(out, index=idx, dtype="float32")
+
+
+def preparar_matriz_m2(
+    X_fe: pd.DataFrame,
+    fuente_corr: dict[int, pd.DataFrame],
+    mes: int,
+    drifted_vars: list[str],
+    orig_set: set[str],
+    cache_pct_extra: dict | None = None,
+) -> pd.DataFrame:
+    """Para el Modelo 2: saca crudas/derivadas de escala de `drifted_vars` (conserva `pct_*`)
+    y agrega su trayectoria completa en percentiles `dpct_*` (lag1..3, delta1..3, avg3, slope4)."""
+    if not drifted_vars:
+        return X_fe
+    dset = set(drifted_vars)
+    kept = []
+    for c in X_fe.columns:
+        if c.startswith(("pct_", "pctlag1_", "pctdelta1_", "dpct_")):
+            kept.append(c)
+            continue
+        base = _origen_variable_fe(c, orig_set)
+        if base is not None and base in dset:
+            continue
+        kept.append(c)
+    bloque = construir_bloque_pct_drift(fuente_corr, drifted_vars, mes, X_fe.index, cache_pct_extra)
+    if bloque.empty:
+        return X_fe[kept]
+    return pd.concat([X_fe[kept], bloque], axis=1).astype("float32")

@@ -29,6 +29,9 @@ Que decide automaticamente en cada mes (modo `auto`, ver `config.py`):
 ================================================================================
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
+import gc
 import shutil
 import datetime
 import json
@@ -175,49 +178,182 @@ def cmd_entrenar_base(ruta_dataset: str):
             cols_stk = list(X_stk.columns)
         matrices_stk[m] = X_stk
 
-    # 8) Preparar rankings históricos con la ventana disponible en cada foto.
+    # 8) Preparar rankings históricos con la ventana disponible en cada foto (M3, M4 y M5 desde 201910).
     auc_ref_2019 = None
     frac_inicial = cfg.FRAC_CORTE_DEFAULT
     cortes_2019 = []
+    rankings_meta = {}
     dir_rankings = cfg.ESTADO_DIR / "rankings_calibracion"
     dir_rankings.mkdir(parents=True, exist_ok=True)
+    orig_set = set(spec["base"])
+    cache_pct_extra = {}
+    usar_m4 = bool(getattr(cfg, "USAR_MODELO_2", False))
+    w4 = float(getattr(cfg, "PESO_MODELO_2", 0.40))
+    nombre_m5 = f"M5_ensemble_m3_{int(round((1-w4)*100))}_m4_{int(round(w4*100))}"
+    hilos_total = int(cfg.NUM_HILOS)
+    en_par_base = usar_m4 and bool(getattr(cfg, "ENTRENAR_EN_PARALELO", False)) and hilos_total >= 2
+    hilos_m3_b = max(1, hilos_total // 2) if en_par_base else hilos_total
+    hilos_m4_b = max(1, hilos_total - hilos_m3_b) if en_par_base else hilos_total
+
     for mes_ref in (201908, 201910, 201911, 201912):
         if mes_ref not in fuente_corr:
             raise ValueError(f"Falta la foto histórica {mes_ref}")
         th_ref = datos.mes_menos(mes_ref, cfg.GAP_CLASE)
         excl_ref = {m for m in excl if m <= th_ref}
-        mod_ref = modelos.entrenar_lgb(
-            f"ref_{mes_ref}", matrices_stk, clases_2019, cols_stk, th_ref,
-            cfg.CFG_STACK_V2, cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_M3,
-            cfg.VENTANA_LARGA, excl_ref, mes_objetivo=mes_ref,
-        )
         X_ref = matrices_stk.get(mes_ref)
         if X_ref is None:
-            X_fe = features.construir_features_mes(fuente_corr, spec, mes_ref, cache_pct=cache_pct)
-            X_ref = pd.concat([X_fe, stacking.construir_features_stack(mes_ref, X_fe.index)], axis=1)
-        prob = mod_ref.predecir(X_ref)
+            X_fe_ref = features.construir_features_mes(fuente_corr, spec, mes_ref, cache_pct=cache_pct)
+            X_ref = pd.concat([X_fe_ref, stacking.construir_features_stack(mes_ref, X_fe_ref.index)], axis=1)
+        else:
+            X_fe_ref = X_ref[cols_fe]
+
+        incluir_m4_ref = usar_m4 and mes_ref >= 201910
+        drifted_info_ref = []
+        prob_m4 = None
+        if incluir_m4_ref:
+            meses_tr_ref = [
+                m for m in sorted(matrices_stk)
+                if m <= th_ref and m not in excl_ref and clases_2019[m].notna().any()
+            ][-cfg.VENTANA_LARGA:]
+            drifted_info_ref = features.detectar_vars_drift_m2(
+                fuente_corr, meses_tr_ref, mes_ref, spec["base"], cfg.UMBRAL_PSI_DRIFT_M2,
+            )
+            drifted_vars_ref = [v for v, _ in drifted_info_ref]
+            X_m4_ref = features.preparar_matriz_m2(
+                X_fe_ref, fuente_corr, mes_ref, drifted_vars_ref, orig_set, cache_pct_extra,
+            )
+            cols_m4_ref = list(X_m4_ref.columns)
+            if drifted_vars_ref:
+                mats_m4_ref = {}
+                for m_tr in meses_tr_ref:
+                    b_dpct = features.construir_bloque_pct_drift(
+                        fuente_corr, drifted_vars_ref, m_tr, matrices_stk[m_tr].index, cache_pct_extra,
+                    )
+                    cols_keep = [c for c in cols_m4_ref if c in matrices_stk[m_tr].columns]
+                    mats_m4_ref[m_tr] = pd.concat([matrices_stk[m_tr][cols_keep], b_dpct], axis=1) if not b_dpct.empty else matrices_stk[m_tr][cols_keep]
+            else:
+                mats_m4_ref = matrices_stk
+
+            def _fit_m3_ref():
+                return modelos.entrenar_lgb(
+                    f"ref_m3_{mes_ref}", matrices_stk, clases_2019, cols_stk, th_ref,
+                    cfg.CFG_STACK_V2, cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_M3,
+                    cfg.VENTANA_LARGA, excl_ref, num_hilos=hilos_m3_b, mes_objetivo=mes_ref,
+                )
+
+            def _fit_m4_ref():
+                return modelos.entrenar_lgb(
+                    f"ref_m4_{mes_ref}", mats_m4_ref, clases_2019, cols_m4_ref, th_ref,
+                    cfg.CFG_ET_DRIFT, cfg.SEMILLAS_MODELO_2, cfg.FRAC_CONTINUA_M2,
+                    cfg.VENTANA_LARGA, excl_ref, num_hilos=hilos_m4_b, mes_objetivo=mes_ref,
+                )
+
+            if en_par_base:
+                with ThreadPoolExecutor(max_workers=2) as ex:
+                    fut3 = ex.submit(copy_context().run, _fit_m3_ref)
+                    fut4 = ex.submit(copy_context().run, _fit_m4_ref)
+                    mod_ref = fut3.result()
+                    mod_m4_ref = fut4.result()
+            else:
+                mod_ref = _fit_m3_ref()
+                mod_m4_ref = _fit_m4_ref()
+            if drifted_vars_ref:
+                del mats_m4_ref
+                gc.collect()
+            prob_m3 = mod_ref.predecir(X_ref)
+            prob_m4 = mod_m4_ref.predecir(X_m4_ref)
+            prob = ((1.0 - w4) * prob_m3 + w4 * prob_m4).astype("float64")
+        else:
+            mod_ref = modelos.entrenar_lgb(
+                f"ref_{mes_ref}", matrices_stk, clases_2019, cols_stk, th_ref,
+                cfg.CFG_STACK_V2, cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_M3,
+                cfg.VENTANA_LARGA, excl_ref, mes_objetivo=mes_ref,
+            )
+            prob_m3 = mod_ref.predecir(X_ref)
+            prob = prob_m3
+
         if mes_ref <= ultimo_con_target:
             clase_ref = clases_2019[mes_ref].reindex(X_ref.index)
             ok = clase_ref.notna().to_numpy()
             if not ok.any():
                 raise ValueError(f"Sin etiquetas maduras para {mes_ref}")
             y = clase_ref.eq("BAJA+2").to_numpy(dtype="int8")
-            metricas = monitoreo.calcular_metricas_reales(y[ok], prob[ok])
-            cortes_2019.append(dict(mes=mes_ref, realizado={"oficial": metricas}))
-            if mes_ref == ultimo_con_target:
-                auc_ref_2019 = metricas["auc"]
-            print(f"   Referencia OOT {mes_ref}: AUC={metricas['auc']} | GanOpt={metricas['gan_opt_M']}M | Corte={metricas['frac_opt']:.2%}")
+            idx_np = X_ref.index.to_numpy()
+            if incluir_m4_ref:
+                frac_ref = monitoreo.elegir_fraccion_corte(cortes_2019, frac_inicial, mes_actual=mes_ref)
+                n_env_ref = int(round(frac_ref * len(X_ref)))
+                def _eval_m(p_vec):
+                    ord_v = np.lexsort((idx_np, -p_vec))
+                    env_v = np.zeros(len(p_vec), dtype=bool)
+                    env_v[ord_v[:n_env_ref]] = True
+                    return monitoreo.calcular_metricas_reales(y[ok], p_vec[ok], env_v[ok])
+                real_ref = {
+                    "oficial": _eval_m(prob),
+                    "stack_v2": _eval_m(prob_m3),
+                    "et_drift_pruned": _eval_m(prob_m4),
+                }
+                metricas = real_ref["oficial"]
+                cortes_2019.append(dict(
+                    mes=mes_ref, n_envios=n_env_ref, frac_corte=round(frac_ref, 5),
+                    modelo_oficial=nombre_m5, drifted_vars_m2=drifted_info_ref,
+                    realizado=real_ref, n_simulado=n_env_ref,
+                ))
+                if mes_ref == ultimo_con_target:
+                    auc_ref_2019 = metricas["auc"]
+                print(
+                    f"   Referencia OOT {mes_ref}: M5={metricas['gan_entregada_M']:.2f}M (AUC {metricas['auc']:.4f}) | "
+                    f"M3={real_ref['stack_v2']['gan_entregada_M']:.2f}M (AUC {real_ref['stack_v2']['auc']:.4f}) | "
+                    f"M4={real_ref['et_drift_pruned']['gan_entregada_M']:.2f}M (AUC {real_ref['et_drift_pruned']['auc']:.4f})"
+                )
+            else:
+                metricas = monitoreo.calcular_metricas_reales(y[ok], prob[ok])
+                cortes_2019.append(dict(mes=mes_ref, realizado={"oficial": metricas}))
+                if mes_ref == ultimo_con_target:
+                    auc_ref_2019 = metricas["auc"]
+                print(f"   Referencia OOT {mes_ref}: AUC={metricas['auc']} | GanOpt={metricas['gan_opt_M']}M | Corte={metricas['frac_opt']:.2%}")
         else:
-            operacion.escribir_atomico(dir_rankings / f"{mes_ref}.csv", lambda p: pd.DataFrame({cfg.ID_COL: X_ref.index, "probabilidad": prob}).to_csv(p, index=False))
+            df_rk = pd.DataFrame({cfg.ID_COL: X_ref.index, "probabilidad": prob})
+            if incluir_m4_ref:
+                df_rk["prob_stack_v2"] = prob_m3
+                df_rk["prob_et_drift_pruned"] = prob_m4
+                rankings_meta[str(mes_ref)] = dict(modelo_oficial=nombre_m5, drifted_vars_m2=drifted_info_ref)
+            operacion.escribir_atomico(dir_rankings / f"{mes_ref}.csv", lambda p, d=df_rk: d.to_csv(p, index=False))
 
-    # 9) Entrenar M3 con las etiquetas maduras de 2019.
+    # 9) Entrenar M3 (y M4 inicial) con las etiquetas maduras de 2019.
     carpeta_mods = cfg.ESTADO_DIR / "modelos"
-    m3 = modelos.entrenar_lgb(
-        "stack_v2", matrices_stk, clases_2019, cols_stk, ultimo_con_target,
-        cfg.CFG_STACK_V2, cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_M3,
-        cfg.VENTANA_LARGA, excl, mes_objetivo=cfg.TRAIN_INICIAL_HASTA,
-    )
-    modelos.guardar_modelo(m3, carpeta_mods)
+    if usar_m4:
+        def _fit_m3_init():
+            return modelos.entrenar_lgb(
+                "stack_v2", matrices_stk, clases_2019, cols_stk, ultimo_con_target,
+                cfg.CFG_STACK_V2, cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_M3,
+                cfg.VENTANA_LARGA, excl, num_hilos=hilos_m3_b, mes_objetivo=cfg.TRAIN_INICIAL_HASTA,
+            )
+
+        def _fit_m4_init():
+            return modelos.entrenar_lgb(
+                "et_drift_pruned", matrices_stk, clases_2019, cols_fe, ultimo_con_target,
+                cfg.CFG_ET_DRIFT, cfg.SEMILLAS_MODELO_2, cfg.FRAC_CONTINUA_M2,
+                cfg.VENTANA_LARGA, excl, num_hilos=hilos_m4_b, mes_objetivo=cfg.TRAIN_INICIAL_HASTA,
+            )
+
+        if en_par_base:
+            with ThreadPoolExecutor(max_workers=2) as ex:
+                fut3 = ex.submit(copy_context().run, _fit_m3_init)
+                fut4 = ex.submit(copy_context().run, _fit_m4_init)
+                m3 = fut3.result()
+                m4_init = fut4.result()
+        else:
+            m3 = _fit_m3_init()
+            m4_init = _fit_m4_init()
+        modelos.guardar_modelo(m3, carpeta_mods)
+        modelos.guardar_modelo(m4_init, carpeta_mods)
+    else:
+        m3 = modelos.entrenar_lgb(
+            "stack_v2", matrices_stk, clases_2019, cols_stk, ultimo_con_target,
+            cfg.CFG_STACK_V2, cfg.SEMILLAS_OFICIAL, cfg.FRAC_CONTINUA_M3,
+            cfg.VENTANA_LARGA, excl, mes_objetivo=cfg.TRAIN_INICIAL_HASTA,
+        )
+        modelos.guardar_modelo(m3, carpeta_mods)
     imp_base = m3.importancia_por_variable_base()
     # Congelar el stack entero al corte de diciembre de 2019. Las señales
     # históricas OOT anteriores al corte son las mismas en ambas estrategias.
@@ -251,6 +387,7 @@ def cmd_entrenar_base(ruta_dataset: str):
         ref_calidad=ref_cal,
         refs_calidad_2019=refs_2019,
         cortes_calibracion=cortes_2019,
+        rankings_meta=rankings_meta,
         perfil_drift=perfil_drift,
         imp_base=imp_base,
         frac_inicial=frac_inicial,
@@ -299,29 +436,43 @@ def cmd_cerrar(mes: int, regenerar_rep: bool = True) -> bool:
         if not ranking.exists():
             return False
         bundle = _cargar_bundle()
-        scores = pd.read_csv(ranking).set_index(cfg.ID_COL)["probabilidad"]
+        df_rk = pd.read_csv(ranking).set_index(cfg.ID_COL)
+        scores = df_rk["probabilidad"]
         fuente_3 = datos.cargar_historia([mes, m1, m2])
-        clase = datos.calcular_clase_ternaria(fuente_3, hasta_mes=m2)[mes].reindex(scores.index)
-        ok = clase.notna()
+        clase = datos.calcular_clase_ternaria(fuente_3, hasta_mes=m2)[mes].reindex(df_rk.index)
+        ok = clase.notna().to_numpy()
         if not ok.any():
             return False
+        y_b2_h = clase.eq("BAJA+2").to_numpy(dtype="int8")
+        idx_h = df_rk.index.to_numpy()
         # Recrear el cupo disponible al scorear este ranking histórico.
         frac = monitoreo.elegir_fraccion_corte(
             bundle.get("cortes_calibracion", []), bundle["frac_inicial"], mes_actual=mes
         )
-        n_envios = int(round(frac * len(scores)))
-        orden = np.argsort(-scores.to_numpy(), kind="stable")
-        enviar = np.zeros(len(scores), dtype=bool)
-        enviar[orden[:n_envios]] = True
-        metricas = monitoreo.calcular_metricas_reales(
-            clase[ok].eq("BAJA+2").to_numpy(dtype="int8"), scores[ok].to_numpy(),
-            enviar[ok.to_numpy()],
-        )
+        n_envios = int(round(frac * len(df_rk)))
+
+        def _eval_rk(p_vec):
+            ord_v = np.lexsort((idx_h, -p_vec))
+            env_v = np.zeros(len(p_vec), dtype=bool)
+            env_v[ord_v[:n_envios]] = True
+            return monitoreo.calcular_metricas_reales(y_b2_h[ok], p_vec[ok], env_v[ok])
+
+        real_hist = {"oficial": _eval_rk(scores.to_numpy())}
+        for col in df_rk.columns:
+            if col.startswith("prob_"):
+                real_hist[col[5:]] = _eval_rk(df_rk[col].to_numpy())
+        metricas = real_hist["oficial"]
+        meta_rk = (bundle.get("rankings_meta") or {}).get(str(mes)) or {}
         cortes = [c for c in bundle.get("cortes_calibracion", []) if int(c["mes"]) != mes]
-        cortes.append(dict(mes=mes, realizado={"oficial": metricas}, n_simulado=n_envios))
+        cortes.append(dict(
+            mes=mes, n_envios=n_envios, frac_corte=round(frac, 5),
+            modelo_oficial=meta_rk.get("modelo_oficial", "stack_v2"),
+            drifted_vars_m2=meta_rk.get("drifted_vars_m2", []),
+            realizado=real_hist, n_simulado=n_envios,
+        ))
         bundle["cortes_calibracion"] = cortes
         _escribir_json(cfg.ESTADO_DIR / "bundle.json", bundle)
-        print(f"   [Corte histórico {mes}] {metricas['frac_opt']:.2%}")
+        print(f"   [Corte histórico {mes}] M5={metricas['gan_entregada_M']:.2f}M (AUC {metricas['auc']}) | Corte={metricas['frac_opt']:.2%}")
         if regenerar_rep:
             reporte.generar_reportes(historial, sorted(_meses_excluidos()), bundle)
         return True
@@ -344,8 +495,9 @@ def cmd_cerrar(mes: int, regenerar_rep: bool = True) -> bool:
         y_b2[ok], df_out["probabilidad"].to_numpy()[ok], df_out["enviar"].to_numpy()[ok]
     )
     k_of = int(df_out["enviar"].sum())
+    es_solo_stack = entrada.get("modelo_oficial") == "stack_v2"
     for col in df_out.columns:
-        if col.startswith("prob_") and col != "prob_stack_v2":
+        if col.startswith("prob_") and not (es_solo_stack and col == "prob_stack_v2"):
             nombre_alt = col[5:]
             p_alt = df_out[col].to_numpy()
             ord_alt = np.lexsort((df_out.index.to_numpy(), -p_alt))
@@ -473,52 +625,183 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     print(f"[{time.time()-t0:5.1f}s] Drift: PSI_pond={drift['psi_ponderado']} | PSI_score={drift['psi_score']} | Alarma={alarma['nivel']}")
     print(f"[{time.time()-t0:5.1f}s] DECISION -> {decision['accion'].upper()}: {decision['motivo']}")
 
-    # 9) Puntuar con M3 y reentrenarlo si la política lo indica.
-    progreso.etapa("m3", "Reentrenando el modelo final M3." if decision["accion"] != "score" else "La política conserva el M3 vigente: no corresponde reentrenarlo.")
+    # 9) Puntuar con M3 (+ Modelo 2 ET_drift_pruned en paralelo) y reentrenar si la política lo indica.
+    usar_m2 = bool(getattr(cfg, "USAR_MODELO_2", False))
+    progreso.etapa(
+        "m3",
+        ("Reentrenando M3 + ET_drift_pruned en paralelo." if usar_m2 else "Reentrenando el modelo final M3.")
+        if decision["accion"] != "score"
+        else "La política conserva los modelos vigentes: no corresponde reentrenarlos.",
+    )
     progreso.emitir("decision", accion=decision["accion"], detalle=decision["motivo"])
     tm = time.time()
     m3 = mod_vigente
+    m2 = None
+    m2_path = carpeta_mods / "et_drift_pruned.json"
+    if usar_m2 and m2_path.exists():
+        try:
+            m2 = modelos.cargar_modelo("et_drift_pruned", carpeta_mods)
+        except Exception:
+            m2 = None
+
+    drifted_m2_info = []
+    cache_pct_extra = {}
+    orig_set = set(spec["base"])
+    X_m2_mes = X_fe_mes
+    t_m3_train = 0.0
+    t_m2_train = 0.0
+    t_par_wall = 0.0
+
     if decision["accion"] != "score":
         try:
             operacion.verificar_presupuesto()
-            matrices_train = {}
+            t_prep = time.time()
             meses_train_cand = [
                 m for m in sorted(fuente_corr)
                 if m <= train_posible and m not in excluidos and clases[m].notna().any()
             ][-cfg.VENTANA_LARGA:]
+
+            cols_m2 = None
+            drifted_vars_m2 = []
+            if usar_m2:
+                drifted_m2_info = features.detectar_vars_drift_m2(
+                    fuente_corr, meses_train_cand, mes, spec["base"], cfg.UMBRAL_PSI_DRIFT_M2,
+                )
+                drifted_vars_m2 = [v for v, _ in drifted_m2_info]
+                X_m2_mes = features.preparar_matriz_m2(
+                    X_fe_mes, fuente_corr, mes, drifted_vars_m2, orig_set, cache_pct_extra,
+                )
+                cols_m2 = list(X_m2_mes.columns)
+
+            # Una sola copia en RAM por mes (compartida por M3 y M2; evita 3x uso de memoria/swap)
+            matrices_train = {}
             for m in meses_train_cand:
                 X_fe = features.construir_features_mes(fuente_corr, spec, m, cache_pct=cache_pct)
-                matrices_train[m] = pd.concat([X_fe, stacking.construir_features_stack(m, X_fe.index)], axis=1)
-            m3 = modelos.entrenar_lgb(
-                nombre="stack_v2", matrices_train=matrices_train, clases=clases,
-                cols=bundle["cols_stk"], train_hasta=train_posible, cfg_modelo=cfg.CFG_STACK_V2,
-                semillas=cfg.SEMILLAS_OFICIAL, frac_continua=cfg.FRAC_CONTINUA_M3,
-                ventana=cfg.VENTANA_LARGA, meses_excluidos=excluidos,
-                num_hilos=cfg.NUM_HILOS, mes_objetivo=mes,
-            )
-            prueba = m3.predecir(X_mes)
+                bloques = [X_fe, stacking.construir_features_stack(m, X_fe.index)]
+                if drifted_vars_m2:
+                    b_dpct = features.construir_bloque_pct_drift(fuente_corr, drifted_vars_m2, m, X_fe.index, cache_pct_extra)
+                    if not b_dpct.empty:
+                        bloques.append(b_dpct)
+                matrices_train[m] = pd.concat(bloques, axis=1)
+                del X_fe, bloques
+
+            if usar_m2:
+                print(
+                    f"[{time.time()-t0:5.1f}s] Prep matrices ({time.time()-t_prep:.1f}s, 1 copia RAM) | "
+                    f"M4 drift PSI>{cfg.UMBRAL_PSI_DRIFT_M2}: {len(drifted_vars_m2)} vars {drifted_m2_info[:5]} -> "
+                    f"reemplazadas por dpct_*+lags/deltas ({len(cols_m2)} cols)"
+                )
+
+            hilos_total = int(cfg.NUM_HILOS)
+            en_paralelo = usar_m2 and bool(getattr(cfg, "ENTRENAR_EN_PARALELO", False)) and hilos_total >= 2
+            hilos_m3 = max(1, hilos_total // 2) if en_paralelo else hilos_total
+            hilos_m2 = max(1, hilos_total - hilos_m3) if en_paralelo else hilos_total
+
+            def _fit_m3():
+                t_a = time.time()
+                mod = modelos.entrenar_lgb(
+                    nombre="stack_v2", matrices_train=matrices_train, clases=clases,
+                    cols=bundle["cols_stk"], train_hasta=train_posible, cfg_modelo=cfg.CFG_STACK_V2,
+                    semillas=cfg.SEMILLAS_OFICIAL, frac_continua=cfg.FRAC_CONTINUA_M3,
+                    ventana=cfg.VENTANA_LARGA, meses_excluidos=excluidos,
+                    num_hilos=hilos_m3, mes_objetivo=mes,
+                )
+                return mod, time.time() - t_a
+
+            def _fit_m2():
+                t_a = time.time()
+                mod = modelos.entrenar_lgb(
+                    nombre="et_drift_pruned", matrices_train=matrices_train, clases=clases,
+                    cols=cols_m2, train_hasta=train_posible, cfg_modelo=cfg.CFG_ET_DRIFT,
+                    semillas=cfg.SEMILLAS_MODELO_2, frac_continua=cfg.FRAC_CONTINUA_M2,
+                    ventana=cfg.VENTANA_LARGA, meses_excluidos=excluidos,
+                    num_hilos=hilos_m2, mes_objetivo=mes,
+                )
+                mod.drifted_vars = list(drifted_vars_m2)
+                return mod, time.time() - t_a
+
+            t_par0 = time.time()
+            if en_paralelo:
+                print(f"[{time.time()-t0:5.1f}s] Entrenando EN PARALELO: M3 ({hilos_m3} hilos) + M4 ET_drift_pruned ({hilos_m2} hilos)...")
+                with ThreadPoolExecutor(max_workers=2) as ex:
+                    fut_m3 = ex.submit(copy_context().run, _fit_m3)
+                    fut_m2 = ex.submit(copy_context().run, _fit_m2)
+                    m3_new, t_m3_train = fut_m3.result()
+                    try:
+                        m2_new, t_m2_train = fut_m2.result()
+                    except (TimeoutError, ValueError, modelos.lgb.basic.LightGBMError, MemoryError) as e2:
+                        m2_new, t_m2_train = None, 0.0
+                        recuperaciones.append(f"M4 (et_drift_pruned): omitido por {type(e2).__name__}: {e2}")
+            else:
+                print(f"[{time.time()-t0:5.1f}s] Entrenando M3 ({hilos_m3} hilos) y luego M4 ET_drift_pruned ({hilos_m2} hilos)...")
+                m3_new, t_m3_train = _fit_m3()
+                m2_new = None
+                if usar_m2:
+                    try:
+                        m2_new, t_m2_train = _fit_m2()
+                    except (TimeoutError, ValueError, modelos.lgb.basic.LightGBMError, MemoryError) as e2:
+                        m2_new, t_m2_train = None, 0.0
+                        recuperaciones.append(f"M4 (et_drift_pruned): omitido por {type(e2).__name__}: {e2}")
+            t_par_wall = time.time() - t_par0
+            del matrices_train
+            gc.collect()
+
+            prueba = m3_new.predecir(X_mes)
             if not (np.isfinite(prueba) & (prueba >= 0) & (prueba <= 1)).all():
                 raise ValueError("El modelo recalibrado devolvió scores inválidos.")
+            m3 = m3_new
+            modelos.guardar_modelo(m3, carpeta_mods)
+
+            if m2_new is not None:
+                prueba_m2 = m2_new.predecir(X_m2_mes)
+                if (np.isfinite(prueba_m2) & (prueba_m2 >= 0) & (prueba_m2 <= 1)).all():
+                    m2 = m2_new
+                    modelos.guardar_modelo(m2, carpeta_mods)
+                else:
+                    recuperaciones.append("M4 (et_drift_pruned): scores inválidos, se mantiene M3 solo.")
+            print(
+                f"[{time.time()-t0:5.1f}s] Entrenamiento listo -> pared={t_par_wall:.1f}s "
+                f"(M3={t_m3_train:.1f}s, M4={t_m2_train:.1f}s, ahorro paralelo={max(0.0, t_m3_train + t_m2_train - t_par_wall):.1f}s)"
+            )
         except (TimeoutError, ValueError, modelos.lgb.basic.LightGBMError, MemoryError) as e:
             m3 = mod_vigente
             recuperaciones.append(f"M3: se usó el último modelo válido. {type(e).__name__}: {e}")
             decision = {**decision, "accion": "respaldo", "motivo": recuperaciones[-1]}
             progreso.aviso("No se pudo completar el nuevo M3. Se calcularán los scores con el último M3 válido; la campaña puede continuar. Revisar la causa antes del próximo mes.", recuperaciones[-1])
-        else:
-            modelos.guardar_modelo(m3, carpeta_mods)
+    elif usar_m2 and m2 is not None and m2.drifted_vars:
+        X_m2_mes = features.preparar_matriz_m2(X_fe_mes, fuente_corr, mes, m2.drifted_vars, orig_set, cache_pct_extra)
 
     progreso.etapa("scores", "Calculando los scores oficiales y comparándolos con el stack congelado de 2019.")
-    prob_oficial = m3.predecir(X_mes)
+    prob_m3 = m3.predecir(X_mes)
+    preds = {}
+    modelo_oficial_nombre = "stack_v2"
+    if usar_m2 and m2 is not None:
+        w2 = float(getattr(cfg, "PESO_MODELO_2", 0.40))
+        prob_m2 = m2.predecir(X_m2_mes)
+        prob_oficial = ((1.0 - w2) * prob_m3 + w2 * prob_m2).astype("float64")
+        preds["stack_v2"] = prob_m3
+        preds["et_drift_pruned"] = prob_m2
+        modelo_oficial_nombre = f"M5_ensemble_m3_{int(round((1-w2)*100))}_m4_{int(round(w2*100))}"
+    else:
+        prob_oficial = prob_m3
+
     tf = time.monotonic()
     stack_fijo = stacking.puntuar_congelado(mes, fuente_corr, spec)
     m3_fijo = modelos.cargar_modelo("stack_v2", cfg.ESTADO_DIR / "congelado")
     if m3_fijo.train_hasta > datos.mes_menos(cfg.TRAIN_INICIAL_HASTA, cfg.GAP_CLASE):
         raise ValueError("M3 congelado supera el corte inicial.")
     prob_fijo = m3_fijo.predecir(pd.concat([X_fe_mes, stack_fijo], axis=1))
-    preds = {"congelado_2019": prob_fijo}
+    preds["congelado_2019"] = prob_fijo
     tiempo_fijo = time.monotonic() - tf
-    tiempos_modelos = {"stack_v2": round(time.time() - tm - tiempo_fijo, 2), "congelado_2019": round(tiempo_fijo, 2)}
+    tiempos_modelos = {
+        "stack_v2": round(t_m3_train if t_m3_train else (time.time() - tm - tiempo_fijo), 2),
+        "et_drift_pruned": round(t_m2_train, 2),
+        "paralelo_wall": round(t_par_wall, 2),
+        "congelado_2019": round(tiempo_fijo, 2),
+    }
     meses_usados = {"stack_v2": m3.meses_train}
+    if m2 is not None:
+        meses_usados["et_drift_pruned"] = m2.meses_train
     train_efectivo = m3.train_hasta
 
     # Candado final anti-leak sobre el mes entrenado efectivo
@@ -616,8 +899,9 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
         salida_validada=True,
         nivel1_train_hasta=n1.attrs.get('train_hasta'),
         congelado_train_hasta=m3_fijo.train_hasta,
-        modelo_oficial="stack_v2",
+        modelo_oficial=modelo_oficial_nombre,
         n_semillas_m3=len(m3.boosters),
+        drifted_vars_m2=drifted_m2_info,
         frac_continua_m3=m3.frac_continua,
         decision=decision["accion"],
         motivo_decision=decision["motivo"],

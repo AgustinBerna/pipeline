@@ -17,7 +17,7 @@ Si queres agregar otro modelo (ej. CatBoost o XGBoost):
     metodo `.predecir(X)` y lo sumas en `main.py`.
 ================================================================================
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import numpy as np
@@ -123,6 +123,7 @@ class ModeloLGB:
     frac_continua: float
     train_hasta: int
     meses_train: list[int]
+    drifted_vars: list[str] = field(default_factory=list)
 
     def predecir(self, X: pd.DataFrame) -> np.ndarray:
         """Predice alineando automaticamente columnas (si falta alguna, pone NaN)."""
@@ -310,6 +311,7 @@ def guardar_modelo(modelo: ModeloLGB, carpeta: Path):
         train_hasta=modelo.train_hasta,
         meses_train=modelo.meses_train,
         n_boosters=len(modelo.boosters),
+        drifted_vars=list(modelo.drifted_vars),
     )
     json_atomico(carpeta / f"{modelo.nombre}.json", meta)
 
@@ -327,4 +329,5 @@ def cargar_modelo(nombre: str, carpeta: Path) -> ModeloLGB:
         frac_continua=meta["frac_continua"],
         train_hasta=meta["train_hasta"],
         meses_train=meta["meses_train"],
+        drifted_vars=list(meta.get("drifted_vars", [])),
     )

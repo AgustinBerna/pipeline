@@ -68,8 +68,36 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 .mkt-ex-btn:hover{border-color:var(--teal);background:#eaf6f4}
 .mkt-ex-btn[aria-current=true]{border-color:var(--teal);background:#dff2ef;color:#005f5b}
 .mkt-cluster-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
-@media(max-width:960px){.mkt-workspace{grid-template-columns:1fr}.mkt-canvas-wrap canvas{height:360px}}
-@media(max-width:760px){.mkt-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.mkt-kpi{padding:12px}.mkt-kpi .value{font-size:20px}.mkt-stat-row{grid-template-columns:repeat(2,minmax(0,1fr))}.mkt-canvas-wrap canvas{height:310px}}
+.ichart-wrap{position:relative;min-width:0;width:100%;user-select:none}
+.ichart-wrap svg{cursor:crosshair}
+.ichart-tip{position:absolute;pointer-events:none;z-index:10;background:rgba(19,46,59,.96);color:#fff;padding:9px 11px;border-radius:8px;font-size:12px;line-height:1.45;min-width:170px;max-width:270px;box-shadow:0 8px 24px rgba(0,0,0,.22);display:none}
+.ichart-tip .tip-head{font-weight:700;font-size:12.5px;border-bottom:1px solid rgba(255,255,255,.16);padding-bottom:4px;margin-bottom:5px;color:#d6f1ee}
+.ichart-tip .tip-row{display:flex;justify-content:space-between;align-items:center;gap:10px;white-space:nowrap}
+.ichart-tip .tip-lbl{display:inline-flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis}
+.ichart-tip .tip-val{font-variant-numeric:tabular-nums;font-weight:700}
+.ichart-tip .tip-sub{font-size:11px;color:#b8d0d8;margin-top:4px;border-top:1px solid rgba(255,255,255,.12);padding-top:4px}
+.legend{display:flex;flex-wrap:wrap;gap:7px;font-size:12px;margin:10px 0 4px;color:var(--muted);align-items:center}
+.leg-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;border:1px solid #cbd8dd;background:#fff;color:var(--ink);font:600 12px/1.2 inherit;cursor:pointer;transition:opacity .15s,border-color .15s,background .15s}
+.leg-chip:hover{border-color:var(--teal);background:#f2faf9}
+.leg-chip[aria-pressed=false]{opacity:.42;background:#f4f7f8;text-decoration:line-through;color:var(--muted)}
+.leg-chip:focus-visible{outline:2px solid #e6a037;outline-offset:2px}
+.leg-reset{font:600 11.5px/1.2 inherit;border:0;background:transparent;color:var(--teal);cursor:pointer;padding:4px 6px;text-decoration:underline}
+.chart-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px;margin-bottom:10px}
+.chart-head h3{margin:0}
+.m2-spec-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.m2-spec-box{border:1px solid var(--line);border-radius:9px;padding:12px 14px;background:#fafcfc}
+.m2-spec-box.purple{border-color:#c9b8f5;background:#f8f5ff}
+.m2-spec-box.teal{border-color:#98d6d0;background:#f2faf9}
+.m2-spec-box h4{margin:0 0 6px;font-size:13px;color:var(--ink)}
+.m2-spec-box p,.m2-spec-box li{font-size:12.5px;color:var(--muted);margin:3px 0}
+.m2-spec-box ul{margin:4px 0 0;padding-left:16px}
+.mes-mini-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 14px}
+.mes-mini{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fafcfc;min-width:0}
+.mes-mini .mm-name{font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;margin-bottom:5px;color:var(--ink)}
+.mes-mini .mm-main{font-size:18px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.mes-mini .mm-sub{font-size:11.5px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+@media(max-width:960px){.mkt-workspace{grid-template-columns:1fr}.mkt-canvas-wrap canvas{height:360px}.m2-spec-grid{grid-template-columns:1fr}.mes-mini-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.mkt-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.mkt-kpi{padding:12px}.mkt-kpi .value{font-size:20px}.mkt-stat-row{grid-template-columns:repeat(2,minmax(0,1fr))}.mkt-canvas-wrap canvas{height:310px}.mes-mini-cards{grid-template-columns:1fr}}
 </style></head><body>
 <header><div class="eyebrow">Retención de clientes · Seguimiento mensual</div><h1>Una campaña, distintas miradas</h1><p id="contexto"></p></header>
 <div class="wrap"><div id="demo"></div><div id="fallo_actual"></div>
@@ -166,32 +194,110 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 <div class="filters"><label>Tema <select id="filtro_ejemplo"><option value="todos">Todos</option></select></label><label>Estado <select id="filtro_estado"><option value="todos">Todos</option><option value="activo">Implementados</option><option value="condicional">Condicionales</option><option value="propuesta">Propuestas sin activar</option></select></label></div>
 <div id="catalogo_alertas"></div><p class="note">Si falla la escritura del propio reporte, un problema puede quedar visible solo en la terminal. Este catálogo no reemplaza el log de ejecución.</p>
 </section>
-<section id="tecnico" role="tabpanel" aria-labelledby="tab-tecnico" hidden><div class="section-head"><h2>Modelos y operación</h2><span class="pill">LightGBM · GBDT</span></div>
+<section id="tecnico" role="tabpanel" aria-labelledby="tab-tecnico" hidden><div class="section-head"><h2>Modelos y operación</h2><span id="tec_pill" class="pill">LightGBM · M5 = 60% M3 + 40% M4</span></div>
 <div class="card pipeline-guide" id="guia_pipeline">
 <h3>Cómo funciona el pipeline</h3>
-<p class="pipeline-intro">Cada mes entra un CSV de clientes sin target. El pipeline controla los datos, actualiza los modelos con resultados que ya se pueden conocer y entrega <b>una campaña y un reporte acumulado</b>.</p>
-<p class="banner"><b>Preparación, una sola vez:</b> se cargan las fotos de enero a diciembre de 2019, con etiquetas completas hasta octubre. Se entrenan los modelos base y se guarda una copia congelada para comparar.</p>
+<p class="pipeline-intro">Cada mes entra un CSV de clientes sin target. El pipeline controla los datos, actualiza los dos modelos heterogéneos en paralelo (<b>M3 stack_v2</b> + <b>M4 ET_drift_pruned</b>) con resultados que ya se pueden conocer y entrega <b>una campaña con M5 (Ensemble 60/40) y un reporte acumulado</b>.</p>
+<p class="banner"><b>Preparación, una sola vez:</b> se cargan las fotos de enero a diciembre de 2019, con etiquetas completas hasta octubre. Se entrenan los modelos base (M3 y M4), se evalúa OOT desde <b>201910</b> (M3, M4 y M5) y se guarda una copia congelada de 2019 para comparar.</p>
 <div class="pipeline-key" aria-label="Leyenda del diagrama"><span><i style="background:#007c78"></i>Pasos del proceso</span><span><i style="background:#a42439"></i>Detener y revisar</span><span><i style="background:#d29023"></i>Continuar con un control</span></div>
 <div id="flujo_imagen" class="pipeline-diagram"></div>
 <ol id="flujo_lectura" class="pipeline-mobile" aria-label="Pasos y decisiones del pipeline"></ol>
 <p id="flujo_politica" class="note"></p>
-<details class="pipeline-models"><summary>Qué modelos intervienen y por qué esperamos dos meses</summary><div class="terms">
-<p><b>Dos auxiliares LightGBM:</b> uno aprende con hasta seis meses elegibles y el otro con hasta tres. Cada uno promedia dos semillas. Sus señales de riesgo y su evolución se suman a las variables del cliente.</p>
-<p><b>M3 también es LightGBM:</b> combina datos bancarios, historia y señales auxiliares; promedia tres semillas. Aprende con BAJA+1 y BAJA+2, dando a BAJA+2 un peso aproximado de 1,40, elegido en la búsqueda Optuna previa.</p>
-<p><b>Esperar dos meses:</b> para completar BAJA+2 de junio necesitamos las fotos de julio y agosto. Por eso, al recibir agosto, los targets completos llegan hasta junio. Solo se entrena con meses elegibles, con etiquetas completas y no excluidos por calidad.</p>
-<p><b>Una sola recomendación:</b> M3 ordena a los clientes y se contacta a los primeros hasta completar el cupo, definido con resultados anteriores ya evaluables. El stack congelado de 2019 genera otro ranking, que se compara en el mismo mes y con el mismo cupo.</p>
-</div><p class="note">Los hiperparámetros se conservan durante la operación mensual: Optuna no se ejecuta al recibir cada CSV. Si falla un auxiliar se recupera el par completo anterior; no se mezcla una rama nueva con otra fallida.</p></details>
+<details class="pipeline-models"><summary>Qué modelos intervienen (M3, M4, M5 y Congelado) y por qué esperamos dos meses</summary><div class="terms">
+<p><b>Dos auxiliares LightGBM (Nivel 1 de M3):</b> uno aprende con hasta seis meses elegibles y el otro con hasta tres. Cada uno promedia dos semillas sobre 220 features estáticas. Sus señales de riesgo y trayectoria (<span class="mono">stk_*</span>) se suman a M3.</p>
+<p><b>M3 (stack_v2 · 60% de M5):</b> LightGBM GBDT sobre 1.554 columnas (datos bancarios, historia 3m/4m y 39 señales <span class="mono">stk_*</span>). Promedia tres semillas con peso 1,40× para BAJA+2.</p>
+<p><b>M4 (ET_drift_pruned · 40% de M5):</b> LightGBM <b>ExtraTrees</b> (cortes aleatorios, <span class="mono">feature_fraction=0,20</span>) entrenado <b>sin stacking</b> (<span class="mono">stk_*</span>) en paralelo con M3 compartiendo 1 sola copia en RAM. Detecta al vuelo variables con quiebre de distribución (<span class="mono">PSI &gt; 0,50</span> entre la foto <span class="mono">T</span> y train, sin usar target) y reemplaza sus columnas crudas/derivadas por 9 features en escala percentil intracorte (<span class="mono">dpct_*</span> + lags 1–3, deltas 1–3, avg3 y slope4).</p>
+<p><b>M5 (Ensemble oficial 60% M3 + 40% M4) y GAP=2:</b> para completar BAJA+2 de junio necesitamos julio y agosto (<span class="mono">GAP=2</span>). M5 combina probabilidades calibradas (<span class="mono">0,60·p_M3 + 0,40·p_M4</span>), aplica el cupo causal R2 y al cierre <span class="mono">T−2</span> evalúa los 4 modelos al mismo cupo (Ganancia + AUC): <b>M5 (Ensemble), M3, M4 y Congelado 2019</b>.</p>
+</div><p class="note">Los hiperparámetros se conservan durante la operación mensual: Optuna no se ejecuta al recibir cada CSV. Si falla M4, el sistema continúa con M3 solo; si falla M3, recupera el último M3 válido.</p></details>
 </div>
 <div class="card" id="diseno_m3">
 <div class="m3-bar">
-<div><h3 style="margin:0">Diseño interno de M3: features y pasaje Nivel 1 → Nivel 2</h3><p class="note" style="margin:3px 0 0">Los auxiliares de Nivel 1 puntúan la foto estática (sin lags); recién sobre sus scores se construyen las trayectorias para M3.</p></div>
-<div class="m3-btns" aria-label="Vistas del diseño de M3">
-<button type="button" class="m3-btn" data-m3="flow" aria-pressed="true">1. Arquitectura N1 → M3</button>
-<button type="button" class="m3-btn" data-m3="feats" aria-pressed="false">2. Las 1.554 features</button>
-<button type="button" class="m3-btn" data-m3="time" aria-pressed="false">3. Corte causal (GAP=2)</button>
+<div><h3 style="margin:0">Arquitectura de modelos: M3 (stack_v2) + M4 (ET_drift_pruned) → M5 (Ensemble 60/40)</h3><p class="note" style="margin:3px 0 0">Explorá cómo funciona el nuevo modelo M4 resistente a drift, el pasaje Nivel 1 → M3, las 1.554 features y el corte causal GAP=2.</p></div>
+<div class="m3-btns" aria-label="Vistas de arquitectura de modelos">
+<button type="button" class="m3-btn" data-m3="ens" aria-pressed="true">1. M4 + Ensemble M5</button>
+<button type="button" class="m3-btn" data-m3="flow" aria-pressed="false">2. Arquitectura N1 → M3</button>
+<button type="button" class="m3-btn" data-m3="feats" aria-pressed="false">3. Las 1.554 features</button>
+<button type="button" class="m3-btn" data-m3="time" aria-pressed="false">4. Corte causal (GAP=2)</button>
 </div>
 </div>
-<div id="m3_panel_flow" class="m3-svg-wrap">
+<div id="m3_panel_ens">
+<div class="m3-svg-wrap">
+<svg viewBox="0 0 1060 390" role="img" aria-label="Cómo funciona M4 (ET_drift_pruned) y el Ensemble paralelo M5 (60% M3 + 40% M4)">
+<defs>
+<marker id="e_arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#5b707c"/></marker>
+<marker id="e_teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#007c78"/></marker>
+<marker id="e_purp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6d28d9"/></marker>
+</defs>
+<g font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+<text x="12" y="23" font-size="14.5" font-weight="700" fill="#132e3b">Cómo funciona M4 (ET_drift_pruned) y el Ensemble paralelo M5 = 60% M3 + 40% M4</text>
+<rect x="12" y="42" width="214" height="284" rx="9" fill="#f8fcfb" stroke="#b8d2d0" stroke-width="1.5"/>
+<text x="119" y="66" text-anchor="middle" font-size="13.5" font-weight="700" fill="#132e3b">1. Matriz compartida</text>
+<text x="119" y="84" text-anchor="middle" font-size="11.5" font-weight="700" fill="#007c78">1 sola copia en RAM (~11 GB)</text>
+<line x1="26" y1="95" x2="212" y2="95" stroke="#dbe4e7"/>
+<text x="24" y="116" font-size="12" fill="#132e3b">• Ventana: 12m sanos ≤ T−2</text>
+<text x="24" y="136" font-size="12" fill="#132e3b">• 1.515 cols FE causales</text>
+<text x="24" y="156" font-size="12" fill="#132e3b">• + 39 cols stk_* (Nivel 1)</text>
+<text x="24" y="176" font-size="12" fill="#6d28d9">• + bloques dpct_* para M4 si</text>
+<text x="24" y="193" font-size="12" fill="#6d28d9">  hay drift (PSI &gt; 0,50 en T)</text>
+<line x1="26" y1="208" x2="212" y2="208" stroke="#dbe4e7"/>
+<text x="24" y="229" font-size="11.5" font-weight="700" fill="#132e3b">Cero fuga temporal (GAP=2):</text>
+<text x="24" y="248" font-size="11.5" fill="#5b707c">El detector PSI mira SOLO X</text>
+<text x="24" y="265" font-size="11.5" fill="#5b707c">(foto T vs últimos 6m train).</text>
+<text x="24" y="286" font-size="11.5" fill="#5b707c">Meses rotos (&gt;15 vars) se</text>
+<text x="24" y="303" font-size="11.5" fill="#5b707c">excluyen antes de entrenar.</text>
+
+<path d="M 226 112 L 260 112" fill="none" stroke="#007c78" stroke-width="2" marker-end="url(#e_teal)"/>
+<path d="M 226 242 L 260 242" fill="none" stroke="#6d28d9" stroke-width="2" marker-end="url(#e_purp)"/>
+
+<rect x="264" y="42" width="510" height="122" rx="9" fill="#ffffff" stroke="#007c78" stroke-width="1.8"/>
+<text x="280" y="66" font-size="13.5" font-weight="700" fill="#007c78">2A. Modelo M3 · stack_v2 (peso 60%)</text>
+<text x="760" y="66" text-anchor="end" font-size="11.5" font-weight="700" fill="#007c78">Mitad de hilos en paralelo</text>
+<text x="280" y="88" font-size="12" fill="#132e3b">• Usa las 1.554 cols (1.515 base + 39 trayectorias stk_* de Nivel 1 OOT).</text>
+<text x="280" y="108" font-size="12" fill="#132e3b">• LightGBM GBDT estándar: 475 rondas · 29 hojas · depth 8 · ff=0,83 · L2=50,6 · 3 sem.</text>
+<text x="280" y="128" font-size="12" fill="#132e3b">• Calibración Bayesiana del submuestreo (20% CONT) → prob_stack_v2.</text>
+<text x="280" y="149" font-size="11.5" fill="#5b707c">Fortaleza: máxima señal de trayectoria cuando las variables base son estables.</text>
+
+<rect x="264" y="182" width="510" height="144" rx="9" fill="#faf7ff" stroke="#7c4dff" stroke-width="2"/>
+<text x="280" y="206" font-size="13.5" font-weight="700" fill="#6d28d9">2B. Modelo M4 · ET_drift_pruned (peso 40%)</text>
+<text x="760" y="206" text-anchor="end" font-size="11.5" font-weight="700" fill="#6d28d9">Otra mitad en paralelo</text>
+<text x="280" y="228" font-size="12" fill="#132e3b">• <tspan font-weight="700">SIN stacking (0 cols stk_*)</tspan>: inmune a quiebres del Nivel 1 estático (202006 / 202106).</text>
+<text x="280" y="248" font-size="12" fill="#6d28d9">• <tspan font-weight="700">Defensa quirúrgica por drift</tspan>: si PSI(T vs train) &gt; 0,50, saca crudas/derivadas de esa</text>
+<text x="280" y="265" font-size="12" fill="#6d28d9">  variable y agrega 9 percentiles intracorte dpct_* (t, lag1..3, delta1..3, avg3, slope4).</text>
+<text x="280" y="286" font-size="12" fill="#132e3b">• <tspan font-weight="700">LightGBM ExtraTrees</tspan> (cortes aleatorios + ff=0,20): 500 rondas · 63 hojas · depth 10 · 3 sem.</text>
+<text x="280" y="307" font-size="12" fill="#132e3b">• Calibración Bayesiana (20% CONT) → prob_et_drift_pruned (señal heterogénea real).</text>
+
+<path d="M 774 103 L 798 103 L 798 164 L 820 164" fill="none" stroke="#007c78" stroke-width="2" marker-end="url(#e_teal)"/>
+<path d="M 774 254 L 798 254 L 798 204 L 820 204" fill="none" stroke="#6d28d9" stroke-width="2" marker-end="url(#e_purp)"/>
+
+<rect x="824" y="88" width="224" height="196" rx="10" fill="#132e3b" stroke="#132e3b"/>
+<text x="936" y="114" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">3. M5 · Ensemble Oficial</text>
+<text x="936" y="135" text-anchor="middle" font-size="12.5" font-weight="700" fill="#5eead4">0,60·M3 + 0,40·M4</text>
+<line x1="840" y1="147" x2="1032" y2="147" stroke="#2c4e5e"/>
+<text x="840" y="169" font-size="12" fill="#e2eef2">• Promedio de prob. calibradas</text>
+<text x="840" y="189" font-size="12" fill="#e2eef2">• Aplica cupo causal R2</text>
+<text x="840" y="209" font-size="12" fill="#e2eef2">• Guarda en CSV las 4 probs:</text>
+<text x="840" y="226" font-size="11" fill="#98d6d0">  M5 oficial, M3 (stack_v2),</text>
+<text x="840" y="241" font-size="11" fill="#c4b5fd">  M4 (et_drift_pruned),</text>
+<text x="840" y="256" font-size="11" fill="#f6c478">  Congelado 2019</text>
+<text x="936" y="276" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">Al cierre T−2 evalúa los 4</text>
+
+<rect x="12" y="340" width="1036" height="40" rx="7" fill="#fff8eb" stroke="#e7cb98"/>
+<text x="26" y="357" font-size="11.5" font-weight="700" fill="#8c4900">Por qué M5 (60% M3 + 40% M4) supera a cada modelo por separado:</text>
+<text x="414" y="357" font-size="11.5" fill="#5b4a2b">combina GBDT con stacking (M3) + ExtraTrees ff=0,20 sin stacking con percentiles ante drift (M4).</text>
+<text x="26" y="373" font-size="11.5" fill="#5b4a2b">En 201910–202007 (10 meses) suma +22,0M sobre M3 solo (+13,2M en el mes roto 202006 y +3,3M @R2 / +5,6M óptimo en 202007 ciego).</text>
+</g></svg>
+</div>
+<div id="m2_specs_dinamicas" class="m2-spec-grid"></div>
+<details style="margin-top:10px"><summary>Ver tabla comparativa de hiperparámetros reales (M3 vs M4) y funcionamiento paso a paso de M4</summary>
+<div class="terms" style="margin:8px 0 12px">
+<p><b>Paso 1 · Detección causal de drift (solo X):</b> antes de entrenar M4 para el mes <span class="mono">T</span>, compara cada variable base de la foto <span class="mono">T</span> contra una muestra de los últimos 6 meses sanos de entrenamiento (<span class="mono">≤ T−2</span>) usando PSI en 10 bins. No usa etiquetas.</p>
+<p><b>Paso 2 · Reemplazo quirúrgico (<span class="mono">PSI &gt; 0,50</span>):</b> para las variables con quiebre de distribución, M4 elimina sus columnas crudas y derivadas de escala (lags/deltas/ratios nominales) y genera 9 features inmunes a cambios de escala en percentil intracorte <span class="mono">[-100, 100]</span> con cero fijo (<span class="mono">dpct_*</span>, <span class="mono">lag1..3</span>, <span class="mono">delta1..3</span>, <span class="mono">avg3</span>, <span class="mono">slope4</span>).</p>
+<p><b>Paso 3 · ExtraTrees sin stacking:</b> M4 quita las 39 columnas <span class="mono">stk_*</span> de Nivel 1 y entrena 3 semillas de LightGBM con <span class="mono">extra_trees=True</span> y <span class="mono">feature_fraction=0,20</span>, generando un ranking heterogéneo que no colapsa si el Nivel 1 estático sufre shocks.</p>
+<p><b>Paso 4 · Ensemble paralelo M5:</b> M3 y M4 corren en paralelo compartiendo una sola copia de la matriz en RAM (~11 GB). Al terminar, se calibran las probabilidades del submuestreo (corrección Bayesiana) y se combinan en <span class="mono">M5 = 0,60·p_M3 + 0,40·p_M4</span>.</p>
+</div>
+<div id="tabla_hps_modelos" class="scroll"></div></details>
+</div>
+<div id="m3_panel_flow" class="m3-svg-wrap" hidden>
 <svg viewBox="0 0 1060 448" role="img" aria-label="Arquitectura de dos niveles de M3">
 <defs>
 <marker id="m3a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#5b707c"/></marker>
@@ -355,15 +461,76 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 </div>
 </div>
 </div>
-<div class="card"><h3>Recalibrado vs. congelado · mismo mes, mismo cupo</h3><div id="comparacion" class="scroll"></div><details><summary>Métricas por mes comparable</summary><div id="comparacion_mensual" class="scroll"></div></details><p class="note">Oficial: M3 con auxiliares actualizables. Congelado: los tres modelos conservan sus parámetros aprendidos al corte de diciembre de 2019; solo reciben fotos nuevas. Las señales históricas anteriores al corte son OOT y compartidas.</p></div><div class="grid"><div class="card"><h3>Curva de ganancia retrospectiva</h3><label>Mes evaluado <select id="mes_curva"></select></label><div id="curva"></div><div id="leg_curva" class="legend"></div><p class="note">Eje horizontal: porcentaje de cartera contactado. El máximo usa etiquetas ya conocidas; no es la ganancia que se podía garantizar al decidir el cupo.</p></div><div class="card"><h3>Cambios en los datos (PSI)</h3><div id="psi"></div><div id="leg_psi" class="legend"></div><p class="note">Un cambio de distribución dispara una alerta; por sí solo no demuestra que el modelo haya perdido calidad.</p></div></div><div class="card" id="drift_detalle"><div class="section-head"><h3>Qué datos cambiaron y cuánto</h3><label>Mes <select id="mes_drift"></select></label></div>
+<div class="card" id="bloque_ensemble"><h3>M5 (Ensemble 60% M3 + 40% M4): métricas, tiempos y defensa ante drift</h3><div id="kpis_ensemble" class="kpis drift-stats"></div><div id="nota_ensemble_drift" class="banner"></div><div id="comparacion_ensemble" class="scroll"></div><details><summary>Historial mensual de tiempos paralelos y variables protegidas en M4</summary><div id="historial_ensemble" class="scroll"></div></details><p class="note">Desde 201910 (al correr desde cero) se reportan siempre Ganancia entregada, Ganancia óptima, BAJA+2 capturadas, AUC, PR-AUC y Lift 10% al mismo cupo para M5 (Ensemble), M3, M4 y (desde 202001) Congelado 2019.</p></div>
+
+<div class="grid">
+<div class="card">
+<div class="chart-head"><h3>Evolución mensual · Ganancia (M$)</h3>
+<div class="mkt-seg-btns" id="modo_gan_tec" role="group" aria-label="Tipo de ganancia mensual">
+<button type="button" class="mkt-seg-btn" data-ganmode="entregada" aria-pressed="true">Entregada</button>
+<button type="button" class="mkt-seg-btn" data-ganmode="optima" aria-pressed="false">Óptima (techo)</button>
+</div></div>
+<div id="ganancias_tec"></div><div id="leg_gan_tec" class="legend"></div>
+<p class="note">Hacé clic en cualquier modelo de la leyenda para prenderlo o apagarlo. Pasá el mouse sobre el gráfico para inspeccionar Ganancia y AUC exactos de cada mes.</p>
+</div>
+<div class="card">
+<div class="chart-head"><h3>Evolución mensual · AUC (ROC)</h3><span class="note" style="margin:0">Todos los modelos</span></div>
+<div id="auc_evolucion"></div><div id="leg_auc" class="legend"></div>
+<p class="note">AUC mide la capacidad de ordenamiento global (0,50 azar · 1,00 perfecto). Usá los botones de la leyenda para aislar modelos y comparar contra la ganancia de la izquierda.</p>
+</div>
+</div>
+
+<div class="card" id="bloque_curvas_mes">
+<div class="section-head" style="margin-bottom:10px">
+<div><h3 style="margin:0">Curvas interactivas y métricas del mes evaluado (Ganancia + AUC)</h3><p class="note" style="margin:3px 0 0">Elegí un mes cerrado para ver al mismo tiempo la curva de ganancia, la curva ROC y los valores exactos de los 4 modelos.</p></div>
+<label style="margin:0">Mes evaluado <select id="mes_curva"></select></label>
+</div>
+<div id="resumen_mes_curva" class="mes-mini-cards"></div>
+<div class="grid">
+<div>
+<div class="chart-head"><h3 style="font-size:14px">Curva de ganancia retrospectiva (M$)</h3>
+<div class="mkt-seg-btns" id="zoom_curva_gan" role="group" aria-label="Zoom curva de ganancia">
+<button type="button" class="mkt-seg-btn" data-zoom="0.06" aria-pressed="false">0%–6%</button>
+<button type="button" class="mkt-seg-btn" data-zoom="0.15" aria-pressed="true">0%–15%</button>
+</div></div>
+<div id="curva"></div><div id="leg_curva" class="legend"></div>
+<p class="note">Línea vertical punteada: cupo entregado ese mes. Eje X: % de cartera contactado. Hacé clic en los modelos para compararlos.</p>
+</div>
+<div>
+<div class="chart-head"><h3 style="font-size:14px">Curva ROC · AUC del mes</h3>
+<div class="mkt-seg-btns" id="zoom_curva_roc" role="group" aria-label="Zoom curva ROC">
+<button type="button" class="mkt-seg-btn" data-roczoom="0.15" aria-pressed="false">0%–15% FPR</button>
+<button type="button" class="mkt-seg-btn" data-roczoom="1" aria-pressed="true">ROC completa</button>
+</div></div>
+<div id="curva_roc"></div><div id="leg_roc" class="legend"></div>
+<p class="note">Eje X: tasa de falsos positivos (FPR). Eje Y: tasa de verdaderos positivos / captura BAJA+2 (TPR). Diagonal punteada: azar (AUC = 0,50).</p>
+</div>
+</div>
+</div>
+
+<div class="card">
+<div class="chart-head"><h3>Comparación acumulada entre modelos · Ganancia y AUC (mismo cupo)</h3>
+<div class="mkt-seg-btns" id="filtro_comp_periodo" role="group" aria-label="Período de comparación acumulada">
+<button type="button" class="mkt-seg-btn" data-comp="todos" aria-pressed="true">Desde 201910</button>
+<button type="button" class="mkt-seg-btn" data-comp="prod2020" aria-pressed="false">Solo 2020+ (con Congelado)</button>
+<button type="button" class="mkt-seg-btn" data-comp="ensemble" aria-pressed="false">Solo meses con M5</button>
+</div></div>
+<div id="comparacion" class="scroll"></div>
+<details><summary>Métricas por mes comparable (Ganancia entregada, Óptima, BAJA+2 y AUC)</summary><div id="comparacion_mensual" class="scroll"></div></details>
+<details id="detalle_metricas"><summary>Ver tabla completa por mes y modelo (AUC, PR-AUC, Lift 10%, Ganancia entregada y óptima)</summary><div id="metricas_detalle" class="scroll metric-table" tabindex="0"></div><p class="note">PR-AUC se informa como average precision (AP). Lift 10% compara la tasa de BAJA+2 en el 10% de mayor score con la tasa de toda la cartera. Incluye 201910–201912 OOT cuando se corre desde cero y cada mes operativo cerrado (T+2).</p></details>
+<p class="note">M5 (Ensemble oficial): 60% M3 (stack_v2) + 40% M4 (ET_drift_pruned). Congelado 2019: parámetros fijos al corte de diciembre 2019 (comparable desde 202001).</p>
+</div>
+
+<div class="card" id="drift_detalle"><div class="section-head"><h3>Cambios en los datos (PSI) y variables afectadas</h3><label>Mes <select id="mes_drift"></select></label></div>
+<div class="grid" style="margin-bottom:14px">
+<div><h3 style="font-size:14px;margin-bottom:6px">Evolución mensual de PSI</h3><div id="psi"></div><div id="leg_psi" class="legend"></div><p class="note">Un cambio de distribución dispara una alerta; por sí solo no demuestra que el modelo haya perdido calidad.</p></div>
+<div><h3 style="font-size:14px;margin-bottom:6px">Cantidad de variables con PSI &gt; 0,25</h3><div id="conteo_drift"></div><div id="leg_conteo" class="legend"></div><p class="note">La cantidad por sí sola no mide daño al modelo. También importa qué variables cambiaron y cuántas pudieron medirse.</p></div>
+</div>
 <p class="note" id="referencia_drift"></p><div id="kpis_drift" class="kpis drift-stats"></div><div id="drift_lectura" class="banner"></div>
 <div id="top_drift" class="scroll" tabindex="0" aria-label="Variables con mayor cambio de distribución"></div>
 <details id="detalle_heat"><summary>Ver el mapa de cambios por variable y mes</summary><p class="note">Hasta 12 variables con mayor PSI registrado en esta corrida. Cada celda compara un mes con la misma referencia de entrenamiento.</p><div id="heatmap" class="scroll" tabindex="0" aria-label="Mapa de PSI por mes"></div><p id="heat_nota" class="note"></p><div class="legend"><span>Menor a 0,10: cambio leve</span><span>0,10 a 0,25: moderado</span><span>Mayor a 0,25: fuerte</span><span>—: sin valor guardado</span></div></details>
-<details><summary>Ver cantidad de variables afectadas a lo largo del tiempo</summary><div id="conteo_drift"></div><div id="leg_conteo" class="legend"></div><p class="note">La cantidad por sí sola no mide daño al modelo. También importa qué variables cambiaron y cuántas pudieron medirse.</p></details>
+<details><summary>Comparar cambios en los datos (PSI) con Ganancia y AUC del mismo mes</summary><div id="drift_resultados" class="scroll" tabindex="0"></div><p class="note">Comparación descriptiva. El PSI del score se mide antes de actualizar M3; la Ganancia y el AUC evalúan cada modelo al cierre T+2.</p></details>
 </div>
-<div class="card"><h3>Cómo evolucionó la calidad del modelo</h3><div id="auc_evolucion"></div><div id="leg_auc" class="legend"></div>
-<details id="detalle_metricas"><summary>Ver métricas por mes y modelo</summary><div id="metricas_detalle" class="scroll metric-table" tabindex="0"></div><p class="note">PR-AUC se informa como average precision (AP). Lift 10% compara la tasa de BAJA+2 en el 10% de mayor score con la tasa de toda la cartera. Solo hay resultados cuando llegaron las dos fotos siguientes.</p></details>
-<details><summary>Comparar cambios en los datos con resultados del mismo mes</summary><div id="drift_resultados" class="scroll" tabindex="0"></div><p class="note">Comparación descriptiva. Que PSI y AUC se muevan juntos no prueba una relación causal. El PSI del score se mide antes de actualizar M3; el AUC evalúa el modelo finalmente usado.</p></details></div>
 <div class="card"><details id="detalle_cupo"><summary>Cómo se eligió el cupo de la campaña actual</summary><div id="detalle_corte"></div><div id="cortes_historicos" class="scroll"></div><p class="note">El porcentaje se fija con campañas anteriores ya evaluables, antes de conocer las bajas del mes actual. La curva óptima retrospectiva no es un cupo disponible de antemano.</p></details>
 <details><summary>Qué variables y señales pesan en el M3 inicial</summary><div id="importancias" class="scroll"></div><p class="note">Importancia por ganancia de los árboles del M3 inicial, agrupando derivadas por variable de origen cuando corresponde. Incluye señales del stack. Los controles toman la parte aplicable a variables base; no es una explicación causal ni la importancia del stack actualizado.</p></details>
 <details><summary>Cómo leer los indicadores y qué falta medir</summary><div class="terms">
@@ -379,13 +546,20 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 const $=id=>document.getElementById(id), esc=x=>String(x??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(x,d=0)=>x==null||!Number.isFinite(Number(x))?'—':Number(x).toLocaleString('es-AR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const table=(heads,rows)=>rows.length?'<table><thead><tr>'+heads.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<div class="empty">Todavía no hay datos para esta vista.</div>';
-const H=D.historial||[],u=H.at(-1),closed=H.filter(h=>h.realizado?.oficial),last=closed.at(-1),models=['oficial','congelado_2019'],names={oficial:'Oficial',congelado_2019:'Congelado 2019'},colors={oficial:'#007c78',congelado_2019:'#be740b'};
+const H=D.historial||[],u=H.at(-1),closed=H.filter(h=>h.realizado?.oficial),last=closed.at(-1),models=['oficial','congelado_2019'];
+const cal2019=(D.calibracion_2019||[]).filter(c=>c.realizado?.oficial&&!H.some(h=>h.mes===c.mes));
+const closedTech=[...cal2019,...closed].sort((a,b)=>a.mes-b.mes);
+const lastTech=closedTech.at(-1);
+const hasM3Solo=closedTech.some(h=>h.realizado?.stack_v2),hasET=closedTech.some(h=>h.realizado?.et_drift_pruned);
+const plotModels=['oficial',...(hasM3Solo?['stack_v2']:[]),...(hasET?['et_drift_pruned']:[]),'congelado_2019'];
+const names={oficial:(hasM3Solo||hasET||D.ensemble?.activo)?'M5 (Ensemble 60/40)':'Oficial (M3)',stack_v2:'M3 (stack_v2)',et_drift_pruned:'M4 (ET_drift_pruned)',congelado_2019:'Congelado 2019'};
+const colors={oficial:'#007c78',stack_v2:'#2b5c8f',et_drift_pruned:'#7c4dff',congelado_2019:'#be740b'};
 const flowSteps=[
  {title:'Validar el CSV',body:'Sin target; mes esperado, IDs y padrón de clientes.',kind:'stop',when:'Si el archivo no pasa los controles',action:['Detener el intento. Corregir y reintentar.']},
  {title:'Corregir la calidad',body:'Variables rotas → NaN (dato faltante).',kind:'continue',when:'Si hay más de '+fmt(D.max_rotas_train??15)+' variables rotas',action:['Puntuar el mes; excluirlo de futuros entrenamientos.']},
  {title:'Completar etiquetas y resultados',body:'Con la foto de T, evaluar la campaña de T−2.',kind:'info',when:'Ejemplo: llega agosto',action:['Se puede evaluar junio y completar sus etiquetas.','Excluir un mes del train no impide evaluarlo.']},
- {title:'Actualizar modelos y calcular scores',body:'Dos auxiliares → señales e historia → M3.',kind:'continue',when:'Si falla el entrenamiento o agota su tiempo',action:['Usar el último M3 o par de auxiliares válido.','Sin respaldo válido, detener el intento.']},
- {title:'Elegir contactos y validar salidas',body:'Ranking de M3 + cupo; comparar con el congelado.',kind:'stop',when:'Si falla la campaña, el reporte o su publicación',action:['No confirmar el mes; conservar el estado anterior.','Corregir la causa y reintentar.']},
+ {title:'Actualizar modelos y calcular scores',body:'Auxiliares N1 + M3 (60%) y M4 ET_drift (40%) en paralelo.',kind:'continue',when:'Si falla M4 o M3 durante el entrenamiento',action:['Si falla M4, sigue con M3 solo; si falla M3, usa el último válido.','Sin respaldo válido, detener el intento.']},
+ {title:'Elegir contactos y validar salidas',body:'M5 (Ensemble 60/40) + cupo R2; guarda scores de los 4 modelos.',kind:'stop',when:'Si falla la campaña, el reporte o su publicación',action:['No confirmar el mes; conservar el estado anterior.','Corregir la causa y reintentar.']},
  {title:'Publicar CSV + dashboard',body:'Confirmar el mes y registrar el tiempo total.',kind:'continue',when:'Si el total supera '+fmt((D.limite??900)/60)+' minutos',action:['Conservar las salidas válidas y alertar el exceso.']}
 ];
 const flowPalette={stop:{fill:'#fff0f1',stroke:'#e8b6bf',ink:'#a42439'},continue:{fill:'#fff4df',stroke:'#e7cb98',ink:'#8c4900'},info:{fill:'#f0f4f6',stroke:'#d3dfe4',ink:'#526b78'}};
@@ -1019,13 +1193,507 @@ if (MKT?.clientes?.length) {
   $('mkt_vacio').hidden = false;
   $('mkt_subtitulo').textContent = u ? `Campaña ${u.mes}` : 'Sin campaña confirmada';
 }
-function chart(id,leg,xs,series,dec=1,suffix='',zero=true){const vals=series.flatMap(s=>s.y).filter(v=>v!=null&&Number.isFinite(v));if(!vals.length){$(id).innerHTML='<div class="empty">Esperando meses con datos suficientes.</div>';$(leg).innerHTML='';return}const W=620,HH=245,L=58,R=16,T=18,B=35;let lo=zero?Math.min(0,...vals):Math.min(...vals),hi=Math.max(...vals);if(hi===lo)hi=lo+(zero?1:.01);const pad=(hi-lo)*.1;hi+=pad;lo-=pad;const X=i=>L+(xs.length<2?(W-L-R)/2:i*(W-L-R)/(xs.length-1)),Y=v=>T+(hi-v)*(HH-T-B)/(hi-lo);let svg=`<svg viewBox="0 0 ${W} ${HH}" role="img" aria-label="${esc(id)}">`;for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);svg+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e4ebed"/><text x="${L-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#5b707c">${esc(fmt(v,dec)+suffix)}</text>`}xs.forEach((x,i)=>{if(i%Math.max(1,Math.ceil(xs.length/7))===0||i===xs.length-1)svg+=`<text x="${X(i)}" y="${HH-8}" text-anchor="middle" font-size="10" fill="#5b707c">${esc(x)}</text>`});series.forEach(s=>{let d='',open=false;s.y.forEach((v,i)=>{if(v==null||!Number.isFinite(v)){open=false;return}d+=(open?'L':'M')+X(i)+','+Y(v);open=true;if(xs.length<15)svg+=`<circle cx="${X(i)}" cy="${Y(v)}" r="3" fill="${s.c}"/>`});svg+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2.6"/>`});$(id).innerHTML=svg+'</svg>';$(leg).innerHTML=series.map(s=>`<span><i class="dot" style="background:${s.c}"></i>${esc(s.name)}</span>`).join('')}
-chart('ganancias','leg_gan',closed.map(h=>h.mes),models.map(m=>({name:names[m],c:colors[m],y:closed.map(h=>h.realizado[m]?.gan_entregada_M)})),0,'M');
-chart('psi','leg_psi',H.map(h=>h.mes),[{name:'PSI ponderado',c:colors.oficial,y:H.map(h=>h.drift?.psi_ponderado)},{name:'PSI score',c:colors.congelado_2019,y:H.map(h=>h.drift?.psi_score)}],2);
-const common=closed.filter(h=>models.every(m=>h.realizado[m]&&h.realizado[m].n_envios===h.n_envios));const sum=(a)=>a.reduce((s,v)=>s+v,0),mean=a=>a.length?sum(a)/a.length:null;
-$('comparacion').innerHTML=table(['Modelo','Meses comparables','Ganancia total M$','BAJA+2 capturadas','AUC promedio'],common.length?models.map(m=>[names[m],common.length,fmt(sum(common.map(h=>h.realizado[m].gan_entregada_M)),2),fmt(sum(common.map(h=>h.realizado[m].n_baja2_contactados))),fmt(mean(common.map(h=>h.realizado[m].auc).filter(v=>v!=null)),4)]):[]);
-$('comparacion_mensual').innerHTML=table(['Mes','Cupo','Ganancia oficial M$','Ganancia congelado M$','BAJA+2 oficial','BAJA+2 congelado','AUC oficial','AUC congelado'],common.map(h=>{const a=h.realizado.oficial,b=h.realizado.congelado_2019;return[h.mes,fmt(h.n_envios),fmt(a.gan_entregada_M,2),fmt(b.gan_entregada_M,2),fmt(a.n_baja2_contactados),fmt(b.n_baja2_contactados),fmt(a.auc,4),fmt(b.auc,4)]}));
-$('mes_curva').innerHTML=closed.map(h=>`<option value="${h.mes}">${h.mes}</option>`).join('');$('mes_curva').disabled=!closed.length;if(last)$('mes_curva').value=last.mes;function curva(){const h=closed.find(h=>String(h.mes)===$('mes_curva').value);chart('curva','leg_curva',D.fr_grid.map(x=>fmt(x*100,1)+'%'),models.map(m=>({name:names[m],c:colors[m],y:h?.realizado[m]?.curva_M||[]})),0,'M')} $('mes_curva').onchange=curva;curva();
+const CHART_STATE = new Map();
+function interactiveChart(cfg) {
+  const {
+    id, leg, xs, xVals = null, series, dec = 1, suffix = '', zero = true,
+    vLine = null, diag = false, yRange = null, xFormatter = null,
+    xMax = null, tipHeader = null,
+  } = cfg;
+  const host = $(id), legEl = $(leg);
+  if (!host || !legEl) return;
+  const seriesKeyed = series.map((s, idx) => ({ key: s.key || s.name || String(idx), ...s }));
+  const allVals = seriesKeyed.flatMap(s => s.y).filter(v => v != null && Number.isFinite(v));
+  if (!allVals.length || !xs.length) {
+    host.innerHTML = '<div class="empty">Esperando meses con datos suficientes.</div>';
+    legEl.innerHTML = '';
+    return;
+  }
+  const prevHidden = CHART_STATE.get(id) || new Set();
+  const validKeys = new Set(seriesKeyed.map(s => s.key));
+  const hidden = new Set([...prevHidden].filter(k => validKeys.has(k)));
+  if (hidden.size >= seriesKeyed.length) hidden.clear();
+  CHART_STATE.set(id, hidden);
+
+  function render() {
+    const active = seriesKeyed.filter(s => !hidden.has(s.key));
+    const shown = active.length ? active : seriesKeyed;
+    let idxs = xs.map((_, i) => i);
+    if (xVals && xMax != null) {
+      idxs = idxs.filter(i => xVals[i] <= xMax + 1e-9);
+      if (idxs.length < 2) idxs = xs.map((_, i) => i);
+    }
+    const vals = shown.flatMap(s => idxs.map(i => s.y[i])).filter(v => v != null && Number.isFinite(v));
+    if (!vals.length) {
+      host.innerHTML = '<div class="empty">Activá al menos una serie con datos para visualizar el gráfico.</div>';
+      renderLegend();
+      return;
+    }
+    const W = 620, HH = 252, L = 58, R = 18, T = 18, B = 36;
+    let lo, hi;
+    if (yRange) {
+      [lo, hi] = yRange;
+    } else {
+      lo = zero ? Math.min(0, ...vals) : Math.min(...vals);
+      hi = Math.max(...vals);
+      if (hi === lo) hi = lo + (zero ? 1 : 0.01);
+      const pad = (hi - lo) * 0.1;
+      hi += pad;
+      lo = zero ? Math.min(0, lo - pad * 0.5) : lo - pad;
+    }
+    const xLo = xVals ? xVals[idxs[0]] : 0;
+    const xHi = xVals ? Math.max(xVals[idxs[idxs.length - 1]], xLo + 1e-9) : Math.max(idxs.length - 1, 1);
+    const Xpos = idxPos => {
+      const i = idxs[idxPos];
+      if (xVals) return L + ((xVals[i] - xLo) / (xHi - xLo)) * (W - L - R);
+      return L + (idxs.length < 2 ? (W - L - R) / 2 : idxPos * (W - L - R) / (idxs.length - 1));
+    };
+    const Xval = xv => L + ((xv - xLo) / (xHi - xLo)) * (W - L - R);
+    const Y = v => T + (hi - v) * (HH - T - B) / (hi - lo);
+
+    let svg = `<div class="ichart-wrap"><svg viewBox="0 0 ${W} ${HH}" role="img" aria-label="${esc(id)}">`;
+    for (let k = 0; k <= 4; k++) {
+      const v = lo + (hi - lo) * k / 4, y = Y(v);
+      svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#e4ebed"/>`;
+      svg += `<text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#5b707c">${esc(fmt(v, dec) + suffix)}</text>`;
+    }
+    if (xVals) {
+      for (let k = 0; k <= 5; k++) {
+        const xv = xLo + (xHi - xLo) * k / 5;
+        const xp = Xval(xv);
+        svg += `<line x1="${xp}" x2="${xp}" y1="${T}" y2="${HH - B}" stroke="#f0f4f6"/>`;
+        svg += `<text x="${xp}" y="${HH - 9}" text-anchor="middle" font-size="10" fill="#5b707c">${esc(xFormatter ? xFormatter(xv) : fmt(xv, 2))}</text>`;
+      }
+    } else {
+      const step = Math.max(1, Math.ceil(idxs.length / 7));
+      idxs.forEach((origI, pos) => {
+        if (pos % step === 0 || pos === idxs.length - 1) {
+          svg += `<text x="${Xpos(pos)}" y="${HH - 9}" text-anchor="middle" font-size="10" fill="#5b707c">${esc(xs[origI])}</text>`;
+        }
+      });
+    }
+    if (diag && xVals) {
+      const xEnd = Math.min(xHi, hi);
+      svg += `<line x1="${Xval(xLo)}" y1="${Y(xLo)}" x2="${Xval(xEnd)}" y2="${Y(xEnd)}" stroke="#b8c7ce" stroke-width="1.3" stroke-dasharray="5 4"/>`;
+    }
+    if (vLine && xVals && vLine.x >= xLo && vLine.x <= xHi) {
+      const vx = Xval(vLine.x);
+      svg += `<line x1="${vx}" x2="${vx}" y1="${T}" y2="${HH - B}" stroke="#132e3b" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+      const anchor = vx > W - 120 ? 'end' : 'start';
+      const dx = anchor === 'end' ? -5 : 5;
+      svg += `<text x="${vx + dx}" y="${T + 11}" text-anchor="${anchor}" font-size="10.5" font-weight="700" fill="#132e3b">${esc(vLine.label)}</text>`;
+    }
+    shown.forEach(s => {
+      let d = '', open = false, validCount = 0;
+      const pts = [];
+      idxs.forEach((origI, pos) => {
+        const v = s.y[origI];
+        if (v == null || !Number.isFinite(v)) { open = false; return; }
+        const cx = Xpos(pos), cy = Y(v);
+        d += (open ? 'L' : 'M') + cx.toFixed(1) + ',' + cy.toFixed(1);
+        open = true;
+        validCount++;
+        pts.push([cx, cy]);
+      });
+      if (d) {
+        const dash = s.dash ? ` stroke-dasharray="${s.dash}"` : '';
+        svg += `<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2.6"${dash}/>`;
+      }
+      if (idxs.length < 18 || validCount === 1) {
+        const r = validCount === 1 ? 4.8 : 3.2;
+        pts.forEach(([cx, cy]) => {
+          svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${s.c}" stroke="#fff" stroke-width="1.2"/>`;
+        });
+      }
+    });
+    svg += `<line class="ic-guide" x1="0" x2="0" y1="${T}" y2="${HH - B}" stroke="#5b707c" stroke-width="1.1" stroke-dasharray="3 3" style="display:none"/>`;
+    svg += `<g class="ic-dots"></g>`;
+    svg += `<rect class="ic-hit" x="${L}" y="${T}" width="${W - L - R}" height="${HH - T - B}" fill="transparent"/>`;
+    svg += `</svg><div class="ichart-tip"></div></div>`;
+    host.innerHTML = svg;
+
+    const wrap = host.querySelector('.ichart-wrap');
+    const svgEl = wrap.querySelector('svg');
+    const guide = wrap.querySelector('.ic-guide');
+    const dotsG = wrap.querySelector('.ic-dots');
+    const hit = wrap.querySelector('.ic-hit');
+    const tip = wrap.querySelector('.ichart-tip');
+
+    function showAtClientX(clientX) {
+      const rect = svgEl.getBoundingClientRect();
+      if (!rect.width) return;
+      const svgX = ((clientX - rect.left) / rect.width) * W;
+      let bestPos = 0, bestDist = Infinity;
+      for (let p = 0; p < idxs.length; p++) {
+        const dist = Math.abs(Xpos(p) - svgX);
+        if (dist < bestDist) { bestDist = dist; bestPos = p; }
+      }
+      const origI = idxs[bestPos];
+      const gx = Xpos(bestPos);
+      guide.setAttribute('x1', gx.toFixed(1));
+      guide.setAttribute('x2', gx.toFixed(1));
+      guide.style.display = '';
+      let dotsHtml = '';
+      const rows = [];
+      shown.forEach(s => {
+        const v = s.y[origI];
+        if (v == null || !Number.isFinite(v)) return;
+        const cy = Y(v);
+        dotsHtml += `<circle cx="${gx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="${s.c}" stroke="#fff" stroke-width="2"/>`;
+        const extraTxt = typeof s.extra === 'function' ? s.extra(origI) : '';
+        rows.push({ name: s.name, c: s.c, val: fmt(v, dec) + suffix, num: v, extra: extraTxt });
+      });
+      dotsG.innerHTML = dotsHtml;
+      if (!rows.length) { tip.style.display = 'none'; return; }
+      rows.sort((a, b) => b.num - a.num);
+      const hdr = tipHeader ? tipHeader(origI) : xs[origI];
+      tip.innerHTML = `<div class="tip-head">${esc(hdr)}</div>`
+        + rows.map(r => `<div class="tip-row"><span class="tip-lbl"><i class="dot" style="background:${r.c};margin:0;flex:none"></i>${esc(r.name)}</span><span class="tip-val">${esc(r.val)}${r.extra ? ' <span style="font-weight:400;color:#b8d0d8">' + esc(r.extra) + '</span>' : ''}</span></div>`).join('');
+      tip.style.display = 'block';
+      const relX = clientX - rect.left;
+      const tipW = tip.offsetWidth || 210;
+      const leftPx = relX + 16 + tipW > rect.width ? Math.max(6, relX - tipW - 14) : Math.min(rect.width - tipW - 6, relX + 14);
+      tip.style.left = leftPx + 'px';
+      tip.style.top = '10px';
+    }
+    function hideTip() {
+      guide.style.display = 'none';
+      dotsG.innerHTML = '';
+      tip.style.display = 'none';
+    }
+    hit.addEventListener('pointermove', e => showAtClientX(e.clientX));
+    hit.addEventListener('pointerdown', e => showAtClientX(e.clientX));
+    hit.addEventListener('pointerleave', hideTip);
+    renderLegend();
+  }
+
+  function renderLegend() {
+    legEl.innerHTML = seriesKeyed.map(s => {
+      const on = !hidden.has(s.key);
+      return `<button type="button" class="leg-chip" data-skey="${esc(s.key)}" aria-pressed="${on}"><i class="dot" style="background:${s.c};margin:0"></i>${esc(s.name)}</button>`;
+    }).join('') + (hidden.size ? `<button type="button" class="leg-reset">Mostrar todas</button>` : '');
+    legEl.querySelectorAll('.leg-chip').forEach(btn => {
+      btn.onclick = () => {
+        const k = btn.dataset.skey;
+        if (hidden.has(k)) {
+          hidden.delete(k);
+        } else if (seriesKeyed.length - hidden.size > 1) {
+          hidden.add(k);
+        }
+        render();
+      };
+    });
+    const resetBtn = legEl.querySelector('.leg-reset');
+    if (resetBtn) resetBtn.onclick = () => { hidden.clear(); render(); };
+  }
+
+  render();
+}
+
+// --- Pill superior + ficha técnica dinámica de M3 vs M4 → M5 ---
+(function renderArchSpecs() {
+  const ens = D.ensemble || {};
+  const pM4 = Math.round((ens.peso_m2 ?? 0.4) * 100);
+  const pM3 = 100 - pM4;
+  if ($('tec_pill')) {
+    $('tec_pill').textContent = ens.activo
+      ? `LightGBM · M5 = ${pM3}% M3 + ${pM4}% M4`
+      : 'LightGBM · M3 stack_v2';
+  }
+  const hp3 = ens.hp_m3 || {}, hp4 = ens.hp_m2 || {};
+  if ($('m2_specs_dinamicas')) {
+    $('m2_specs_dinamicas').innerHTML = [
+      `<div class="m2-spec-box teal"><h4>M3 · stack_v2 (${pM3}% de M5)</h4><ul>`
+        + `<li><b>Tipo:</b> LightGBM GBDT estándar con stacking OOT</li>`
+        + `<li><b>Matriz:</b> 1.554 cols (1.515 base + 39 <span class="mono">stk_*</span>)</li>`
+        + `<li><b>Semillas / submuestreo:</b> ${(ens.semillas_m3||[101,202,303]).length} sem · ${fmt((ens.frac_m3??0.2)*100,0)}% CONT · ${fmt(ens.ventana??12)}m</li>`
+        + `<li><b>HPs clave:</b> ${fmt(hp3.rondas)} rondas · ${fmt(hp3.num_leaves)} hojas · ff=${fmt(hp3.feature_fraction,2)} · L2=${fmt(hp3.lambda_l2,1)}</li>`
+        + `</ul></div>`,
+      `<div class="m2-spec-box purple"><h4>M4 · ET_drift_pruned (${pM4}% de M5)</h4><ul>`
+        + `<li><b>Tipo:</b> LightGBM <b>ExtraTrees</b> (cortes aleatorios, <b>SIN stk_*</b>)</li>`
+        + `<li><b>Defensa drift:</b> <span class="mono">PSI &gt; ${fmt(ens.umbral_psi??0.5,2)}</span> → saca cruda y suma 9 <span class="mono">dpct_*</span></li>`
+        + `<li><b>Semillas / submuestreo:</b> ${(ens.semillas_m2||[101,202,303]).length} sem · ${fmt((ens.frac_m2??0.2)*100,0)}% CONT · ${fmt(ens.ventana??12)}m</li>`
+        + `<li><b>HPs clave:</b> ${fmt(hp4.rondas)} rondas · ${fmt(hp4.num_leaves)} hojas · ff=${fmt(hp4.feature_fraction,2)} · L2=${fmt(hp4.lambda_l2,1)}</li>`
+        + `</ul></div>`,
+      `<div class="m2-spec-box"><h4>M5 · Ensemble oficial (M3 + M4)</h4><ul>`
+        + `<li><b>Combinación:</b> <span class="mono">${fmt(pM3/100,2)}·p_M3 + ${fmt(pM4/100,2)}·p_M4</span> (calibradas)</li>`
+        + `<li><b>Paralelismo:</b> ${ens.paralelo?'Activo (M3 + M4 en paralelo, 1 copia RAM)':'Secuencial'} · ${fmt(ens.num_hilos)} hilos</li>`
+        + `<li><b>Límite de tiempo:</b> ${ens.cortar_por_tiempo?'Corta a los 13 min':'Nunca aborta (informa si supera 15 min)'}</li>`
+        + `<li><b>Evaluación T−2:</b> reporta Ganancia y AUC desde 201910 (M5, M3, M4 + Congelado)</li>`
+        + `</ul></div>`
+    ].join('');
+  }
+  if ($('tabla_hps_modelos')) {
+    $('tabla_hps_modelos').innerHTML = table(
+      ['Parámetro', `M3 · stack_v2 (${pM3}%)`, `M4 · ET_drift_pruned (${pM4}%)`, 'Por qué difieren'],
+      [
+        ['Tipo de árbol', 'GBDT exacto (extra_trees=False)', 'ExtraTrees (extra_trees=True)', 'Splits aleatorios reducen varianza y dan señal ortogonal'],
+        ['Stacking Nivel 1 (stk_*)', 'Sí (39 cols OOT)', 'No (0 cols stk_*)', 'Evita caída si el Nivel 1 estático sufre quiebre de escala'],
+        ['Defensa ante drift (PSI)', 'Rotas → NaN + pct_* en 45 montos', `PSI > ${fmt(ens.umbral_psi??0.5,2)} → poda crudas y agrega 9 dpct_*`, 'Conserva trayectoria en percentiles sin sesgo de magnitud'],
+        ['feature_fraction', fmt(hp3.feature_fraction, 3), fmt(hp4.feature_fraction, 2), 'ff=0,20 obliga a diversificar árboles en ~1.515 cols'],
+        ['num_leaves / max_depth', `${fmt(hp3.num_leaves)} / ${fmt(hp3.max_depth)}`, `${fmt(hp4.num_leaves)} / ${fmt(hp4.max_depth)}`, 'ExtraTrees tolera árboles más ricos sin sobreajustar'],
+        ['learning_rate / rondas', `${fmt(hp3.learning_rate, 4)} / ${fmt(hp3.rondas)}`, `${fmt(hp4.learning_rate, 3)} / ${fmt(hp4.rondas)}`, 'Calibrado para entrenar rápido en paralelo (< 4 min en Mac)'],
+        ['min_data_in_leaf / L2', `${fmt(hp3.min_data_in_leaf)} / ${fmt(hp3.lambda_l2, 1)}`, `${fmt(hp4.min_data_in_leaf)} / ${fmt(hp4.lambda_l2, 1)}`, 'Regularización fuerte contra ruido mensual'],
+        ['decay / peso BAJA+2', `${fmt(hp3.decay, 3)} / ${fmt(hp3.peso_b2, 2)}×`, `${fmt(hp4.decay, 2)} / ${fmt(hp4.peso_b2, 2)}×`, 'Prioriza meses recientes y aciertos BAJA+2'],
+      ]
+    );
+  }
+})();
+
+// --- Gráficos interactivos de Ganancia (Negocio: 2020+ | Detalle Técnico: desde 201910) y AUC ---
+const makeGanSeries = (lista, campo = 'gan_entregada_M') => plotModels.map(m => ({
+  key: m,
+  name: names[m],
+  c: colors[m],
+  y: lista.map(h => h.realizado[m]?.[campo]),
+  extra: i => {
+    const r = lista[i]?.realizado?.[m];
+    return r?.auc != null ? `(AUC ${fmt(r.auc, 4)})` : '';
+  },
+}));
+interactiveChart({
+  id: 'ganancias', leg: 'leg_gan',
+  xs: closed.map(h => h.mes),
+  series: makeGanSeries(closed, 'gan_entregada_M'),
+  dec: 2, suffix: 'M', zero: true,
+  tipHeader: i => `Campaña ${closed[i].mes} · Cupo ${fmt(closed[i].n_envios)}`,
+});
+
+let ganTecMode = 'entregada';
+function renderGanTec() {
+  const campo = ganTecMode === 'optima' ? 'gan_opt_M' : 'gan_entregada_M';
+  interactiveChart({
+    id: 'ganancias_tec', leg: 'leg_gan_tec',
+    xs: closedTech.map(h => h.mes),
+    series: makeGanSeries(closedTech, campo),
+    dec: 2, suffix: 'M', zero: true,
+    tipHeader: i => `${closedTech[i].es_calibracion_2019 ? 'Ref. OOT ' : 'Campaña '}${closedTech[i].mes} · ${ganTecMode === 'optima' ? 'Ganancia óptima' : 'Ganancia entregada'}`,
+  });
+}
+renderGanTec();
+if ($('modo_gan_tec')) {
+  $('modo_gan_tec').addEventListener('click', e => {
+    const btn = e.target.closest('[data-ganmode]'); if (!btn) return;
+    ganTecMode = btn.dataset.ganmode;
+    document.querySelectorAll('#modo_gan_tec [data-ganmode]').forEach(b => b.setAttribute('aria-pressed', b === btn));
+    renderGanTec();
+  });
+}
+
+interactiveChart({
+  id: 'auc_evolucion', leg: 'leg_auc',
+  xs: closedTech.map(h => h.mes),
+  series: plotModels.map(m => ({
+    key: m,
+    name: names[m],
+    c: colors[m],
+    y: closedTech.map(h => h.realizado[m]?.auc),
+    extra: i => {
+      const r = closedTech[i]?.realizado?.[m];
+      return r?.gan_entregada_M != null ? `(${fmt(r.gan_entregada_M, 2)}M)` : '';
+    },
+  })),
+  dec: 4, suffix: '', zero: false,
+  tipHeader: i => `${closedTech[i].es_calibracion_2019 ? 'Ref. OOT ' : 'Campaña '}${closedTech[i].mes} · AUC (y ganancia entregada)`,
+});
+
+// --- Bloque M5 (Ensemble M3 + M4): KPIs (con Ganancia + AUC), tabla de cierres e historial ---
+(function renderEnsembleBlock() {
+  const ensCfg = D.ensemble || {};
+  const tm = u?.tiempos_modelos || {};
+  const tM3 = tm.stack_v2, tM4 = tm.et_drift_pruned, tWall = tm.paralelo_wall;
+  const ahorro = (tM3 > 0 && tM4 > 0 && tWall > 0) ? Math.max(0, tM3 + tM4 - tWall) : null;
+  const driftM4 = u?.drifted_vars_m2 || [];
+  const esEns = u?.modelo_oficial && (String(u.modelo_oficial).startsWith('ensemble_') || String(u.modelo_oficial).startsWith('M5_ensemble_'));
+  const pM4 = Math.round((ensCfg.peso_m2 ?? 0.4) * 100);
+  const etiquetaOf = esEns ? `M5 (${100 - pM4}% M3 + ${pM4}% M4)` : (u?.modelo_oficial || 'M3 (stack_v2)');
+  const closedEns = closedTech.filter(h => h.realizado?.stack_v2 || h.realizado?.et_drift_pruned);
+  const lastEns = closedEns.at(-1);
+  const ganEnsTxt = lastEns
+    ? `${fmt(lastEns.realizado.oficial?.gan_entregada_M, 2)}M`
+    : 'Pendiente T+2';
+  const ganEnsSub = lastEns && lastEns.realizado.stack_v2
+    ? `Último cierre ${lastEns.mes}: ${(lastEns.realizado.oficial.gan_entregada_M - lastEns.realizado.stack_v2.gan_entregada_M >= 0 ? '+' : '')}${fmt(lastEns.realizado.oficial.gan_entregada_M - lastEns.realizado.stack_v2.gan_entregada_M, 2)}M vs M3 · M4 solo ${fmt(lastEns.realizado.et_drift_pruned?.gan_entregada_M, 2)}M`
+    : 'Ganancia M5 vs M3 y M4';
+  const aucEnsTxt = lastEns ? fmt(lastEns.realizado.oficial?.auc, 4) : 'Pendiente T+2';
+  const aucEnsSub = lastEns
+    ? `AUC ${lastEns.mes}: M3 ${fmt(lastEns.realizado.stack_v2?.auc, 4)} · M4 ${fmt(lastEns.realizado.et_drift_pruned?.auc, 4)}${lastEns.realizado.congelado_2019 ? ' · Cong ' + fmt(lastEns.realizado.congelado_2019.auc, 4) : ''}`
+    : 'AUC M5 vs M3 y M4';
+  const kpisEns = [
+    [etiquetaOf, 'Modelo oficial activo (M5)', tWall > 0 ? `Paralelo ${fmt(tWall, 1)} s${ahorro != null ? ` (ahorro ${fmt(ahorro, 1)} s)` : ''}` : (tM3 > 0 ? `Entrenamiento ${fmt(tM3, 1)} s` : 'Sin tiempo registrado')],
+    [ganEnsTxt, 'Ganancia M5 (último cierre)', ganEnsSub],
+    [aucEnsTxt, 'AUC M5 (último cierre)', aucEnsSub],
+    [fmt(driftM4.length), `Variables protegidas en M4 (PSI > ${fmt(ensCfg.umbral_psi ?? 0.5, 2)})`, u?.solape?.et_drift_pruned != null ? `Solape cupo M5 vs M4: ${fmt(100 * u.solape.et_drift_pruned, 1)}%` : (u ? `Foto ${u.mes}` : 'Sin foto')],
+  ];
+  $('kpis_ensemble').innerHTML = kpisEns.map(([v, l, s]) => `<div class="kpi"><div class="label">${esc(l)}</div><div class="value" style="font-size:clamp(15px,1.5vw,21px)">${esc(v)}</div><small>${esc(s)}</small></div>`).join('');
+  const txtDrift = driftM4.length
+    ? `Mes ${u.mes}: ${driftM4.length} variable(s) superaron PSI > ${fmt(ensCfg.umbral_psi ?? 0.5, 2)} en M4 y fueron reemplazadas por trayectoria percentil (dpct_* + lag1..3 + delta1..3 + avg3 + slope4): ${driftM4.map(([v, p]) => `${v} (PSI ${fmt(p, 3)})`).join(', ')}.`
+    : (u ? `Mes ${u.mes}: ninguna variable superó PSI > ${fmt(ensCfg.umbral_psi ?? 0.5, 2)} en M4 (no hizo falta podar crudas).` : 'Todavía no hay mes procesado.');
+  const txtTiempos = (tM3 > 0 && tM4 > 0) ? ` Tiempos de entrenamiento: M3 = ${fmt(tM3, 1)} s · M4 = ${fmt(tM4, 1)} s · Pared paralelo = ${fmt(tWall, 1)} s (vs ${fmt(tM3 + tM4, 1)} s secuencial).` : '';
+  $('nota_ensemble_drift').textContent = txtDrift + txtTiempos;
+  $('comparacion_ensemble').innerHTML = closedEns.length
+    ? table(
+        ['Mes cerrado', 'Cupo', 'M5 Ensemble M$ (Ópt)', 'M3 solo M$ (Ópt)', 'Δ M5 vs M3', 'M4 solo M$ (Ópt)', 'Congelado M$', 'AUC M5', 'AUC M3', 'AUC M4', 'AUC Cong'],
+        closedEns.map(h => {
+          const rOf = h.realizado.oficial, rM3 = h.realizado.stack_v2, rM4 = h.realizado.et_drift_pruned, rCg = h.realizado.congelado_2019;
+          const delta = (rOf && rM3) ? (rOf.gan_entregada_M - rM3.gan_entregada_M) : null;
+          const gPair = r => r ? `${fmt(r.gan_entregada_M, 2)} (${fmt(r.gan_opt_M, 2)})` : '—';
+          return [
+            h.es_calibracion_2019 ? `${h.mes} (OOT 2019)` : h.mes, fmt(h.n_envios), gPair(rOf), gPair(rM3),
+            delta == null ? '—' : (delta >= 0 ? '+' : '') + fmt(delta, 2) + 'M',
+            gPair(rM4), fmt(rCg?.gan_entregada_M, 2),
+            fmt(rOf?.auc, 4), fmt(rM3?.auc, 4), fmt(rM4?.auc, 4), fmt(rCg?.auc, 4),
+          ];
+        })
+      )
+    : '<div class="empty">La comparativa cerrada T−2 (M5 Ensemble vs M3 solo vs M4 solo vs Congelado) aparecerá automáticamente al cerrar meses procesados con M5 (desde 201910 al inicializar desde cero).</div>';
+  $('historial_ensemble').innerHTML = table(
+    ['Mes', 'Modelo oficial', 'M3 (s)', 'M4 (s)', 'Pared (s)', 'Ahorro (s)', 'Vars PSI>umbral → dpct_* en M4'],
+    H.map(h => {
+      const t = h.tiempos_modelos || {};
+      const ah = (t.stack_v2 > 0 && t.et_drift_pruned > 0 && t.paralelo_wall > 0) ? Math.max(0, t.stack_v2 + t.et_drift_pruned - t.paralelo_wall) : null;
+      const dv = h.drifted_vars_m2 || [];
+      return [h.mes, h.modelo_oficial || 'stack_v2', fmt(t.stack_v2, 1), fmt(t.et_drift_pruned, 1), fmt(t.paralelo_wall, 1),
+        ah == null ? '—' : fmt(ah, 1), dv.length ? dv.map(([v, p]) => `${v} (${fmt(p, 2)})`).join(', ') : '0'];
+    })
+  );
+})();
+
+// --- Curvas interactivas por mes evaluado (desde 201910): Ganancia + ROC (AUC) + Tarjetas resumen ---
+$('mes_curva').innerHTML = closedTech.map(h => `<option value="${h.mes}">${h.mes}${h.es_calibracion_2019 ? ' (OOT 2019)' : ''}</option>`).join('');
+$('mes_curva').disabled = !closedTech.length;
+if (lastTech) $('mes_curva').value = lastTech.mes;
+let ganZoomMax = 0.15;
+let rocZoomMax = 1.0;
+
+function renderCurvasMes() {
+  const h = closedTech.find(x => String(x.mes) === $('mes_curva').value);
+  const ms = plotModels.filter(m => h?.realizado?.[m]);
+  if ($('resumen_mes_curva')) {
+    $('resumen_mes_curva').innerHTML = h ? ms.map(m => {
+      const r = h.realizado[m];
+      return `<div class="mes-mini" style="border-top:3px solid ${colors[m]}">`
+        + `<div class="mm-name"><i class="dot" style="background:${colors[m]};margin:0"></i>${esc(names[m])}</div>`
+        + `<div class="mm-main">${fmt(r.gan_entregada_M, 2)} M$ <span style="font-size:13px;font-weight:600;color:var(--muted)">· AUC ${fmt(r.auc, 4)}</span></div>`
+        + `<div class="mm-sub">Óptima: ${fmt(r.gan_opt_M, 2)}M · BAJA+2: ${fmt(r.n_baja2_contactados)}/${fmt(r.n_baja2)} · AP ${fmt(r.ap, 4)} · Lift10 ${fmt(r.lift10, 2)}×</div>`
+        + `</div>`;
+    }).join('') : '';
+  }
+  const msGan = ms.filter(m => h.realizado[m]?.curva_M?.length);
+  interactiveChart({
+    id: 'curva', leg: 'leg_curva',
+    xs: (D.fr_grid || []).map(x => fmt(x * 100, 1) + '%'),
+    xVals: D.fr_grid || [],
+    xMax: ganZoomMax,
+    xFormatter: v => fmt(v * 100, 1) + '%',
+    series: msGan.map(m => ({
+      key: m,
+      name: `${names[m]} (${fmt(h.realizado[m].gan_entregada_M, 1)}M)`,
+      c: colors[m],
+      y: h.realizado[m].curva_M,
+    })),
+    dec: 2, suffix: 'M', zero: true,
+    vLine: h?.frac_corte != null ? { x: h.frac_corte, label: `Cupo ${fmt(h.frac_corte * 100, 2)}%` } : null,
+    tipHeader: i => `Mes ${h.mes} · ${fmt((D.fr_grid || [])[i] * 100, 2)}% de cartera`,
+  });
+  const rocGrid = D.roc_fpr_grid || [];
+  const msRoc = ms.filter(m => h.realizado[m]?.curva_roc?.length);
+  if (rocGrid.length && msRoc.length) {
+    interactiveChart({
+      id: 'curva_roc', leg: 'leg_roc',
+      xs: rocGrid.map(x => fmt(x * 100, 1) + '%'),
+      xVals: rocGrid,
+      xMax: rocZoomMax,
+      xFormatter: v => fmt(v * 100, v < 0.05 ? 1 : 0) + '%',
+      series: msRoc.map(m => ({
+        key: m,
+        name: `${names[m]} (AUC ${fmt(h.realizado[m].auc, 4)})`,
+        c: colors[m],
+        y: h.realizado[m].curva_roc,
+      })),
+      dec: 3, suffix: '', zero: true, yRange: [0, 1], diag: true,
+      tipHeader: i => `Mes ${h.mes} · FPR ${fmt(rocGrid[i] * 100, 2)}% (TPR / Captura BAJA+2)`,
+    });
+  } else {
+    $('curva_roc').innerHTML = '<div class="empty">Esperando mes cerrado con curva ROC disponible.</div>';
+    $('leg_roc').innerHTML = '';
+  }
+}
+$('mes_curva').onchange = renderCurvasMes;
+if ($('zoom_curva_gan')) {
+  $('zoom_curva_gan').addEventListener('click', e => {
+    const btn = e.target.closest('[data-zoom]'); if (!btn) return;
+    ganZoomMax = Number(btn.dataset.zoom);
+    document.querySelectorAll('#zoom_curva_gan [data-zoom]').forEach(b => b.setAttribute('aria-pressed', b === btn));
+    renderCurvasMes();
+  });
+}
+if ($('zoom_curva_roc')) {
+  $('zoom_curva_roc').addEventListener('click', e => {
+    const btn = e.target.closest('[data-roczoom]'); if (!btn) return;
+    rocZoomMax = Number(btn.dataset.roczoom);
+    document.querySelectorAll('#zoom_curva_roc [data-roczoom]').forEach(b => b.setAttribute('aria-pressed', b === btn));
+    renderCurvasMes();
+  });
+}
+renderCurvasMes();
+
+// --- Comparación acumulada entre modelos (Ganancia + AUC) con selector de período ---
+const sum = a => a.reduce((s, v) => s + v, 0), mean = a => a.length ? sum(a) / a.length : null;
+let compModo = 'todos';
+function renderComparacionAcum() {
+  const baseMeses = compModo === 'ensemble'
+    ? closedTech.filter(h => h.realizado?.stack_v2 || h.realizado?.et_drift_pruned)
+    : (compModo === 'prod2020' ? closed : closedTech);
+  const rowsComp = plotModels.map(m => {
+    const ms = baseMeses.filter(h => h.realizado?.[m] && (h.n_envios == null || h.realizado[m].n_envios === h.n_envios));
+    if (!ms.length) return null;
+    const gans = ms.map(h => h.realizado[m].gan_entregada_M).filter(v => v != null);
+    const opts = ms.map(h => h.realizado[m].gan_opt_M).filter(v => v != null);
+    const b2s = ms.map(h => h.realizado[m].n_baja2_contactados).filter(v => v != null);
+    const aucs = ms.map(h => h.realizado[m].auc).filter(v => v != null);
+    const aps = ms.map(h => h.realizado[m].ap).filter(v => v != null);
+    return [
+      names[m], ms.length, fmt(sum(gans), 2), fmt(mean(gans), 2),
+      fmt(mean(opts), 2), fmt(sum(b2s)), fmt(mean(aucs), 4), fmt(mean(aps), 4),
+    ];
+  }).filter(Boolean);
+  $('comparacion').innerHTML = table(
+    ['Modelo', 'Meses eval.', 'Ganancia total M$', 'Gan. prom/mes M$', 'Gan. óptima prom M$', 'BAJA+2 capturadas', 'AUC promedio', 'PR-AUC prom'],
+    rowsComp
+  );
+  const colsM = ['Mes', 'Cupo', 'M5 / Oficial M$', 'M5 AUC', ...(hasM3Solo ? ['M3 solo M$', 'M3 AUC'] : []), ...(hasET ? ['M4 solo M$', 'M4 AUC'] : []), 'Congelado M$', 'Cong AUC'];
+  $('comparacion_mensual').innerHTML = table(colsM, baseMeses.map(h => {
+    const rOf = h.realizado.oficial, rM3 = h.realizado.stack_v2, rM4 = h.realizado.et_drift_pruned, rCg = h.realizado.congelado_2019;
+    return [
+      h.es_calibracion_2019 ? `${h.mes} (OOT)` : h.mes, fmt(h.n_envios), fmt(rOf?.gan_entregada_M, 2), fmt(rOf?.auc, 4),
+      ...(hasM3Solo ? [fmt(rM3?.gan_entregada_M, 2), fmt(rM3?.auc, 4)] : []),
+      ...(hasET ? [fmt(rM4?.gan_entregada_M, 2), fmt(rM4?.auc, 4)] : []),
+      fmt(rCg?.gan_entregada_M, 2), fmt(rCg?.auc, 4),
+    ];
+  }));
+}
+if ($('filtro_comp_periodo')) {
+  $('filtro_comp_periodo').addEventListener('click', e => {
+    const btn = e.target.closest('[data-comp]'); if (!btn) return;
+    compModo = btn.dataset.comp;
+    document.querySelectorAll('#filtro_comp_periodo [data-comp]').forEach(b => b.setAttribute('aria-pressed', b === btn));
+    renderComparacionAcum();
+  });
+}
+renderComparacionAcum();
+
+// --- Gráficos interactivos de PSI y conteo de drift ---
+interactiveChart({
+  id: 'psi', leg: 'leg_psi',
+  xs: H.map(h => h.mes),
+  series: [
+    { key: 'psi_p', name: 'PSI ponderado', c: colors.oficial, y: H.map(h => h.drift?.psi_ponderado) },
+    { key: 'psi_s', name: 'PSI score', c: colors.congelado_2019, y: H.map(h => h.drift?.psi_score) },
+  ],
+  dec: 3, suffix: '', zero: true,
+  tipHeader: i => `Foto ${H[i].mes} · Drift (PSI)`,
+});
 const severity={critica:'Crítica',atencion:'Atención',info:'Información'};
 const events=[...(D.alertas||[])];
 for(const h of H){const t=window.TIEMPOS?.[h.mes];if(t&&t.dentro_del_limite===false){const ref=(D.catalogo_alertas||[]).find(a=>a.id==='tiempo_total');events.push({...ref,mes:h.mes,que_paso:`La ejecución completa tardó ${fmt(t.tiempo_s,1)} segundos, medidos desde ${t.origen}. El límite es ${fmt(D.limite)} segundos.`,evidencia:JSON.stringify(t,null,2)})}}
@@ -1055,14 +1723,36 @@ const heatVars=[...maxima].sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>x[0]);
 const heatColor=v=>v==null?'#f0f3f4':v<.10?'#e6f3f1':v<=.25?'#fff1d8':'#f7ccd2';
 $('heatmap').innerHTML=heatVars.length?'<table class="heat"><thead><tr><th>Variable</th>'+H.map(h=>`<th>${esc(h.mes)}</th>`).join('')+'</tr></thead><tbody>'+heatVars.map(v=>'<tr><th>'+esc(v)+'</th>'+driftMaps.map(d=>{const z=d[v];return `<td class="${z==null?'missing':''}" style="background:${heatColor(z)}" title="${esc(z==null?'Sin valor guardado':`PSI ${fmt(z,3)}`)}">${z==null?'—':fmt(z,2)}</td>`}).join('')+'</tr>').join('')+'</tbody></table>':'<div class="empty">Sin PSI por variable guardado.</div>';
 $('heat_nota').textContent=H.some(h=>!h.drift?.psi_por_variable)?'Los registros anteriores solo guardaban las variables de mayor PSI y las importantes movidas. Las celdas sin valor no equivalen a PSI cero ni prueban estabilidad. Los nuevos meses guardan todos los PSI medibles.':'Se muestran los PSI medibles guardados. Una celda vacía indica que no hay una medición disponible, por ejemplo por falta de valores válidos.';
-chart('conteo_drift','leg_conteo',H.map(h=>h.mes),[{name:'PSI > 0,25',c:'#be740b',y:H.map(h=>h.drift?.n_psi25)},{name:'Importantes con PSI > 0,25',c:'#a42439',y:H.map(h=>h.drift?.n_top_movidas)}],0);
-chart('auc_evolucion','leg_auc',closed.map(h=>h.mes),models.map(m=>({name:names[m],c:colors[m],y:closed.map(h=>h.realizado[m]?.auc)})),3,'',false);
-$('metricas_detalle').innerHTML=table(['Mes','Modelo','AUC','PR-AUC (AP)','Lift 10%','Tasa BAJA+2','Bajas capturadas','Ganancia entregada M$'],closed.flatMap(h=>models.filter(m=>h.realizado[m]).map(m=>{const r=h.realizado[m];return[h.mes,names[m],fmt(r.auc,4),fmt(r.ap,4),fmt(r.lift10,2),r.tasa_baja2==null?'—':fmt(100*r.tasa_baja2,2)+'%',r.n_baja2?fmt(100*r.n_baja2_contactados/r.n_baja2,1)+'%':'—',fmt(r.gan_entregada_M,2)]})));
-$('drift_resultados').innerHTML=table(['Mes evaluado','PSI ponderado','PSI score previo','Variables PSI > 0,25','AUC oficial','Ganancia entregada M$'],closed.map(h=>[h.mes,fmt(h.drift?.psi_ponderado,3),fmt(h.drift?.psi_score,3),fmt(h.drift?.n_psi25),fmt(h.realizado.oficial.auc,4),fmt(h.realizado.oficial.gan_entregada_M,2)]));
+interactiveChart({
+  id: 'conteo_drift', leg: 'leg_conteo',
+  xs: H.map(h => h.mes),
+  series: [
+    { key: 'n25', name: 'PSI > 0,25', c: '#be740b', y: H.map(h => h.drift?.n_psi25) },
+    { key: 'ntop', name: 'Importantes con PSI > 0,25', c: '#a42439', y: H.map(h => h.drift?.n_top_movidas) },
+  ],
+  dec: 0, suffix: '', zero: true,
+  tipHeader: i => `Foto ${H[i].mes} · Variables con drift`,
+});
+$('metricas_detalle').innerHTML=table(
+  ['Mes','Modelo','Ganancia entregada M$','Ganancia óptima M$','AUC','PR-AUC (AP)','Lift 10%','Tasa BAJA+2','Bajas capturadas'],
+  closedTech.flatMap(h=>plotModels.filter(m=>h.realizado[m]).map(m=>{
+    const r=h.realizado[m];
+    return[h.es_calibracion_2019?`${h.mes} (OOT)`:h.mes,names[m],fmt(r.gan_entregada_M,2),fmt(r.gan_opt_M,2),fmt(r.auc,4),fmt(r.ap,4),fmt(r.lift10,2),r.tasa_baja2==null?'—':fmt(100*r.tasa_baja2,2)+'%',r.n_baja2?fmt(100*r.n_baja2_contactados/r.n_baja2,1)+'%':'—'];
+  }))
+);
+$('drift_resultados').innerHTML=table(
+  ['Mes evaluado','PSI ponderado','PSI score','Vars PSI>0,25','Vars podadas M4','Gan. M5/Of M$','AUC M5/Of',...(hasM3Solo?['Gan. M3 M$','AUC M3']:[]),...(hasET?['Gan. M4 M$','AUC M4']:[])],
+  closed.map(h=>[
+    h.mes,fmt(h.drift?.psi_ponderado,3),fmt(h.drift?.psi_score,3),fmt(h.drift?.n_psi25),fmt((h.drifted_vars_m2||[]).length),
+    fmt(h.realizado.oficial.gan_entregada_M,2),fmt(h.realizado.oficial.auc,4),
+    ...(hasM3Solo?[fmt(h.realizado.stack_v2?.gan_entregada_M,2),fmt(h.realizado.stack_v2?.auc,4)]:[]),
+    ...(hasET?[fmt(h.realizado.et_drift_pruned?.gan_entregada_M,2),fmt(h.realizado.et_drift_pruned?.auc,4)]:[]),
+  ])
+);
 const cortes=Object.entries(u?.cortes_usados||{});
 $('detalle_corte').textContent=u?`Campaña ${u.mes}: ${fmt(u.n_envios)} contactos (${fmt(100*u.frac_corte,2)}% de la cartera). ${cortes.length?'El porcentaje se obtuvo de la mediana de cortes óptimos de las campañas ya evaluadas listadas abajo, con los límites configurados.':'Se usó el porcentaje inicial configurado.'} Coincidencia de contactos con el congelado: ${u.solape?.congelado_2019==null?'sin registro':fmt(100*u.solape.congelado_2019,1)+'%'}.`:'Todavía no hay campaña.';
 $('cortes_historicos').innerHTML=cortes.length?table(['Campaña anterior','Corte óptimo conocido'],cortes.map(([m,f])=>[m,fmt(100*f,2)+'%'])):'';
 $('importancias').innerHTML=table(['Variable o señal agregada','Importancia directa registrada'],Object.entries(D.imp_base||{}).sort((a,b)=>b[1]-a[1]).slice(0,15).map(([v,w])=>[v,fmt(100*w,2)+'%']));
-$('operacion').innerHTML=table(['Mes','Decisión','Última foto train','Contactos','Tiempo','Desde','CSV validado'],H.map(h=>{const t=window.TIEMPOS?.[h.mes];return[h.mes,({recalibrar:'M3 actualizado',score:'M3 vigente',respaldo:'M3 anterior por falla'})[h.decision]||h.decision,h.meses_train?.length?Math.max(...h.meses_train):h.train_hasta,fmt(h.n_envios),fmt(t?.tiempo_s??h.tiempo_s,1)+' s',t?.origen??'inicio del proceso → reportes',h.salida_validada===true?'Sí':'Sin registro']}));
-const tri=v=>v===true?'Verificado':v===false?'Falló':'Sin registro';$('auditoria').innerHTML=table(['Control','Resultado'],[['Entrenamiento base',D.train_inicial?D.train_inicial.join(' → '):'Sin registro'],['Features causales en inicialización',tri(D.causal_ok)],['GAP=2 en M3, todos los meses',tri(H.length?H.every(h=>h.gap_ok===true):null)],['Padrón validado antes de reconstruir bajas',tri(H.length?H.every(h=>h.calidad?.padron?.validado===true):null)],['Nivel 1: cortes registrados',H.length?H.map(h=>`${h.mes}: ${h.nivel1_train_hasta??'sin registro'}`).join(' · '):'Sin registro'],['Congelado: corte de targets',u?.congelado_train_hasta??'Sin registro']]);
+$('operacion').innerHTML=table(['Mes','Modelo oficial','Decisión','Última foto train','Contactos','Tiempo','Desde','CSV validado'],H.map(h=>{const t=window.TIEMPOS?.[h.mes];return[h.mes,h.modelo_oficial||'stack_v2',({recalibrar:'Modelos actualizados',score:'Modelos vigentes',respaldo:'Respaldo por falla'})[h.decision]||h.decision,h.meses_train?.length?Math.max(...h.meses_train):h.train_hasta,fmt(h.n_envios),fmt(t?.tiempo_s??h.tiempo_s,1)+' s',t?.origen??'inicio del proceso → reportes',h.salida_validada===true?'Sí':'Sin registro']}));
+const tri=v=>v===true?'Verificado':v===false?'Falló':'Sin registro';$('auditoria').innerHTML=table(['Control','Resultado'],[['Entrenamiento base',D.train_inicial?D.train_inicial.join(' → '):'Sin registro'],['Features causales en inicialización',tri(D.causal_ok)],['GAP=2 en M3 y M4, todos los meses',tri(H.length?H.every(h=>h.gap_ok===true):null)],['Padrón validado antes de reconstruir bajas',tri(H.length?H.every(h=>h.calidad?.padron?.validado===true):null)],['Nivel 1: cortes registrados',H.length?H.map(h=>`${h.mes}: ${h.nivel1_train_hasta??'sin registro'}`).join(' · '):'Sin registro'],['Congelado: corte de targets',u?.congelado_train_hasta??'Sin registro']]);
 </script></body></html>
