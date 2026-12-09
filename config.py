@@ -37,6 +37,7 @@ COSTO_ESTIMULO = 27_500
 PROB_EQUILIBRIO = COSTO_ESTIMULO / (GANANCIA_ACIERTO + COSTO_ESTIMULO)  # ~0.025
 
 LIMITE_TIEMPO_SEG = 15 * 60           # Limite maximo consigna: 15 minutos por mes
+CORTAR_ENTRENAMIENTO_POR_TIEMPO = False  # False: nunca aborta M3/M2 a mitad; igual informa si excede LIMITE_TIEMPO_SEG
 
 # ------------------------------------------------------------------------------
 # 3. RECURSOS Y SUBMUESTREO
@@ -76,8 +77,11 @@ Q_DELTA_CEROS = 0.30
 Q_DELTA_FILAS = 0.30
 
 # Si un mes tiene mas de MAX_ROTAS_PARA_TRAIN variables rotas (ej. 202006 con 47),
-# se pasa a NaN para scorear ese mes pero se EXCLUYE de todos los futuros entrenamientos.
+# se EXCLUYE de todos los futuros entrenamientos.
+# Si alcanza FFILL_SOLO_ESTADO_MIN_ROTAS (>= 20, ver docs/EVIDENCIA.md), solo para SCORING
+# recupera niveles de esas columnas desde el mes anterior (T-1) dejando las variaciones en NaN.
 MAX_ROTAS_PARA_TRAIN = 15
+FFILL_SOLO_ESTADO_MIN_ROTAS = 20
 MESES_EXCLUIDOS_MANUAL = []
 
 # ------------------------------------------------------------------------------
@@ -144,12 +148,49 @@ CFG_STACK_V2 = dict(
         bagging_freq=1,
         lambda_l1=0.10261770451513312,
         lambda_l2=50.576156078472515,
+        force_col_wise=True,
         verbosity=-1,
     ),
     rondas=475,
     decay=0.9719384711523942,
     peso_b2=1.395211705451931,
 )
+
+# --- Modelo M4 (ET_drift_pruned): ExtraTrees SIN stacking + Reemplazo Quirúrgico por Drift ---
+# Ensemble oficial M5 = (1 - PESO_MODELO_2) * p_M3 + PESO_MODELO_2 * p_M4
+USAR_MODELO_2 = True
+PESO_MODELO_2 = 0.40                  # M5: 60% M3 (stack_v2) + 40% M4 (ET_drift_pruned)
+ENTRENAR_EN_PARALELO = True           # M3 + M4 en paralelo compartiendo 1 sola copia en RAM (ideal 16 hilos / 40 GB)
+SEMILLAS_MODELO_2 = [101, 202, 303]   # 3 semillas de M4 en paralelo con M3
+FRAC_CONTINUA_M2 = 0.20
+UMBRAL_PSI_DRIFT_M2 = 0.50            # PSI(T vs train) > 0.50 -> reemplaza cruda/derivadas por dpct_* + lags/deltas
+
+CFG_ET_DRIFT = dict(
+    params=dict(
+        objective="binary",
+        extra_trees=True,
+        force_col_wise=True,
+        learning_rate=0.025,
+        num_leaves=63,
+        max_depth=10,
+        min_data_in_leaf=80,
+        min_gain_to_split=0.0,
+        feature_fraction=0.20,
+        bagging_fraction=0.80,
+        bagging_freq=1,
+        lambda_l1=0.5,
+        lambda_l2=15.0,
+        verbosity=-1,
+    ),
+    rondas=500,
+    decay=0.97,
+    peso_b2=1.40,
+)
+
+# Alias legibles para M4 / M5 (mismos valores de arriba)
+USAR_M4 = USAR_MODELO_2
+PESO_M4 = PESO_MODELO_2
+CFG_M4_ET_DRIFT = CFG_ET_DRIFT
 
 # ------------------------------------------------------------------------------
 # 9. PUNTO DE CORTE OPERATIVO (R2 CAUSAL)

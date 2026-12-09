@@ -17,7 +17,7 @@ Si queres agregar otro modelo (ej. CatBoost o XGBoost):
     metodo `.predecir(X)` y lo sumas en `main.py`.
 ================================================================================
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import numpy as np
@@ -37,12 +37,12 @@ def corregir_probabilidad(p: np.ndarray, frac_continua: float) -> np.ndarray:
 
 
 def _origen_directo(col, originales):
-    """Identifica variables originales y derivados de una sola variable."""
+    """Identifica variables originales y derivados de una sola variable (incluye dpct_* de M4)."""
     if col in originales:
         return col
     if col.startswith(("stk_", "dom_")):
         return None
-    for prefijo in ("cur_", "pctdelta1_", "pctlag1_", "pct_"):
+    for prefijo in ("cur_", "pctdelta1_", "pctlag1_", "pct_", "dpct_"):
         if col.startswith(prefijo):
             col = col[len(prefijo):]
             break
@@ -123,6 +123,7 @@ class ModeloLGB:
     frac_continua: float
     train_hasta: int
     meses_train: list[int]
+    drifted_vars: list[str] = field(default_factory=list)
 
     def predecir(self, X: pd.DataFrame) -> np.ndarray:
         """Predice alineando automaticamente columnas (si falta alguna, pone NaN)."""
@@ -130,13 +131,45 @@ class ModeloLGB:
         p_raw = np.mean([b.predict(Xa, num_threads=cfg.NUM_HILOS) for b in self.boosters], axis=0)
         return corregir_probabilidad(p_raw, self.frac_continua)
 
+    def shap_prob_por_columna(self, X: pd.DataFrame) -> np.ndarray:
+        """TreeSHAP nativo de LightGBM re-escalado exactamente a espacio de probabilidad calibrada.
 
-    def motivos_contacto(self, X: pd.DataFrame, originales: list[str]) -> pd.DataFrame:
-        """Dos aportes positivos directos según los caminos del ensamble.
+        Para cada booster y fila x:
+            sum_j phi_prob_j(x) == p_cal(x) - p0_cal
+        Promediado entre las semillas del modelo, permite combinar linealmente modelos
+        de un ensemble en espacio de probabilidad (M5 = (1-w)*M3 + w*M4)."""
+        if X.empty:
+            return np.zeros((0, len(self.cols)), dtype=np.float64)
+        Xa = alinear_columnas(X, self.cols)
+        acum = np.zeros((len(X), len(self.cols)), dtype=np.float64)
+        for b in self.boosters:
+            c = np.asarray(b.predict(Xa, pred_contrib=True, num_threads=cfg.NUM_HILOS), dtype=np.float64)
+            phi = c[:, :-1]
+            phi0 = c[:, -1]
+            margin_sum = phi.sum(axis=1)
+            margin_tot = np.clip(phi0 + margin_sum, -30.0, 30.0)
+            p_raw = 1.0 / (1.0 + np.exp(-margin_tot))
+            p0_raw = 1.0 / (1.0 + np.exp(-np.clip(phi0, -30.0, 30.0)))
+            p_cal = corregir_probabilidad(p_raw, self.frac_continua)
+            p0_cal = corregir_probabilidad(p0_raw, self.frac_continua)
+            ok = np.abs(margin_sum) > 1e-9
+            escala = np.zeros(len(X), dtype=np.float64)
+            escala[ok] = (p_cal[ok] - p0_cal[ok]) / margin_sum[ok]
+            acum += phi * escala[:, None]
+        return acum / max(len(self.boosters), 1)
 
-        Los aportes son cambios acumulados en el margen de cada booster.
-        No descompone las señales de stacking ni las variables compuestas.
-        """
+    def motivos_contacto(
+        self,
+        X: pd.DataFrame,
+        originales: list[str],
+        m4: "ModeloLGB | None" = None,
+        X_m4: pd.DataFrame | None = None,
+        peso_m4: float = 0.0,
+    ) -> pd.DataFrame:
+        """Dos aportes positivos directos por variable bancaria original.
+
+        Cuando se pasa `m4` (Ensemble M5 = (1-w)*M3 + w*M4), combina los aportes TreeSHAP
+        re-escalados a espacio de probabilidad calibrada de M3 y M4 (incluyendo dpct_*)."""
         nombres = sorted(set(originales))
         codigos = {nombre: i for i, nombre in enumerate(nombres)}
         grupos = [codigos.get(_origen_directo(col, codigos)) for col in self.cols]
@@ -149,26 +182,50 @@ class ModeloLGB:
             return resultado
 
         alineado = alinear_columnas(X, self.cols)
-        # La última columna absorbe posiciones de relleno de cada camino.
-        aportes_columnas = np.zeros((len(X), len(self.cols) + 1))
         columnas_por_grupo = [[] for _ in nombres]
         for columna, grupo in enumerate(grupos):
             if grupo is not None:
                 columnas_por_grupo[grupo].append(columna)
-        columnas_validas = [i if grupo is not None else None for i, grupo in enumerate(grupos)]
         filas = np.arange(len(X))
-        for booster in self.boosters:
-            hojas = np.asarray(booster.predict(alineado, pred_leaf=True, num_threads=cfg.NUM_HILOS)).reshape(len(X), -1)
-            for i, arbol in enumerate(booster.dump_model()["tree_info"]):
-                indices, valores = _caminos_por_hoja(arbol["tree_structure"], columnas_validas)
-                for posicion in range(indices.shape[1]):
-                    ids = indices[hojas[:, i], posicion]
-                    aportes_columnas[filas, ids] += valores[hojas[:, i], posicion]
 
-        aportes = np.column_stack([
-            aportes_columnas[:, columnas].sum(axis=1)
-            for columnas in columnas_por_grupo
-        ]) / len(self.boosters)
+        usar_ens = m4 is not None and X_m4 is not None and float(peso_m4) > 0.0
+        if usar_ens:
+            w4 = float(peso_m4)
+            w3 = 1.0 - w4
+            phi3 = self.shap_prob_por_columna(alineado)
+            ap3 = np.column_stack([
+                phi3[:, cols_g].sum(axis=1) if cols_g else np.zeros(len(X))
+                for cols_g in columnas_por_grupo
+            ])
+            al4 = alinear_columnas(X_m4.reindex(X.index), m4.cols)
+            phi4 = m4.shap_prob_por_columna(al4)
+            grupos4 = [codigos.get(_origen_directo(col, codigos)) for col in m4.cols]
+            cols_g4 = [[] for _ in nombres]
+            for c_idx, g_idx in enumerate(grupos4):
+                if g_idx is not None:
+                    cols_g4[g_idx].append(c_idx)
+            ap4 = np.column_stack([
+                phi4[:, cols_g].sum(axis=1) if cols_g else np.zeros(len(X))
+                for cols_g in cols_g4
+            ])
+            aportes = w3 * ap3 + w4 * ap4
+            aportes_columnas = w3 * phi3
+        else:
+            # La última columna absorbe posiciones de relleno de cada camino.
+            aportes_columnas = np.zeros((len(X), len(self.cols) + 1))
+            columnas_validas = [i if grupo is not None else None for i, grupo in enumerate(grupos)]
+            for booster in self.boosters:
+                hojas = np.asarray(booster.predict(alineado, pred_leaf=True, num_threads=cfg.NUM_HILOS)).reshape(len(X), -1)
+                for i, arbol in enumerate(booster.dump_model()["tree_info"]):
+                    indices, valores = _caminos_por_hoja(arbol["tree_structure"], columnas_validas)
+                    for posicion in range(indices.shape[1]):
+                        ids = indices[hojas[:, i], posicion]
+                        aportes_columnas[filas, ids] += valores[hojas[:, i], posicion]
+            aportes = np.column_stack([
+                aportes_columnas[:, columnas].sum(axis=1) if columnas else np.zeros(len(X))
+                for columnas in columnas_por_grupo
+            ]) / len(self.boosters)
+
         top = np.argsort(-aportes, axis=1, kind="stable")[:, :2]
         perfiles = [[] for _ in filas]
         valores_observados = alineado.to_numpy(copy=False)
@@ -185,10 +242,13 @@ class ModeloLGB:
             for fila in filas[valores > 0]:
                 grupo = top[fila, i]
                 candidatas = columnas_por_grupo[grupo]
-                columna = candidatas[np.argmax(aportes_columnas[fila, candidatas])]
-                perfiles[fila].append(_texto_motivo(
-                    nombres[grupo], self.cols[columna], valores_observados[fila, columna]
-                ))
+                if candidatas:
+                    columna = candidatas[np.argmax(aportes_columnas[fila, candidatas])]
+                    perfiles[fila].append(_texto_motivo(
+                        nombres[grupo], self.cols[columna], valores_observados[fila, columna]
+                    ))
+                else:
+                    perfiles[fila].append(_texto_motivo(nombres[grupo], nombres[grupo], np.nan))
         resultado["perfil_marketing"] = [" · ".join(partes) or None for partes in perfiles]
         return resultado
 
@@ -205,7 +265,7 @@ class ModeloLGB:
             "_lag1", "_lag2", "_lag3", "_avg3", "_avg4", "_max3", "_max4", "_min3", "_min4",
             "_rango4", "_pos_rango4", "_slope4", "_ratio_avg4", "_zscore4", "_desvio_tend4",
         )
-        prefijos = ("cur_", "pctdelta1_", "pctlag1_", "pct_")
+        prefijos = ("cur_", "pctdelta1_", "pctlag1_", "pct_", "dpct_")
         for col, val in g.items():
             base = col
             for pre in prefijos:
@@ -310,6 +370,7 @@ def guardar_modelo(modelo: ModeloLGB, carpeta: Path):
         train_hasta=modelo.train_hasta,
         meses_train=modelo.meses_train,
         n_boosters=len(modelo.boosters),
+        drifted_vars=list(modelo.drifted_vars),
     )
     json_atomico(carpeta / f"{modelo.nombre}.json", meta)
 
@@ -327,4 +388,5 @@ def cargar_modelo(nombre: str, carpeta: Path) -> ModeloLGB:
         frac_continua=meta["frac_continua"],
         train_hasta=meta["train_hasta"],
         meses_train=meta["meses_train"],
+        drifted_vars=list(meta.get("drifted_vars", [])),
     )

@@ -16,11 +16,27 @@ Que hace:
 """
 import numpy as np
 import pandas as pd
-from sklearn.metrics import roc_auc_score, average_precision_score
+from sklearn.metrics import roc_auc_score, average_precision_score, roc_curve
 import config as cfg
 from src.datos import mes_menos, rango_meses
 
 FR_GRID = np.round(np.linspace(0.0, 0.15, 61), 4)
+ROC_FPR_GRID = np.array([
+    0.0, 0.002, 0.005, 0.01, 0.015, 0.02, 0.03, 0.04, 0.05, 0.075,
+    0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.0,
+])
+
+
+def calcular_curva_roc(y_baja2: np.ndarray, prob: np.ndarray) -> list[float] | None:
+    y = np.asarray(y_baja2, dtype="int8")
+    p = np.asarray(prob, dtype="float64")
+    if len(y) == 0 or y.sum() <= 0 or y.sum() >= len(y):
+        return None
+    fpr, tpr, _ = roc_curve(y, p)
+    interp = np.interp(ROC_FPR_GRID, fpr, tpr)
+    interp[0] = 0.0
+    interp[-1] = 1.0
+    return [round(float(v), 4) for v in interp]
 
 
 def _psi_vector(props_ref: np.ndarray, edges: np.ndarray, valores: np.ndarray) -> float:
@@ -261,6 +277,7 @@ def calcular_metricas_reales(y_baja2: np.ndarray, prob: np.ndarray, enviar: np.n
 
     auc_val = float(roc_auc_score(y, p)) if y.sum() > 0 and y.sum() < n else float("nan")
     ap_val = float(average_precision_score(y, p)) if y.sum() > 0 else float("nan")
+    curva_roc = calcular_curva_roc(y, p)
 
     return dict(
         n=int(n),
@@ -276,4 +293,5 @@ def calcular_metricas_reales(y_baja2: np.ndarray, prob: np.ndarray, enviar: np.n
         n_envios=n_env,
         n_baja2_contactados=int(y[env].sum()) if enviar is not None else None,
         curva_M=[round(float(gan_acum[min(int(f * n), n)]) / 1e6, 2) for f in FR_GRID],
+        curva_roc=curva_roc,
     )
