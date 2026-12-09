@@ -238,78 +238,105 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 <button type="button" class="sub-btn" data-m3sub="hp" aria-pressed="false">Hiperparámetros</button>
 </div>
 <div id="m3_panel_flow" class="m3-svg-wrap">
-<svg viewBox="0 0 1060 448" role="img" aria-label="Arquitectura de dos niveles de M3">
+<svg viewBox="0 0 1060 448" role="img" aria-label="Arquitectura secuencial de M3: Paso 1 fotos, Paso 2 Nivel 1 (2 LightGBM), Paso 3 armado de 1.554 features, Paso 4 Nivel 2 M3">
 <defs>
 <marker id="m3a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#5b707c"/></marker>
 <marker id="m3t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#007c78"/></marker>
 </defs>
 <g font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
-<text x="12" y="24" font-size="14.5" font-weight="700" fill="#132e3b">Cómo funciona M3: diseño fijado en 2019 + reentrenamiento mensual causal (Nivel 1 → Nivel 2)</text>
-<rect x="12" y="36" width="504" height="44" rx="7" fill="#fff8eb" stroke="#e7cb98"/>
-<text x="24" y="54" font-size="12" font-weight="700" fill="#8c4900">FASE 1 · DISEÑO Y SELECCIÓN (SOLO 2019)</text>
-<text x="24" y="71" font-size="11.5" fill="#5b4a2b">Train ≤ 201908 · Test 201910 · Estrategia e hiperP fijos aquí</text>
-<path d="M 520 58 L 542 58" fill="none" stroke="#007c78" stroke-width="2" marker-end="url(#m3t)"/>
-<rect x="548" y="36" width="500" height="44" rx="7" fill="#e6f3f1" stroke="#98d6d0"/>
-<text x="560" y="54" font-size="12" font-weight="700" fill="#006360">FASE 2 · REENTRENAMIENTO MENSUAL (202001–202006 Y VIVO)</text>
-<text x="560" y="71" font-size="11.5" fill="#132e3b">HiperP fijos · Reentrena mes a mes (≤ T−2) sin degradarse</text>
-<rect x="12" y="160" width="178" height="196" rx="9" fill="#f8fcfb" stroke="#b8d2d0" stroke-width="1.5"/>
-<text x="101" y="184" text-anchor="middle" font-size="13.5" font-weight="700" fill="#132e3b">1. Fotos y calidad</text>
-<text x="101" y="203" text-anchor="middle" font-size="12" fill="#5b707c">Historia T−3 .. T</text>
-<line x1="26" y1="214" x2="176" y2="214" stroke="#dbe4e7"/>
-<text x="24" y="235" font-size="12" fill="#132e3b">• 152 cols base / mes</text>
-<text x="24" y="256" font-size="12" fill="#132e3b">• 8 fechas − moda(m)</text>
-<text x="24" y="277" font-size="12" fill="#132e3b">• Rotas (≥99%) → NaN</text>
-<text x="24" y="298" font-size="12" font-weight="600" fill="#ac5700">• &gt;15 rotas: no entrena</text>
-<text x="24" y="319" font-size="12" fill="#5b707c">• Target BAJA+2:</text>
-<text x="24" y="337" font-size="12" font-weight="600" fill="#007c78">  solo maduro ≤ T−2</text>
-<path d="M 190 214 L 214 214 L 214 152 L 236 152" fill="none" stroke="#5b707c" stroke-width="1.7" marker-end="url(#m3a)"/>
-<path d="M 190 296 L 214 296 L 214 322 L 236 322" fill="none" stroke="#007c78" stroke-width="2" marker-end="url(#m3t)"/>
-<rect x="240" y="94" width="474" height="118" rx="9" fill="#fafcfc" stroke="#dbe4e7" stroke-width="1.5"/>
-<text x="256" y="117" font-size="13.5" font-weight="700" fill="#132e3b">2A. Features bancarias e históricas directas (1.515 cols)</text>
-<text x="256" y="137" font-size="12" fill="#5b707c">Calculadas para cada mes m usando solo fotos m, m−1, m−2, m−3:</text>
-<text x="256" y="159" font-size="12" fill="#132e3b">• Base (152) + Dominio (23: Visa+Master, digital) + Percentiles (135)</text>
-<text x="256" y="179" font-size="12" fill="#132e3b">• Historia 3m en 98 vars (980): lags 1–2, deltas, ratios, avg/min/max</text>
-<text x="256" y="199" font-size="12" fill="#132e3b">• Curadas 4m en 25 vars (225): lag3, rango4, slope4, zscore4</text>
-<rect x="240" y="228" width="234" height="196" rx="9" fill="#f2faf9" stroke="#007c78" stroke-width="1.8"/>
-<text x="357" y="251" text-anchor="middle" font-size="13.5" font-weight="700" fill="#007c78">2B. Nivel 1 OOT (220 cols)</text>
-<text x="357" y="269" text-anchor="middle" font-size="11.5" fill="#5b707c">Puntúa t mirando ≤ t−2 (SIN lags)</text>
-<rect x="254" y="280" width="206" height="58" rx="6" fill="#ffffff" stroke="#b8d2d0"/>
-<text x="264" y="299" font-size="12" font-weight="700" fill="#132e3b">Auxiliar largo (6m ≤ t−2)</text>
-<text x="264" y="317" font-size="11" fill="#5b707c">Foto estática (152+23+45 pct)</text>
-<text x="264" y="332" font-size="11" fill="#007c78">15% CONT · 2 sem → rank, zlogit</text>
-<rect x="254" y="346" width="206" height="66" rx="6" fill="#ffffff" stroke="#b8d2d0"/>
-<text x="264" y="365" font-size="12" font-weight="700" fill="#132e3b">Auxiliar corto (3m ≤ t−2)</text>
-<text x="264" y="383" font-size="11" fill="#5b707c">30% CONT · 2 sem → srank, szlogit</text>
-<text x="264" y="401" font-size="11" font-weight="700" fill="#007c78">shock = szlogit − zlogit</text>
-<line x1="474" y1="326" x2="504" y2="326" stroke="#007c78" stroke-width="2" marker-end="url(#m3t)"/>
-<rect x="508" y="238" width="206" height="176" rx="9" fill="#ffffff" stroke="#007c78" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="611" y="261" text-anchor="middle" font-size="13" font-weight="700" fill="#132e3b">2C. Trayectorias stk_*</text>
-<text x="611" y="279" text-anchor="middle" font-size="11.5" fill="#5b707c">estado/nivel1/&lt;t&gt;.parquet</text>
-<line x1="522" y1="289" x2="700" y2="289" stroke="#dbe4e7"/>
-<text x="522" y="309" font-size="12" fill="#132e3b">Lee 4 fotos (t .. t−3),</text>
-<text x="522" y="326" font-size="11.5" fill="#5b707c">cada una puntuada ≤ m−2:</text>
-<text x="522" y="347" font-size="12" fill="#132e3b">• Lags 1–3 y deltas 1–3</text>
-<text x="522" y="366" font-size="12" fill="#132e3b">• Aceleración y slope4</text>
-<text x="522" y="385" font-size="12" fill="#132e3b">• Min/Max/Avg4 y shock</text>
-<text x="611" y="405" text-anchor="middle" font-size="12" font-weight="700" fill="#007c78">39 meta-features OOT</text>
-<path d="M 714 152 L 736 152 L 736 216 L 758 216" fill="none" stroke="#5b707c" stroke-width="1.7" marker-end="url(#m3a)"/>
-<path d="M 714 326 L 736 326 L 736 264 L 758 264" fill="none" stroke="#007c78" stroke-width="2" marker-end="url(#m3t)"/>
-<rect x="762" y="102" width="286" height="314" rx="9" fill="#ffffff" stroke="#132e3b" stroke-width="2"/>
-<text x="905" y="127" text-anchor="middle" font-size="14" font-weight="700" fill="#132e3b">3. M3 Nivel 2 (stack_v2)</text>
-<text x="905" y="146" text-anchor="middle" font-size="12" font-weight="700" fill="#007c78">Matriz unificada: 1.554 cols</text>
-<line x1="776" y1="158" x2="1034" y2="158" stroke="#dbe4e7"/>
-<text x="776" y="180" font-size="12" font-weight="700" fill="#132e3b">Hiperparámetros fijos (BO 2019):</text>
-<text x="776" y="200" font-size="12" fill="#132e3b">• Target: B+1 + B+2 (peso B+2 1,40×)</text>
-<text x="776" y="220" font-size="12" fill="#132e3b">• 20% CONT × 3 semillas (101–303)</text>
-<text x="776" y="240" font-size="12" fill="#132e3b">• 475 rondas · depth 8 · L2 = 50,6</text>
-<line x1="776" y1="254" x2="1034" y2="254" stroke="#dbe4e7"/>
-<text x="776" y="275" font-size="12" font-weight="700" fill="#007c78">Reentrenamiento y scoring de T:</text>
-<text x="776" y="295" font-size="12" fill="#132e3b">• Entrena ≤ T−2 (con N1 previas)</text>
-<text x="776" y="315" font-size="12" fill="#132e3b">• Puntúa foto T → churn_&lt;T&gt;.csv</text>
-<text x="776" y="335" font-size="12" fill="#132e3b">• Cupo: mediana acumulada (≤ T−2)</text>
-<text x="776" y="355" font-size="12" fill="#132e3b">• 2 motivos directos por contacto</text>
-<text x="776" y="375" font-size="12" fill="#5b707c">• Compara al mismo N vs. Congelado</text>
-<text x="776" y="396" font-size="11.5" font-weight="600" fill="#007c78">Tiempo validado: &lt; 4 min/mes</text>
+<text x="12" y="24" font-size="14.5" font-weight="700" fill="#132e3b">Secuencia de M3: primero Nivel 1 (2 LightGBM estáticos) → trayectorias + historia → Nivel 2 (M3 stack_v2)</text>
+<rect x="12" y="36" width="504" height="42" rx="7" fill="#fff8eb" stroke="#e7cb98"/>
+<text x="24" y="53" font-size="11.5" font-weight="700" fill="#8c4900">FASE 1 · DISEÑO E HIPERPARÁMETROS (SOLO 2019)</text>
+<text x="24" y="69" font-size="11" fill="#5b4a2b">Train ≤ 201908 · Test 201910 · Estrategia e hiperP fijados aquí (no corre Optuna en vivo)</text>
+<path d="M 520 57 L 542 57" fill="none" stroke="#007c78" stroke-width="2" marker-end="url(#m3t)"/>
+<rect x="548" y="36" width="500" height="42" rx="7" fill="#e6f3f1" stroke="#98d6d0"/>
+<text x="560" y="53" font-size="11.5" font-weight="700" fill="#006360">FASE 2 · REENTRENAMIENTO MENSUAL CAUSAL (GAP=2)</text>
+<text x="560" y="69" font-size="11" fill="#132e3b">Cada mes T: primero actualiza Nivel 1 (≤ T−2) y luego entrena M3 Nivel 2 (≤ T−2)</text>
+
+<!-- PASO 1 -->
+<rect x="12" y="96" width="182" height="332" rx="9" fill="#f8fcfb" stroke="#b8d2d0" stroke-width="1.5"/>
+<text x="103" y="120" text-anchor="middle" font-size="13" font-weight="700" fill="#132e3b">1. Fotos y calidad</text>
+<text x="103" y="138" text-anchor="middle" font-size="11.5" fill="#5b707c">Historia T−3 .. T</text>
+<line x1="24" y1="149" x2="182" y2="149" stroke="#dbe4e7"/>
+<text x="24" y="172" font-size="11.8" fill="#132e3b">• 152 cols base / mes</text>
+<text x="24" y="194" font-size="11.8" fill="#132e3b">• 8 fechas − moda(m)</text>
+<text x="24" y="216" font-size="11.8" fill="#132e3b">• Rotas (≥99%) → NaN</text>
+<text x="24" y="238" font-size="11.5" font-weight="600" fill="#ac5700">• &gt;15 rotas: no entrena</text>
+<text x="24" y="260" font-size="11.5" font-weight="600" fill="#007c78">• ≥20 rotas: ffill solo-</text>
+<text x="24" y="276" font-size="11.5" fill="#007c78">  estado (deltas en NaN)</text>
+<line x1="24" y1="294" x2="182" y2="294" stroke="#dbe4e7"/>
+<text x="24" y="316" font-size="11.5" fill="#5b707c">Target BAJA+2:</text>
+<text x="24" y="334" font-size="11.8" font-weight="700" fill="#007c78">solo maduro ≤ T−2</text>
+<text x="24" y="362" font-size="11" fill="#5b707c">Alimenta primero a</text>
+<text x="24" y="378" font-size="11" font-weight="600" fill="#007c78">Nivel 1 (arriba)</text>
+<text x="24" y="394" font-size="11" fill="#5b707c">y luego aporta la historia</text>
+<text x="24" y="410" font-size="11" font-weight="600" fill="#132e3b">directa (abajo).</text>
+
+<!-- Flecha Paso 1 -> Paso 2 (Nivel 1, ARRIBA) -->
+<path d="M 194 188 L 228 188" fill="none" stroke="#007c78" stroke-width="2.2" marker-end="url(#m3t)"/>
+
+<!-- Flecha Paso 1 -> Paso 3B (Features directas, ABAJO) -->
+<path d="M 194 368 L 502 368" fill="none" stroke="#5b707c" stroke-width="1.8" marker-end="url(#m3a)"/>
+<text x="348" y="360" text-anchor="middle" font-size="11" fill="#5b707c">Historia directa de 4 fotos (T .. T−3) →</text>
+
+<!-- PASO 2: NIVEL 1 (PRIMERO Y ARRIBA) -->
+<rect x="232" y="96" width="244" height="226" rx="9" fill="#f2faf9" stroke="#007c78" stroke-width="2"/>
+<text x="354" y="120" text-anchor="middle" font-size="13" font-weight="700" fill="#007c78">2. Nivel 1 · 2 LightGBM OOT</text>
+<text x="354" y="138" text-anchor="middle" font-size="11.5" fill="#5b707c">Solo foto estática (220 cols, SIN lags)</text>
+<rect x="246" y="150" width="216" height="68" rx="6" fill="#ffffff" stroke="#b8d2d0"/>
+<text x="256" y="169" font-size="12" font-weight="700" fill="#132e3b">2A. Auxiliar largo (6m ≤ t−2)</text>
+<text x="256" y="187" font-size="11" fill="#5b707c">152 base + 23 dominio + 45 pct</text>
+<text x="256" y="205" font-size="11" font-weight="600" fill="#007c78">15% CONT · 2 sem → rank, zlogit</text>
+<rect x="246" y="226" width="216" height="82" rx="6" fill="#ffffff" stroke="#b8d2d0"/>
+<text x="256" y="245" font-size="12" font-weight="700" fill="#132e3b">2B. Auxiliar corto (3m ≤ t−2)</text>
+<text x="256" y="263" font-size="11" fill="#5b707c">Misma foto estática (220 cols)</text>
+<text x="256" y="281" font-size="11" font-weight="600" fill="#007c78">30% CONT · 2 sem → srank, szlogit</text>
+<text x="256" y="299" font-size="11" font-weight="700" fill="#007c78">shock = szlogit − zlogit</text>
+
+<!-- Flecha Paso 2 -> Paso 3A (Trayectorias stk_*) -->
+<path d="M 476 196 L 502 196" fill="none" stroke="#007c78" stroke-width="2.2" marker-end="url(#m3t)"/>
+
+<!-- PASO 3A: Trayectorias stk_* desde Nivel 1 -->
+<rect x="506" y="96" width="234" height="186" rx="9" fill="#ffffff" stroke="#007c78" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="623" y="119" text-anchor="middle" font-size="13" font-weight="700" fill="#007c78">3A. Trayectorias stk_*</text>
+<text x="623" y="137" text-anchor="middle" font-size="11" fill="#5b707c">Lee estado/nivel1/ (t .. t−3)</text>
+<line x1="520" y1="147" x2="726" y2="147" stroke="#dbe4e7"/>
+<text x="520" y="168" font-size="11.8" fill="#132e3b">• Lags 1–3 y deltas 1–3 del score</text>
+<text x="520" y="189" font-size="11.8" fill="#132e3b">• Aceleración y pendiente (slope4)</text>
+<text x="520" y="210" font-size="11.8" fill="#132e3b">• Min / Max / Avg4 (rank y zlogit)</text>
+<text x="520" y="231" font-size="11.8" fill="#132e3b">• Evolución del shock corto−largo</text>
+<text x="623" y="264" text-anchor="middle" font-size="12" font-weight="700" fill="#007c78">39 meta-features OOT</text>
+
+<!-- PASO 3B: Features bancarias e históricas directas -->
+<rect x="506" y="298" width="234" height="130" rx="9" fill="#fafcfc" stroke="#b8c9d0" stroke-width="1.5"/>
+<text x="623" y="321" text-anchor="middle" font-size="13" font-weight="700" fill="#132e3b">3B. Features bancarias</text>
+<text x="623" y="339" text-anchor="middle" font-size="11" fill="#5b707c">Sin modelo · fotos m .. m−3</text>
+<line x1="520" y1="349" x2="726" y2="349" stroke="#dbe4e7"/>
+<text x="520" y="369" font-size="11.5" fill="#132e3b">• Base (152) + Dominio (23) + Pct (135)</text>
+<text x="520" y="388" font-size="11.5" fill="#132e3b">• Historia 3m (980) + Curadas 4m (225)</text>
+<text x="623" y="414" text-anchor="middle" font-size="12" font-weight="700" fill="#132e3b">1.515 features directas</text>
+
+<!-- Flechas Paso 3A y 3B -> Paso 4 (Nivel 2 M3) -->
+<path d="M 740 189 L 760 189 L 760 228 L 778 228" fill="none" stroke="#007c78" stroke-width="2.2" marker-end="url(#m3t)"/>
+<path d="M 740 363 L 760 363 L 760 288 L 778 288" fill="none" stroke="#5b707c" stroke-width="1.8" marker-end="url(#m3a)"/>
+
+<!-- PASO 4: NIVEL 2 (M3 stack_v2) -->
+<rect x="782" y="96" width="266" height="332" rx="9" fill="#ffffff" stroke="#132e3b" stroke-width="2.2"/>
+<text x="915" y="121" text-anchor="middle" font-size="13.5" font-weight="700" fill="#132e3b">4. Nivel 2 · M3 (stack_v2)</text>
+<text x="915" y="140" text-anchor="middle" font-size="12" font-weight="700" fill="#007c78">39 stk_* + 1.515 = 1.554 cols</text>
+<line x1="796" y1="152" x2="1034" y2="152" stroke="#dbe4e7"/>
+<text x="796" y="175" font-size="12" font-weight="700" fill="#132e3b">Entrenamiento mensual (≤ T−2):</text>
+<text x="796" y="197" font-size="11.8" fill="#132e3b">• LightGBM GBDT (12m sanos)</text>
+<text x="796" y="218" font-size="11.8" fill="#132e3b">• Target: B+1 + B+2 (peso 1,40×)</text>
+<text x="796" y="239" font-size="11.8" fill="#132e3b">• 20% CONT × 3 semillas (101–303)</text>
+<text x="796" y="260" font-size="11.8" fill="#132e3b">• Calibración Bayesiana</text>
+<line x1="796" y1="276" x2="1034" y2="276" stroke="#dbe4e7"/>
+<text x="796" y="298" font-size="12" font-weight="700" fill="#007c78">Salida de M3 sobre foto T:</text>
+<text x="796" y="320" font-size="11.8" fill="#132e3b">• Genera prob_stack_v2</text>
+<text x="796" y="341" font-size="11.8" fill="#132e3b">• Aporta el 60% del Ensemble M5</text>
+<text x="796" y="362" font-size="11.8" fill="#132e3b">• Aporta 2 motivos + TreeSHAP</text>
+<text x="796" y="383" font-size="11.8" fill="#5b707c">  para segmentación Marketing</text>
+<text x="915" y="412" text-anchor="middle" font-size="11.5" font-weight="700" fill="#007c78">→ prob_M3 (60% de M5)</text>
 </g></svg>
 </div>
 <div id="m3_panel_feats" hidden>
