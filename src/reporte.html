@@ -96,6 +96,12 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 .mes-mini .mm-name{font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;margin-bottom:5px;color:var(--ink)}
 .mes-mini .mm-main{font-size:18px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .mes-mini .mm-sub{font-size:11.5px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.ens-prop-bar{display:flex;height:34px;border-radius:9px;overflow:hidden;border:1px solid var(--line);margin:10px 0 12px;font-weight:700;font-size:13px;color:#fff}
+.ens-prop-seg{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;padding:0 10px}
+.sub-bar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.sub-btn{font:600 12.5px/1.2 inherit;background:#f4f7f8;color:var(--muted);border:1px solid #d3dfe4;border-radius:7px;padding:6px 11px;cursor:pointer}
+.sub-btn[aria-pressed=true]{background:#132e3b;color:#fff;border-color:#132e3b}
+.sub-btn:focus-visible{outline:2px solid #e6a037;outline-offset:2px}
 @media(max-width:960px){.mkt-workspace{grid-template-columns:1fr}.mkt-canvas-wrap canvas{height:360px}.m2-spec-grid{grid-template-columns:1fr}.mes-mini-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.mkt-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.mkt-kpi{padding:12px}.mkt-kpi .value{font-size:20px}.mkt-stat-row{grid-template-columns:repeat(2,minmax(0,1fr))}.mkt-canvas-wrap canvas{height:310px}.mes-mini-cards{grid-template-columns:1fr}}
 </style></head><body>
@@ -212,92 +218,26 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 </div>
 <div class="card" id="diseno_m3">
 <div class="m3-bar">
-<div><h3 style="margin:0">Arquitectura de modelos: M3 (stack_v2) + M4 (ET_drift_pruned) → M5 (Ensemble 60/40)</h3><p class="note" style="margin:3px 0 0">Explorá cómo funciona el nuevo modelo M4 resistente a drift, el pasaje Nivel 1 → M3, las 1.554 features y el corte causal GAP=2.</p></div>
-<div class="m3-btns" aria-label="Vistas de arquitectura de modelos">
-<button type="button" class="m3-btn" data-m3="ens" aria-pressed="true">1. M4 + Ensemble M5</button>
-<button type="button" class="m3-btn" data-m3="flow" aria-pressed="false">2. Arquitectura N1 → M3</button>
-<button type="button" class="m3-btn" data-m3="feats" aria-pressed="false">3. Las 1.554 features</button>
-<button type="button" class="m3-btn" data-m3="time" aria-pressed="false">4. Corte causal (GAP=2)</button>
+<div><h3 style="margin:0">Cómo están construidos los modelos</h3><p class="note" style="margin:3px 0 0">Elegí una solapa para ver la proporción del Ensemble (M5) o el detalle de cada modelo (M3 y M4).</p></div>
+<div class="m3-btns" aria-label="Solapas de modelos">
+<button type="button" class="m3-btn" data-mod="ens" aria-pressed="true">Ensemble (M5)</button>
+<button type="button" class="m3-btn" data-mod="m3" aria-pressed="false">M3</button>
+<button type="button" class="m3-btn" data-mod="m4" aria-pressed="false">M4</button>
 </div>
 </div>
-<div id="m3_panel_ens">
-<div class="m3-svg-wrap">
-<svg viewBox="0 0 1060 390" role="img" aria-label="Cómo funciona M4 (ET_drift_pruned) y el Ensemble paralelo M5 (60% M3 + 40% M4)">
-<defs>
-<marker id="e_arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#5b707c"/></marker>
-<marker id="e_teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#007c78"/></marker>
-<marker id="e_purp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6d28d9"/></marker>
-</defs>
-<g font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
-<text x="12" y="23" font-size="14.5" font-weight="700" fill="#132e3b">Cómo funciona M4 (ET_drift_pruned) y el Ensemble paralelo M5 = 60% M3 + 40% M4</text>
-<rect x="12" y="42" width="214" height="284" rx="9" fill="#f8fcfb" stroke="#b8d2d0" stroke-width="1.5"/>
-<text x="119" y="66" text-anchor="middle" font-size="13.5" font-weight="700" fill="#132e3b">1. Matriz compartida</text>
-<text x="119" y="84" text-anchor="middle" font-size="11.5" font-weight="700" fill="#007c78">1 sola copia en RAM (~11 GB)</text>
-<line x1="26" y1="95" x2="212" y2="95" stroke="#dbe4e7"/>
-<text x="24" y="116" font-size="12" fill="#132e3b">• Ventana: 12m sanos ≤ T−2</text>
-<text x="24" y="136" font-size="12" fill="#132e3b">• 1.515 cols FE causales</text>
-<text x="24" y="156" font-size="12" fill="#132e3b">• + 39 cols stk_* (Nivel 1)</text>
-<text x="24" y="176" font-size="12" fill="#6d28d9">• + bloques dpct_* para M4 si</text>
-<text x="24" y="193" font-size="12" fill="#6d28d9">  hay drift (PSI &gt; 0,50 en T)</text>
-<line x1="26" y1="208" x2="212" y2="208" stroke="#dbe4e7"/>
-<text x="24" y="229" font-size="11.5" font-weight="700" fill="#132e3b">Cero fuga temporal (GAP=2):</text>
-<text x="24" y="248" font-size="11.5" fill="#5b707c">El detector PSI mira SOLO X</text>
-<text x="24" y="265" font-size="11.5" fill="#5b707c">(foto T vs últimos 6m train).</text>
-<text x="24" y="286" font-size="11.5" fill="#5b707c">Meses rotos (&gt;15 vars) se</text>
-<text x="24" y="303" font-size="11.5" fill="#5b707c">excluyen antes de entrenar.</text>
 
-<path d="M 226 112 L 260 112" fill="none" stroke="#007c78" stroke-width="2" marker-end="url(#e_teal)"/>
-<path d="M 226 242 L 260 242" fill="none" stroke="#6d28d9" stroke-width="2" marker-end="url(#e_purp)"/>
-
-<rect x="264" y="42" width="510" height="122" rx="9" fill="#ffffff" stroke="#007c78" stroke-width="1.8"/>
-<text x="280" y="66" font-size="13.5" font-weight="700" fill="#007c78">2A. Modelo M3 · stack_v2 (peso 60%)</text>
-<text x="760" y="66" text-anchor="end" font-size="11.5" font-weight="700" fill="#007c78">Mitad de hilos en paralelo</text>
-<text x="280" y="88" font-size="12" fill="#132e3b">• Usa las 1.554 cols (1.515 base + 39 trayectorias stk_* de Nivel 1 OOT).</text>
-<text x="280" y="108" font-size="12" fill="#132e3b">• LightGBM GBDT estándar: 475 rondas · 29 hojas · depth 8 · ff=0,83 · L2=50,6 · 3 sem.</text>
-<text x="280" y="128" font-size="12" fill="#132e3b">• Calibración Bayesiana del submuestreo (20% CONT) → prob_stack_v2.</text>
-<text x="280" y="149" font-size="11.5" fill="#5b707c">Fortaleza: máxima señal de trayectoria cuando las variables base son estables.</text>
-
-<rect x="264" y="182" width="510" height="144" rx="9" fill="#faf7ff" stroke="#7c4dff" stroke-width="2"/>
-<text x="280" y="206" font-size="13.5" font-weight="700" fill="#6d28d9">2B. Modelo M4 · ET_drift_pruned (peso 40%)</text>
-<text x="760" y="206" text-anchor="end" font-size="11.5" font-weight="700" fill="#6d28d9">Otra mitad en paralelo</text>
-<text x="280" y="228" font-size="12" fill="#132e3b">• <tspan font-weight="700">SIN stacking (0 cols stk_*)</tspan>: inmune a quiebres del Nivel 1 estático (202006 / 202106).</text>
-<text x="280" y="248" font-size="12" fill="#6d28d9">• <tspan font-weight="700">Defensa quirúrgica por drift</tspan>: si PSI(T vs train) &gt; 0,50, saca crudas/derivadas de esa</text>
-<text x="280" y="265" font-size="12" fill="#6d28d9">  variable y agrega 9 percentiles intracorte dpct_* (t, lag1..3, delta1..3, avg3, slope4).</text>
-<text x="280" y="286" font-size="12" fill="#132e3b">• <tspan font-weight="700">LightGBM ExtraTrees</tspan> (cortes aleatorios + ff=0,20): 500 rondas · 63 hojas · depth 10 · 3 sem.</text>
-<text x="280" y="307" font-size="12" fill="#132e3b">• Calibración Bayesiana (20% CONT) → prob_et_drift_pruned (señal heterogénea real).</text>
-
-<path d="M 774 103 L 798 103 L 798 164 L 820 164" fill="none" stroke="#007c78" stroke-width="2" marker-end="url(#e_teal)"/>
-<path d="M 774 254 L 798 254 L 798 204 L 820 204" fill="none" stroke="#6d28d9" stroke-width="2" marker-end="url(#e_purp)"/>
-
-<rect x="824" y="88" width="224" height="196" rx="10" fill="#132e3b" stroke="#132e3b"/>
-<text x="936" y="114" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">3. M5 · Ensemble Oficial</text>
-<text x="936" y="135" text-anchor="middle" font-size="12.5" font-weight="700" fill="#5eead4">0,60·M3 + 0,40·M4</text>
-<line x1="840" y1="147" x2="1032" y2="147" stroke="#2c4e5e"/>
-<text x="840" y="169" font-size="12" fill="#e2eef2">• Promedio de prob. calibradas</text>
-<text x="840" y="189" font-size="12" fill="#e2eef2">• Aplica cupo causal R2</text>
-<text x="840" y="209" font-size="12" fill="#e2eef2">• Guarda en CSV las 4 probs:</text>
-<text x="840" y="226" font-size="11" fill="#98d6d0">  M5 oficial, M3 (stack_v2),</text>
-<text x="840" y="241" font-size="11" fill="#c4b5fd">  M4 (et_drift_pruned),</text>
-<text x="840" y="256" font-size="11" fill="#f6c478">  Congelado 2019</text>
-<text x="936" y="276" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">Al cierre T−2 evalúa los 4</text>
-
-<rect x="12" y="340" width="1036" height="40" rx="7" fill="#fff8eb" stroke="#e7cb98"/>
-<text x="26" y="357" font-size="11.5" font-weight="700" fill="#8c4900">Por qué M5 (60% M3 + 40% M4) supera a cada modelo por separado:</text>
-<text x="414" y="357" font-size="11.5" fill="#5b4a2b">combina GBDT con stacking (M3) + ExtraTrees ff=0,20 sin stacking con percentiles ante drift (M4).</text>
-<text x="26" y="373" font-size="11.5" fill="#5b4a2b">En 201910–202007 (10 meses) suma +22,0M sobre M3 solo (+13,2M en el mes roto 202006 y +3,3M @R2 / +5,6M óptimo en 202007 ciego).</text>
-</g></svg>
+<div id="mod_panel_ens">
+<div id="ens_prop_view"></div>
 </div>
-<div id="m2_specs_dinamicas" class="m2-spec-grid"></div>
-<details style="margin-top:10px"><summary>Ver tabla comparativa de hiperparámetros reales (M3 vs M4) y funcionamiento paso a paso de M4</summary>
-<div class="terms" style="margin:8px 0 12px">
-<p><b>Paso 1 · Detección causal de drift (solo X):</b> antes de entrenar M4 para el mes <span class="mono">T</span>, compara cada variable base de la foto <span class="mono">T</span> contra una muestra de los últimos 6 meses sanos de entrenamiento (<span class="mono">≤ T−2</span>) usando PSI en 10 bins. No usa etiquetas.</p>
-<p><b>Paso 2 · Reemplazo quirúrgico (<span class="mono">PSI &gt; 0,50</span>):</b> para las variables con quiebre de distribución, M4 elimina sus columnas crudas y derivadas de escala (lags/deltas/ratios nominales) y genera 9 features inmunes a cambios de escala en percentil intracorte <span class="mono">[-100, 100]</span> con cero fijo (<span class="mono">dpct_*</span>, <span class="mono">lag1..3</span>, <span class="mono">delta1..3</span>, <span class="mono">avg3</span>, <span class="mono">slope4</span>).</p>
-<p><b>Paso 3 · ExtraTrees sin stacking:</b> M4 quita las 39 columnas <span class="mono">stk_*</span> de Nivel 1 y entrena 3 semillas de LightGBM con <span class="mono">extra_trees=True</span> y <span class="mono">feature_fraction=0,20</span>, generando un ranking heterogéneo que no colapsa si el Nivel 1 estático sufre shocks.</p>
-<p><b>Paso 4 · Ensemble paralelo M5:</b> M3 y M4 corren en paralelo compartiendo una sola copia de la matriz en RAM (~11 GB). Al terminar, se calibran las probabilidades del submuestreo (corrección Bayesiana) y se combinan en <span class="mono">M5 = 0,60·p_M3 + 0,40·p_M4</span>.</p>
+
+<div id="mod_panel_m3" hidden>
+<div class="sub-bar" aria-label="Vistas de M3">
+<button type="button" class="sub-btn" data-m3sub="flow" aria-pressed="true">Niveles y stacking</button>
+<button type="button" class="sub-btn" data-m3sub="feats" aria-pressed="false">Variables utilizadas (1.554)</button>
+<button type="button" class="sub-btn" data-m3sub="time" aria-pressed="false">Corte causal (GAP=2)</button>
+<button type="button" class="sub-btn" data-m3sub="hp" aria-pressed="false">Hiperparámetros</button>
 </div>
-<div id="tabla_hps_modelos" class="scroll"></div></details>
-</div>
-<div id="m3_panel_flow" class="m3-svg-wrap" hidden>
+<div id="m3_panel_flow" class="m3-svg-wrap">
 <svg viewBox="0 0 1060 448" role="img" aria-label="Arquitectura de dos niveles de M3">
 <defs>
 <marker id="m3a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#5b707c"/></marker>
@@ -460,6 +400,110 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 </g></svg>
 </div>
 </div>
+<div id="m3_panel_hp" hidden>
+<p class="note" style="margin-top:0">Hiperparámetros de <b>M3 (stack_v2)</b> fijados por optimización Bayesiana en 2019 (trial 67 de Optuna) y mantenidos fijos en producción mensual.</p>
+<div id="tabla_hp_m3" class="scroll"></div>
+</div>
+</div>
+
+<div id="mod_panel_m4" hidden>
+<div class="sub-bar" aria-label="Vistas de M4">
+<button type="button" class="sub-btn" data-m4sub="flow" aria-pressed="true">Qué hace y reemplazo por percentiladas</button>
+<button type="button" class="sub-btn" data-m4sub="feats" aria-pressed="false">Variables utilizadas (sin stacking)</button>
+<button type="button" class="sub-btn" data-m4sub="hp" aria-pressed="false">Hiperparámetros</button>
+</div>
+<div id="m4_panel_flow">
+<div class="m3-svg-wrap">
+<svg viewBox="0 0 1060 285" role="img" aria-label="Cómo funciona M4 (ET_drift_pruned): sin stacking y reemplazo quirúrgico por percentiladas ante drift">
+<defs>
+<marker id="m4a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#5b707c"/></marker>
+<marker id="m4p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6d28d9"/></marker>
+</defs>
+<g font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+<text x="12" y="23" font-size="14.5" font-weight="700" fill="#132e3b">Cómo funciona M4 (ET_drift_pruned): modelo independiente SIN stacking + defensa ante drift</text>
+
+<rect x="12" y="42" width="224" height="176" rx="9" fill="#f8fcfb" stroke="#b8d2d0" stroke-width="1.5"/>
+<text x="124" y="66" text-anchor="middle" font-size="13" font-weight="700" fill="#132e3b">1. Variables bancarias</text>
+<text x="124" y="84" text-anchor="middle" font-size="11.5" font-weight="700" fill="#6d28d9">1.515 cols · 0 cols stk_*</text>
+<line x1="26" y1="95" x2="222" y2="95" stroke="#dbe4e7"/>
+<text x="24" y="116" font-size="12" fill="#132e3b">• NO usa Nivel 1 ni stacking</text>
+<text x="24" y="136" font-size="12" fill="#132e3b">• Base + Dominio + Percentiles</text>
+<text x="24" y="156" font-size="12" fill="#132e3b">• Historia 3m + Curadas 4m</text>
+<text x="24" y="177" font-size="11.5" fill="#5b707c">Ventana: 12m sanos ≤ T−2</text>
+<text x="24" y="196" font-size="11.5" fill="#5b707c">(mismo candado GAP=2)</text>
+
+<path d="M 236 130 L 266 130" fill="none" stroke="#5b707c" stroke-width="1.8" marker-end="url(#m4a)"/>
+
+<rect x="270" y="42" width="246" height="176" rx="9" fill="#fffaf0" stroke="#e7cb98" stroke-width="1.6"/>
+<text x="393" y="66" text-anchor="middle" font-size="13" font-weight="700" fill="#8c4900">2. Detector causal de drift</text>
+<text x="393" y="84" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ac5700">Mira SOLO X (cero target)</text>
+<line x1="284" y1="95" x2="502" y2="95" stroke="#efe0c2"/>
+<text x="282" y="116" font-size="12" fill="#132e3b">• Toma cada variable base v</text>
+<text x="282" y="136" font-size="12" fill="#132e3b">• Compara foto T vs muestra</text>
+<text x="282" y="153" font-size="12" fill="#132e3b">  de últimos 6m sanos de train</text>
+<text x="282" y="175" font-size="12" font-weight="700" fill="#8c4900">• Calcula PSI en 10 deciles</text>
+<text x="282" y="196" font-size="12" font-weight="700" fill="#6d28d9">• Gatillo: PSI &gt; 0,50</text>
+
+<path d="M 516 130 L 546 130" fill="none" stroke="#6d28d9" stroke-width="2" marker-end="url(#m4p)"/>
+
+<rect x="550" y="42" width="250" height="176" rx="9" fill="#faf7ff" stroke="#7c4dff" stroke-width="1.8"/>
+<text x="675" y="66" text-anchor="middle" font-size="13" font-weight="700" fill="#6d28d9">3. Reemplazo quirúrgico</text>
+<text x="675" y="84" text-anchor="middle" font-size="11.5" font-weight="700" fill="#6d28d9">Si PSI &gt; 0,50 → dpct_*</text>
+<line x1="564" y1="95" x2="786" y2="95" stroke="#dfd3fb"/>
+<text x="562" y="116" font-size="12" fill="#132e3b">• Saca la variable cruda v y</text>
+<text x="562" y="133" font-size="12" fill="#132e3b">  sus lags/deltas nominales</text>
+<text x="562" y="155" font-size="12" fill="#6d28d9">• Crea 9 percentiles intracorte</text>
+<text x="562" y="172" font-size="12" fill="#6d28d9">  [-100, 100] con cero fijo:</text>
+<text x="562" y="191" font-size="11.5" fill="#132e3b">  dpct, lag1..3, delta1..3,</text>
+<text x="562" y="206" font-size="11.5" fill="#132e3b">  avg3 y slope4 (en train y T)</text>
+
+<path d="M 800 130 L 830 130" fill="none" stroke="#6d28d9" stroke-width="2" marker-end="url(#m4p)"/>
+
+<rect x="834" y="42" width="214" height="176" rx="9" fill="#ffffff" stroke="#132e3b" stroke-width="2"/>
+<text x="941" y="66" text-anchor="middle" font-size="13" font-weight="700" fill="#132e3b">4. LightGBM ExtraTrees</text>
+<text x="941" y="84" text-anchor="middle" font-size="11.5" font-weight="700" fill="#6d28d9">Señal heterogénea</text>
+<line x1="848" y1="95" x2="1034" y2="95" stroke="#dbe4e7"/>
+<text x="846" y="116" font-size="12" fill="#132e3b">• extra_trees = True</text>
+<text x="846" y="136" font-size="12" fill="#132e3b">• feature_fraction = 0,20</text>
+<text x="846" y="156" font-size="12" fill="#132e3b">• 3 semillas · 20% CONT</text>
+<text x="846" y="176" font-size="12" fill="#132e3b">• Calibración Bayesiana</text>
+<text x="846" y="198" font-size="12" font-weight="700" fill="#6d28d9">→ prob_et_drift_pruned</text>
+
+<rect x="12" y="232" width="1036" height="42" rx="7" fill="#f8f5ff" stroke="#d8c8fb"/>
+<text x="26" y="250" font-size="11.5" font-weight="700" fill="#6d28d9">¿Qué pasa si ninguna variable supera PSI &gt; 0,50 ese mes?</text>
+<text x="366" y="250" font-size="11.5" fill="#132e3b">M4 conserva intactas las 1.515 variables bancarias/históricas y sigue aportando diversidad por ExtraTrees (ff=0,20) sin stacking.</text>
+<text x="26" y="266" font-size="11.5" fill="#5b707c">Si una variable rompe su escala (ej. Visa_Finiciomora o ctrx_quarter en 202006), el reemplazo por dpct_* preserva el ranking relativo y la tendencia sin sesgo de magnitud.</text>
+</g></svg>
+</div>
+<div class="terms" style="margin-top:10px">
+<p><b>Por qué M4 no usa stacking:</b> las 39 variables <span class="mono">stk_*</span> de M3 vienen de dos modelos estáticos de Nivel 1. Cuando hay un shock fuerte de variables o estacionalidad, el Nivel 1 puede deteriorarse y arrastrar a M3. Al no usar <span class="mono">stk_*</span>, M4 se mantiene independiente y protege al Ensemble M5.</p>
+<p><b>Cómo decide cambiar a percentiladas:</b> antes de entrenar M4 para el mes <span class="mono">T</span>, mide el PSI (en 10 deciles definidos sobre los últimos 6 meses sanos de train) de cada variable base en la foto <span class="mono">T</span>. Si <span class="mono">PSI &gt; 0,50</span>, remueve todas las columnas nominales de esa variable (cruda, lags, deltas y ratios de escala) tanto en train como en <span class="mono">T</span>, y las sustituye por sus 9 trayectorias en percentil intracorte <span class="mono">dpct_*</span>.</p>
+</div>
+</div>
+<div id="m4_panel_feats" hidden>
+<div class="note" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><span>Composición de variables de <b>M4 (ET_drift_pruned)</b></span><span class="mono">1.515 base causales · 0 cols stk_* · +9 dpct_* por cada variable con PSI &gt; 0,50</span></div>
+<div class="m3-stackbar" role="img" aria-label="Proporción de las familias de features de M4">
+<div style="width:10.0%;background:#2b5c8f" title="Base corregida: 152"></div>
+<div style="width:1.5%;background:#be740b" title="Dominio bancario: 23"></div>
+<div style="width:8.9%;background:#4a8f6d" title="Percentiles intracorte: 135"></div>
+<div style="width:64.7%;background:#6c8ea4" title="Historia 3 meses: 980"></div>
+<div style="width:14.9%;background:#8b6bb1" title="Curadas 4 meses: 225"></div>
+</div>
+<div class="m3-cards">
+<div class="m3-item"><div class="m3-item-head"><span><i class="m3-swatch" style="background:#2b5c8f"></i>1. Base corregida</span><span class="mono">152 cols</span></div><p>Foto <span class="mono">T</span> con fechas normalizadas y columnas rotas en <span class="mono">NaN</span> (o ffill solo-estado si hay ≥ 20 rotas).</p><span class="m3-tag">Se poda si PSI &gt; 0,50</span></div>
+<div class="m3-item"><div class="m3-item-head"><span><i class="m3-swatch" style="background:#be740b"></i>2. Dominio bancario</span><span class="mono">23 cols</span></div><p>Tarjetas consolidadas, utilización, actividad digital vs. física, conteo de montos y ratios bancarios.</p><span class="m3-tag">Común con M3</span></div>
+<div class="m3-item"><div class="m3-item-head"><span><i class="m3-swatch" style="background:#4a8f6d"></i>3. Percentiles intracorte</span><span class="mono">135 cols</span></div><p>Escala <span class="mono">[-100, 100]</span> con cero fijo en 45 montos (<span class="mono">pct_</span>, <span class="mono">pctlag1_</span>, <span class="mono">pctdelta1_</span>). Siempre se conservan.</p><span class="m3-tag">Inmune a escala</span></div>
+<div class="m3-item"><div class="m3-item-head"><span><i class="m3-swatch" style="background:#6c8ea4"></i>4. Historia 3 meses</span><span class="mono">980 cols</span></div><p>98 magnitudes × 10 (<span class="mono">lag1..2, delta1..2, ratiolag1, avg3, ratioavg3, max3, min3, ratiomax3</span>).</p><span class="m3-tag">Se poda si su base tiene PSI &gt; 0,50</span></div>
+<div class="m3-item"><div class="m3-item-head"><span><i class="m3-swatch" style="background:#8b6bb1"></i>5. Curadas 4 meses</span><span class="mono">225 cols</span></div><p>25 variables clave × 9 (<span class="mono">lag3, max4, min4, rango4, pos_rango4, slope4, ratio_avg4, zscore4, desvio_tend4</span>).</p><span class="m3-tag">Se poda si su base tiene PSI &gt; 0,50</span></div>
+<div class="m3-item highlight" style="border-color:#7c4dff;background:#f8f5ff"><div class="m3-item-head"><span><i class="m3-swatch" style="background:#7c4dff"></i>6. Bloque dinámico dpct_*</span><span class="mono">+9 / var</span></div><p>Para cada variable con <span class="mono">PSI &gt; 0,50</span>: <span class="mono">dpct, lag1..3, delta1..3, avg3, slope4</span> en percentil intracorte. <b>0 columnas <span class="mono">stk_*</span>.</b></p><span class="m3-tag" style="color:#6d28d9">Sin stacking Nivel 1</span></div>
+</div>
+<div id="m4_drift_actual_box" class="banner" style="margin-top:12px"></div>
+</div>
+<div id="m4_panel_hp" hidden>
+<p class="note" style="margin-top:0">Hiperparámetros de <b>M4 (ET_drift_pruned)</b>: LightGBM con <span class="mono">extra_trees=True</span> y muestreo fuerte de columnas (<span class="mono">feature_fraction=0,20</span>) para maximizar diversidad frente a M3.</p>
+<div id="tabla_hp_m4" class="scroll"></div>
+</div>
+</div>
 </div>
 <div class="grid">
 <div class="card">
@@ -573,7 +617,9 @@ $('flujo_politica').textContent=(flowPolicies[D.politica]||'La actualización de
 
 let onMarketingVisible=()=>{};
 const tabs=[...document.querySelectorAll('[role=tab]')];function activate(t){tabs.forEach(b=>{const on=b===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;$(b.dataset.panel).hidden=!on});if(t.dataset.panel==='marketing')requestAnimationFrame(()=>onMarketingVisible())}tabs.forEach((t,i)=>{t.onclick=()=>activate(t);t.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;activate(tabs[n]);tabs[n].focus()}}});
-const m3Btns=[...document.querySelectorAll('[data-m3]')];m3Btns.forEach(b=>{b.onclick=()=>{const k=b.dataset.m3;m3Btns.forEach(x=>{x.setAttribute('aria-pressed',x===b);$('m3_panel_'+x.dataset.m3).hidden=x!==b})}});
+const modBtns=[...document.querySelectorAll('[data-mod]')];modBtns.forEach(b=>{b.onclick=()=>{modBtns.forEach(x=>{x.setAttribute('aria-pressed',x===b);$('mod_panel_'+x.dataset.mod).hidden=x!==b})}});
+const m3SubBtns=[...document.querySelectorAll('[data-m3sub]')];m3SubBtns.forEach(b=>{b.onclick=()=>{m3SubBtns.forEach(x=>{x.setAttribute('aria-pressed',x===b);$('m3_panel_'+x.dataset.m3sub).hidden=x!==b})}});
+const m4SubBtns=[...document.querySelectorAll('[data-m4sub]')];m4SubBtns.forEach(b=>{b.onclick=()=>{m4SubBtns.forEach(x=>{x.setAttribute('aria-pressed',x===b);$('m4_panel_'+x.dataset.m4sub).hidden=x!==b})}});
 $('contexto').textContent=u?`Foto actual: ${u.mes} · Último mes evaluado: ${last?.mes??'pendiente'} · ${H.length} meses procesados`:'Sin meses confirmados';$('generado').textContent=D.generado;
 if(D.demo)$('demo').innerHTML='<div class="banner warning"><b>DEMOSTRACIÓN CON DATOS SINTÉTICOS.</b> Sirve para verificar el reporte; no mide la ganancia real del pipeline.</div>';
 if(D.validacion_muestra)$('demo').innerHTML='<div class="banner warning"><b>VALIDACIÓN SOBRE UNA MUESTRA REAL.</b> IDs seleccionados con módulo '+esc(D.validacion_muestra.modulo)+'. Las métricas y los tiempos no representan la cartera completa.</div>';
@@ -1388,7 +1434,7 @@ function interactiveChart(cfg) {
   render();
 }
 
-// --- Pill superior + ficha técnica dinámica de M3 vs M4 → M5 ---
+// --- Pill superior + solapas Ensemble (M5), Hiperparámetros M3 y M4 ---
 (function renderArchSpecs() {
   const ens = D.ensemble || {};
   const pM4 = Math.round((ens.peso_m2 ?? 0.4) * 100);
@@ -1398,43 +1444,57 @@ function interactiveChart(cfg) {
       ? `LightGBM · M5 = ${pM3}% M3 + ${pM4}% M4`
       : 'LightGBM · M3 stack_v2';
   }
-  const hp3 = ens.hp_m3 || {}, hp4 = ens.hp_m2 || {};
-  if ($('m2_specs_dinamicas')) {
-    $('m2_specs_dinamicas').innerHTML = [
-      `<div class="m2-spec-box teal"><h4>M3 · stack_v2 (${pM3}% de M5)</h4><ul>`
-        + `<li><b>Tipo:</b> LightGBM GBDT estándar con stacking OOT</li>`
-        + `<li><b>Matriz:</b> 1.554 cols (1.515 base + 39 <span class="mono">stk_*</span>)</li>`
-        + `<li><b>Semillas / submuestreo:</b> ${(ens.semillas_m3||[101,202,303]).length} sem · ${fmt((ens.frac_m3??0.2)*100,0)}% CONT · ${fmt(ens.ventana??12)}m</li>`
-        + `<li><b>HPs clave:</b> ${fmt(hp3.rondas)} rondas · ${fmt(hp3.num_leaves)} hojas · ff=${fmt(hp3.feature_fraction,2)} · L2=${fmt(hp3.lambda_l2,1)}</li>`
-        + `</ul></div>`,
-      `<div class="m2-spec-box purple"><h4>M4 · ET_drift_pruned (${pM4}% de M5)</h4><ul>`
-        + `<li><b>Tipo:</b> LightGBM <b>ExtraTrees</b> (cortes aleatorios, <b>SIN stk_*</b>)</li>`
-        + `<li><b>Defensa drift:</b> <span class="mono">PSI &gt; ${fmt(ens.umbral_psi??0.5,2)}</span> → saca cruda y suma 9 <span class="mono">dpct_*</span></li>`
-        + `<li><b>Semillas / submuestreo:</b> ${(ens.semillas_m2||[101,202,303]).length} sem · ${fmt((ens.frac_m2??0.2)*100,0)}% CONT · ${fmt(ens.ventana??12)}m</li>`
-        + `<li><b>HPs clave:</b> ${fmt(hp4.rondas)} rondas · ${fmt(hp4.num_leaves)} hojas · ff=${fmt(hp4.feature_fraction,2)} · L2=${fmt(hp4.lambda_l2,1)}</li>`
-        + `</ul></div>`,
-      `<div class="m2-spec-box"><h4>M5 · Ensemble oficial (M3 + M4)</h4><ul>`
-        + `<li><b>Combinación:</b> <span class="mono">${fmt(pM3/100,2)}·p_M3 + ${fmt(pM4/100,2)}·p_M4</span> (calibradas)</li>`
-        + `<li><b>Paralelismo:</b> ${ens.paralelo?'Activo (M3 + M4 en paralelo, 1 copia RAM)':'Secuencial'} · ${fmt(ens.num_hilos)} hilos</li>`
-        + `<li><b>Límite de tiempo:</b> ${ens.cortar_por_tiempo?'Corta a los 13 min':'Nunca aborta (informa si supera 15 min)'}</li>`
-        + `<li><b>Evaluación T−2:</b> reporta Ganancia y AUC desde 201910 (M5, M3, M4 + Congelado)</li>`
-        + `</ul></div>`
-    ].join('');
+  if ($('ens_prop_view')) {
+    $('ens_prop_view').innerHTML = ens.activo
+      ? `<div class="ens-prop-bar" role="img" aria-label="Proporción del Ensemble M5: ${pM3}% M3 y ${pM4}% M4">`
+        + `<div class="ens-prop-seg" style="width:${pM3}%;background:#007c78">M3 (stack_v2) · ${pM3}%</div>`
+        + `<div class="ens-prop-seg" style="width:${pM4}%;background:#7c4dff">M4 (ET_drift_pruned) · ${pM4}%</div>`
+        + `</div>`
+        + `<p style="margin:6px 0 4px"><b>Fórmula oficial de M5:</b> <span class="mono">prob_M5 = ${fmt(pM3/100,2)} × prob_M3 + ${fmt(pM4/100,2)} × prob_M4</span></p>`
+        + `<p class="note" style="margin:0">Ambos modelos se entrenan en paralelo sobre los últimos ${fmt(ens.ventana??12)} meses sanos (GAP=2) y se promedian sus probabilidades calibradas antes de aplicar el cupo causal R2. Seleccioná las solapas <b>M3</b> o <b>M4</b> arriba para ver cómo se construye cada modelo.</p>`
+      : `<p class="note">Ensemble desactivado en configuración: opera únicamente <b>M3 (100%)</b>.</p>`;
   }
-  if ($('tabla_hps_modelos')) {
-    $('tabla_hps_modelos').innerHTML = table(
-      ['Parámetro', `M3 · stack_v2 (${pM3}%)`, `M4 · ET_drift_pruned (${pM4}%)`, 'Por qué difieren'],
+  const hp3 = ens.hp_m3 || {}, hp4 = ens.hp_m2 || {};
+  if ($('tabla_hp_m3')) {
+    $('tabla_hp_m3').innerHTML = table(
+      ['Parámetro', 'Valor en M3 (stack_v2)', 'Rol'],
       [
-        ['Tipo de árbol', 'GBDT exacto (extra_trees=False)', 'ExtraTrees (extra_trees=True)', 'Splits aleatorios reducen varianza y dan señal ortogonal'],
-        ['Stacking Nivel 1 (stk_*)', 'Sí (39 cols OOT)', 'No (0 cols stk_*)', 'Evita caída si el Nivel 1 estático sufre quiebre de escala'],
-        ['Defensa ante drift (PSI)', 'Rotas → NaN + pct_* en 45 montos', `PSI > ${fmt(ens.umbral_psi??0.5,2)} → poda crudas y agrega 9 dpct_*`, 'Conserva trayectoria en percentiles sin sesgo de magnitud'],
-        ['feature_fraction', fmt(hp3.feature_fraction, 3), fmt(hp4.feature_fraction, 2), 'ff=0,20 obliga a diversificar árboles en ~1.515 cols'],
-        ['num_leaves / max_depth', `${fmt(hp3.num_leaves)} / ${fmt(hp3.max_depth)}`, `${fmt(hp4.num_leaves)} / ${fmt(hp4.max_depth)}`, 'ExtraTrees tolera árboles más ricos sin sobreajustar'],
-        ['learning_rate / rondas', `${fmt(hp3.learning_rate, 4)} / ${fmt(hp3.rondas)}`, `${fmt(hp4.learning_rate, 3)} / ${fmt(hp4.rondas)}`, 'Calibrado para entrenar rápido en paralelo (< 4 min en Mac)'],
-        ['min_data_in_leaf / L2', `${fmt(hp3.min_data_in_leaf)} / ${fmt(hp3.lambda_l2, 1)}`, `${fmt(hp4.min_data_in_leaf)} / ${fmt(hp4.lambda_l2, 1)}`, 'Regularización fuerte contra ruido mensual'],
-        ['decay / peso BAJA+2', `${fmt(hp3.decay, 3)} / ${fmt(hp3.peso_b2, 2)}×`, `${fmt(hp4.decay, 2)} / ${fmt(hp4.peso_b2, 2)}×`, 'Prioriza meses recientes y aciertos BAJA+2'],
+        ['Tipo de árbol', 'LightGBM GBDT estándar (extra_trees=False)', 'Splits exactos sobre 1.554 features (incluye 39 stk_*)'],
+        ['Semillas / submuestreo', `${(ens.semillas_m3||[101,202,303]).join(', ')} (${(ens.semillas_m3||[1,2,3]).length} sem) · ${fmt((ens.frac_m3??0.2)*100,0)}% CONT`, 'Reduce varianza; corrección Bayesiana al predecir'],
+        ['Ventana de entrenamiento', `Hasta ${fmt(ens.ventana??12)} meses sanos ≤ T−2`, 'Excluye meses rotos (> 15 variables rotas)'],
+        ['learning_rate / rondas', `${fmt(hp3.learning_rate, 4)} / ${fmt(hp3.rondas)}`, 'Ritmo de aprendizaje y cantidad de árboles'],
+        ['num_leaves / max_depth', `${fmt(hp3.num_leaves)} / ${fmt(hp3.max_depth)}`, 'Complejidad máxima de cada árbol'],
+        ['feature_fraction / bagging_fraction', `${fmt(hp3.feature_fraction, 3)} / ${fmt(hp3.bagging_fraction, 3)}`, 'Submuestreo de columnas y filas por árbol'],
+        ['min_data_in_leaf / min_gain_to_split', `${fmt(hp3.min_data_in_leaf)} / ${fmt(hp3.min_gain_to_split, 3)}`, 'Tamaño y ganancia mínimos para dividir nodos'],
+        ['lambda_l1 / lambda_l2', `${fmt(hp3.lambda_l1, 3)} / ${fmt(hp3.lambda_l2, 2)}`, 'Regularización L1/L2'],
+        ['decay / peso BAJA+2', `${fmt(hp3.decay, 4)} / ${fmt(hp3.peso_b2, 3)}×`, 'Decaimiento temporal y peso extra a BAJA+2'],
       ]
     );
+  }
+  if ($('tabla_hp_m4')) {
+    $('tabla_hp_m4').innerHTML = table(
+      ['Parámetro', 'Valor en M4 (ET_drift_pruned)', 'Rol'],
+      [
+        ['Tipo de árbol', 'LightGBM ExtraTrees (extra_trees=True)', 'Cortes aleatorios; señal heterogénea frente a M3'],
+        ['Stacking Nivel 1', 'Desactivado (0 cols stk_*)', 'Independiente del Nivel 1 estático'],
+        ['Gatillo de drift', `PSI > ${fmt(ens.umbral_psi??0.5, 2)} (10 deciles, foto T vs 6m train)`, 'Poda crudas/derivadas nominales y agrega 9 dpct_*'],
+        ['Semillas / submuestreo', `${(ens.semillas_m2||[101,202,303]).join(', ')} (${(ens.semillas_m2||[1,2,3]).length} sem) · ${fmt((ens.frac_m2??0.2)*100,0)}% CONT`, 'Promedio de 3 semillas con calibración Bayesiana'],
+        ['Ventana de entrenamiento', `Hasta ${fmt(ens.ventana??12)} meses sanos ≤ T−2`, 'Misma ventana causal GAP=2 que M3'],
+        ['learning_rate / rondas', `${fmt(hp4.learning_rate, 3)} / ${fmt(hp4.rondas)}`, 'Entrenamiento rápido en paralelo con M3'],
+        ['num_leaves / max_depth', `${fmt(hp4.num_leaves)} / ${fmt(hp4.max_depth)}`, 'ExtraTrees tolera árboles más profundos sin sobreajustar'],
+        ['feature_fraction / bagging_fraction', `${fmt(hp4.feature_fraction, 2)} / ${fmt(hp4.bagging_fraction, 2)}`, 'ff=0,20 fuerza diversidad entre árboles'],
+        ['min_data_in_leaf / lambda_l1 / lambda_l2', `${fmt(hp4.min_data_in_leaf)} / ${fmt(hp4.lambda_l1, 1)} / ${fmt(hp4.lambda_l2, 1)}`, 'Regularización contra ruido mensual'],
+        ['decay / peso BAJA+2', `${fmt(hp4.decay, 2)} / ${fmt(hp4.peso_b2, 2)}×`, 'Prioriza meses recientes y aciertos BAJA+2'],
+      ]
+    );
+  }
+  if ($('m4_drift_actual_box')) {
+    const dv = u?.drifted_vars_m2 || [];
+    $('m4_drift_actual_box').textContent = u
+      ? (dv.length
+        ? `Última foto (${u.mes}): ${dv.length} variable(s) superaron PSI > ${fmt(ens.umbral_psi??0.5,2)} y fueron reemplazadas por dpct_* en M4: ${dv.map(([v, p]) => `${v} (PSI ${fmt(p, 3)})`).join(', ')}.`
+        : `Última foto (${u.mes}): ninguna variable superó PSI > ${fmt(ens.umbral_psi??0.5,2)}; M4 utilizó las 1.515 variables bancarias/históricas sin podas.`)
+      : 'Todavía no hay mes procesado.';
   }
 })();
 
