@@ -461,8 +461,6 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 </div>
 </div>
 </div>
-<div class="card" id="bloque_ensemble"><h3>M5 (Ensemble 60% M3 + 40% M4): métricas, tiempos y defensa ante drift</h3><div id="kpis_ensemble" class="kpis drift-stats"></div><div id="nota_ensemble_drift" class="banner"></div><div id="comparacion_ensemble" class="scroll"></div><details><summary>Historial mensual de tiempos paralelos y variables protegidas en M4</summary><div id="historial_ensemble" class="scroll"></div></details><p class="note">Desde 201910 (al correr desde cero) se reportan siempre Ganancia entregada, Ganancia óptima, BAJA+2 capturadas, AUC, PR-AUC y Lift 10% al mismo cupo para M5 (Ensemble), M3, M4 y (desde 202001) Congelado 2019.</p></div>
-
 <div class="grid">
 <div class="card">
 <div class="chart-head"><h3>Evolución mensual · Ganancia (M$)</h3>
@@ -1496,68 +1494,6 @@ interactiveChart({
   dec: 4, suffix: '', zero: false,
   tipHeader: i => `${closedTech[i].es_calibracion_2019 ? 'Ref. OOT ' : 'Campaña '}${closedTech[i].mes} · AUC (y ganancia entregada)`,
 });
-
-// --- Bloque M5 (Ensemble M3 + M4): KPIs (con Ganancia + AUC), tabla de cierres e historial ---
-(function renderEnsembleBlock() {
-  const ensCfg = D.ensemble || {};
-  const tm = u?.tiempos_modelos || {};
-  const tM3 = tm.stack_v2, tM4 = tm.et_drift_pruned, tWall = tm.paralelo_wall;
-  const ahorro = (tM3 > 0 && tM4 > 0 && tWall > 0) ? Math.max(0, tM3 + tM4 - tWall) : null;
-  const driftM4 = u?.drifted_vars_m2 || [];
-  const esEns = u?.modelo_oficial && (String(u.modelo_oficial).startsWith('ensemble_') || String(u.modelo_oficial).startsWith('M5_ensemble_'));
-  const pM4 = Math.round((ensCfg.peso_m2 ?? 0.4) * 100);
-  const etiquetaOf = esEns ? `M5 (${100 - pM4}% M3 + ${pM4}% M4)` : (u?.modelo_oficial || 'M3 (stack_v2)');
-  const closedEns = closedTech.filter(h => h.realizado?.stack_v2 || h.realizado?.et_drift_pruned);
-  const lastEns = closedEns.at(-1);
-  const ganEnsTxt = lastEns
-    ? `${fmt(lastEns.realizado.oficial?.gan_entregada_M, 2)}M`
-    : 'Pendiente T+2';
-  const ganEnsSub = lastEns && lastEns.realizado.stack_v2
-    ? `Último cierre ${lastEns.mes}: ${(lastEns.realizado.oficial.gan_entregada_M - lastEns.realizado.stack_v2.gan_entregada_M >= 0 ? '+' : '')}${fmt(lastEns.realizado.oficial.gan_entregada_M - lastEns.realizado.stack_v2.gan_entregada_M, 2)}M vs M3 · M4 solo ${fmt(lastEns.realizado.et_drift_pruned?.gan_entregada_M, 2)}M`
-    : 'Ganancia M5 vs M3 y M4';
-  const aucEnsTxt = lastEns ? fmt(lastEns.realizado.oficial?.auc, 4) : 'Pendiente T+2';
-  const aucEnsSub = lastEns
-    ? `AUC ${lastEns.mes}: M3 ${fmt(lastEns.realizado.stack_v2?.auc, 4)} · M4 ${fmt(lastEns.realizado.et_drift_pruned?.auc, 4)}${lastEns.realizado.congelado_2019 ? ' · Cong ' + fmt(lastEns.realizado.congelado_2019.auc, 4) : ''}`
-    : 'AUC M5 vs M3 y M4';
-  const kpisEns = [
-    [etiquetaOf, 'Modelo oficial activo (M5)', tWall > 0 ? `Paralelo ${fmt(tWall, 1)} s${ahorro != null ? ` (ahorro ${fmt(ahorro, 1)} s)` : ''}` : (tM3 > 0 ? `Entrenamiento ${fmt(tM3, 1)} s` : 'Sin tiempo registrado')],
-    [ganEnsTxt, 'Ganancia M5 (último cierre)', ganEnsSub],
-    [aucEnsTxt, 'AUC M5 (último cierre)', aucEnsSub],
-    [fmt(driftM4.length), `Variables protegidas en M4 (PSI > ${fmt(ensCfg.umbral_psi ?? 0.5, 2)})`, u?.solape?.et_drift_pruned != null ? `Solape cupo M5 vs M4: ${fmt(100 * u.solape.et_drift_pruned, 1)}%` : (u ? `Foto ${u.mes}` : 'Sin foto')],
-  ];
-  $('kpis_ensemble').innerHTML = kpisEns.map(([v, l, s]) => `<div class="kpi"><div class="label">${esc(l)}</div><div class="value" style="font-size:clamp(15px,1.5vw,21px)">${esc(v)}</div><small>${esc(s)}</small></div>`).join('');
-  const txtDrift = driftM4.length
-    ? `Mes ${u.mes}: ${driftM4.length} variable(s) superaron PSI > ${fmt(ensCfg.umbral_psi ?? 0.5, 2)} en M4 y fueron reemplazadas por trayectoria percentil (dpct_* + lag1..3 + delta1..3 + avg3 + slope4): ${driftM4.map(([v, p]) => `${v} (PSI ${fmt(p, 3)})`).join(', ')}.`
-    : (u ? `Mes ${u.mes}: ninguna variable superó PSI > ${fmt(ensCfg.umbral_psi ?? 0.5, 2)} en M4 (no hizo falta podar crudas).` : 'Todavía no hay mes procesado.');
-  const txtTiempos = (tM3 > 0 && tM4 > 0) ? ` Tiempos de entrenamiento: M3 = ${fmt(tM3, 1)} s · M4 = ${fmt(tM4, 1)} s · Pared paralelo = ${fmt(tWall, 1)} s (vs ${fmt(tM3 + tM4, 1)} s secuencial).` : '';
-  $('nota_ensemble_drift').textContent = txtDrift + txtTiempos;
-  $('comparacion_ensemble').innerHTML = closedEns.length
-    ? table(
-        ['Mes cerrado', 'Cupo', 'M5 Ensemble M$ (Ópt)', 'M3 solo M$ (Ópt)', 'Δ M5 vs M3', 'M4 solo M$ (Ópt)', 'Congelado M$', 'AUC M5', 'AUC M3', 'AUC M4', 'AUC Cong'],
-        closedEns.map(h => {
-          const rOf = h.realizado.oficial, rM3 = h.realizado.stack_v2, rM4 = h.realizado.et_drift_pruned, rCg = h.realizado.congelado_2019;
-          const delta = (rOf && rM3) ? (rOf.gan_entregada_M - rM3.gan_entregada_M) : null;
-          const gPair = r => r ? `${fmt(r.gan_entregada_M, 2)} (${fmt(r.gan_opt_M, 2)})` : '—';
-          return [
-            h.es_calibracion_2019 ? `${h.mes} (OOT 2019)` : h.mes, fmt(h.n_envios), gPair(rOf), gPair(rM3),
-            delta == null ? '—' : (delta >= 0 ? '+' : '') + fmt(delta, 2) + 'M',
-            gPair(rM4), fmt(rCg?.gan_entregada_M, 2),
-            fmt(rOf?.auc, 4), fmt(rM3?.auc, 4), fmt(rM4?.auc, 4), fmt(rCg?.auc, 4),
-          ];
-        })
-      )
-    : '<div class="empty">La comparativa cerrada T−2 (M5 Ensemble vs M3 solo vs M4 solo vs Congelado) aparecerá automáticamente al cerrar meses procesados con M5 (desde 201910 al inicializar desde cero).</div>';
-  $('historial_ensemble').innerHTML = table(
-    ['Mes', 'Modelo oficial', 'M3 (s)', 'M4 (s)', 'Pared (s)', 'Ahorro (s)', 'Vars PSI>umbral → dpct_* en M4'],
-    H.map(h => {
-      const t = h.tiempos_modelos || {};
-      const ah = (t.stack_v2 > 0 && t.et_drift_pruned > 0 && t.paralelo_wall > 0) ? Math.max(0, t.stack_v2 + t.et_drift_pruned - t.paralelo_wall) : null;
-      const dv = h.drifted_vars_m2 || [];
-      return [h.mes, h.modelo_oficial || 'stack_v2', fmt(t.stack_v2, 1), fmt(t.et_drift_pruned, 1), fmt(t.paralelo_wall, 1),
-        ah == null ? '—' : fmt(ah, 1), dv.length ? dv.map(([v, p]) => `${v} (${fmt(p, 2)})`).join(', ') : '0'];
-    })
-  );
-})();
 
 // --- Curvas interactivas por mes evaluado (desde 201910): Ganancia + ROC (AUC) + Tarjetas resumen ---
 $('mes_curva').innerHTML = closedTech.map(h => `<option value="${h.mes}">${h.mes}${h.es_calibracion_2019 ? ' (OOT 2019)' : ''}</option>`).join('');
