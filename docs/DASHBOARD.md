@@ -1,39 +1,38 @@
-# Ejemplo del dashboard rehecho
-
-El reporte se reorganizó por público para que cada persona encuentre lo que necesita:
+# Dashboard de seguimiento
 
 | Solapa | Qué muestra |
 | --- | --- |
-| **Negocio** | Cartera y contactos del mes, resultados de campañas evaluables, ganancia y distribución por segmentos. |
-| **Marketing** | Segmentos de negocio, fichas por contacto, motivos de selección y evolución del score oficial de M3. |
-| **Alertas** | Qué pasó, qué efecto tuvo, qué hizo automáticamente el pipeline y qué debe revisar el operador. Los ejemplos están separados de los incidentes reales. |
-| **Detalle técnico** | Explicación del pipeline con un diagrama de seis pasos y decisiones ante fallas. Evolución y comparación del recalibrado y el congelado al mismo cupo, curvas de ganancia, métricas, drift y tiempos. |
+| **Resultados** | Cartera y contactos del mes, bajas capturadas y ganancia de campañas evaluadas. |
+| **Marketing** | Prioridad de contacto, perfiles bancarios, mapa y fichas con evolución del score. |
+| **Alertas** | Incidentes de la corrida: qué pasó, qué hizo el sistema y qué revisar. |
+| **Detalle técnico** | AUC, precisión y lift al cupo, AP, captura de bajas, curvas, drift y tiempos. Enlace a la presentación para la arquitectura. |
 
-## Cómo se explica la selección en Marketing
+Los modelos se identifican como M3, M4, M5 y Congelado 2019. La comparación usa los registros de cada mes y el mismo cupo. El score oficial y las explicaciones de Marketing respetan el modelo registrado; las corridas históricas de M3 no se presentan como M5.
 
-La campaña toma los scores oficiales de M3 más altos hasta completar el cupo. La ficha de cada contacto muestra hasta dos señales directas que elevaron su score y la evolución mensual del mismo cliente. Se puede buscar por orden de riesgo.
+En Marketing, TreeSHAP resume los aportes bancarios positivos; SVD y K-Means forman perfiles y UMAP los visualiza. En las corridas actuales, los aportes combinan M3 y M4 según los pesos de M5. Se excluyen las señales `stk_*` del agrupamiento para facilitar la interpretación bancaria. Las fichas permiten explorar el score y sus señales, sin atribuir causalidad al abandono.
 
-Para cada árbol, se sigue el camino del cliente y se atribuye a la variable de cada división la diferencia entre el valor del nodo hijo y el del nodo padre. El pipeline suma los cambios de las variables derivadas que reconoce bajo su variable original, promedia los aportes de las semillas y muestra los dos mayores aportes netos positivos. Los aportes se expresan en la escala interna de LightGBM. Las señales de stacking y las variables compuestas quedan fuera de esta explicación directa.
+## Ejemplo compartible
 
-El percentil ubica el valor observado del mes en la cartera con dato. La comparación de segmentos distingue el cambio del cliente respecto de su historial de la comparación con la cartera fuera del cupo. Estas señales explican el riesgo estimado por M3. La respuesta a un estímulo se evalúa por separado.
+Abrir `dashboard.html` o publicarlo en GitHub Pages junto con esta carpeta. Es un HTML autónomo: permite recorrer las cuatro solapas sin instalar Python ni ejecutar el pipeline.
 
-## Captura de la solapa Negocio
+La vista conserva las métricas agregadas del ensayo guardado (foto 202009; evaluaciones hasta 202007). El mapa, los identificadores, las fichas, los scores y las señales individuales de Marketing son simulados. No se publica el CSV de campaña ni registros individuales reales. Los tiempos pertenecen al ensayo guardado, no a un nuevo benchmark.
 
-Esta captura proviene de la corrida real con cartera completa hasta **septiembre de 2020**, no de la demo sintética. Muestra **157.519 clientes y 3.554 contactos recomendados** para septiembre. Los resultados de bajas y ganancia llegan hasta **julio de 2020**, porque se necesitan las dos fotos siguientes para evaluarlos.
+Para regenerarlo desde un reporte local:
 
-![Dashboard de Negocio con resultados reales y comparación de modelos](imagenes/dashboard-negocio.png)
+```sh
+python scripts/generar_dashboard_compartible.py /ruta/al/reporte_produccion.html docs/dashboard.html
+```
 
-La captura solo contiene agregados, sin datos individuales de clientes. Es un ejemplo estático; en el HTML local funcionan las cuatro solapas, los selectores y el detalle de alertas.
+El script comprueba que no queden identificadores originales ni rutas locales. La vista operativa del pipeline permanece sin cambios.
 
-## Abrir el reporte interactivo
+## Reporte operativo local
 
-En la carpeta local entregada:
+El reporte real se genera en `output/reporte_produccion.html`. Conservar `tiempos.js` y el CSV de campaña junto al HTML. Clonar el repositorio no descarga los datos ni los modelos de una corrida.
 
-- `benchmark_completo/output/reporte_produccion.html`: reporte hasta junio y entorno preparado para recibir julio en clase.
-- `benchmark_completo_clase/output/reporte_produccion.html`: resultado de la prueba independiente hasta septiembre, del que sale esta captura.
+Para regenerar el HTML con el estado guardado, sin reentrenar:
 
-Conservar `tiempos.js` junto al HTML. Los reportes se generan localmente; clonar el repositorio no descarga los datos, modelos ni las salidas de la corrida.
+```sh
+python scripts/actualizar_reportes.py /ruta/al/entorno
+```
 
-La pantalla para cargar un CSV y seguir los pasos en vivo ya está implementada. Ver [guía de uso y prueba completa](PROPUESTA_INTERFAZ.md).
-
-El diagrama aparece al comienzo de Detalle técnico. Explica validación, corrección de calidad, evaluación de T−2, modelos, selección de contactos y publicación. En pantallas pequeñas se adapta a una secuencia de tarjetas con el mismo contenido. Es una guía del funcionamiento. La interfaz de operación muestra además las etapas reales mientras se procesa cada CSV.
+La interfaz para cargar CSV y seguir la ejecución se explica en [la guía de uso](PROPUESTA_INTERFAZ.md). El catálogo de controles programados está en la presentación, en **Fallas y monitoreo → Ver controles programados**; los incidentes de cada corrida permanecen en **Alertas**.
