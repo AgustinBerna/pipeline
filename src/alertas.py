@@ -21,7 +21,7 @@ def catalogo_alertas():
     add('nulos', 'Datos', 'Una variable llegó casi vacía', 'Ejemplo: 99% de los saldos están vacíos; antes era 10%.', efecto, corregir, pedir, f'Al menos {cfg.Q_UMBRAL_ROTA:.0%} nulos y menos de 50% en referencia.', 'critica')
     add('salto_nulos', 'Datos', 'Faltan muchos más valores que el mes anterior', 'Ejemplo: datos vacíos pasan de 5% a 70% en un mes.', efecto, corregir, pedir, f'Aumento mayor a {cfg.Q_SALTO_NULOS_PREV*100:g} puntos porcentuales.', 'critica')
     add('ceros', 'Datos', 'Una variable llegó casi toda en cero', 'Ejemplo: los consumos figuran en cero para casi todos los clientes.', efecto, corregir, pedir, f'Al menos {cfg.Q_UMBRAL_ROTA:.0%} ceros y menos de 50% en referencia.', 'critica')
-    add('constante', 'Datos', 'Todos los clientes tienen el mismo valor', 'Ejemplo: todos tienen exactamente el mismo saldo, aunque antes variaba.', efecto, corregir, pedir, 'Desvío cero en una variable que variaba en referencia.', 'critica')
+    add('constante', 'Datos', 'Variables sin variación entre clientes', 'Ejemplo: una variable tiene el mismo valor para todos los clientes con datos, aunque antes variaba.', efecto, corregir, pedir, 'Desvío cero en una variable que variaba en referencia.', 'critica')
     add('aumento_nulos', 'Datos', 'Aumentaron los datos vacíos', 'Ejemplo: valores vacíos pasan de 10% a 45% respecto de la referencia.', 'Puede haber menor calidad de información; este aviso solo no detiene la campaña.', 'Mantiene los valores recibidos. Si se activa otro control de rotura, aplica su corrección.', pedir, f'Aumento mayor a {cfg.Q_DELTA_NULOS*100:g} puntos porcentuales frente a referencia.')
     add('aumento_ceros', 'Datos', 'Aumentaron los valores en cero', 'Ejemplo: cuentas con saldo cero pasan de 10% a 45%.', 'Puede ser un cambio real o un problema de extracción; hace falta revisar el origen.', 'Mantiene los valores si no cumplen una regla de rotura.', pedir, f'Aumento mayor a {cfg.Q_DELTA_CEROS*100:g} puntos porcentuales frente a referencia.')
     add('padron', 'Datos', 'Cambió mucho la cantidad de clientes', 'Ejemplo: la cartera pasa de 100.000 a 140.000 clientes.', 'El tamaño de campaña puede cambiar. El aviso de volumen no demuestra que falten clientes.', 'Registra el cambio; otro control verifica por separado los clientes ausentes.', 'Confirmar altas, cambios de alcance y completitud de la extracción.', f'Variación mayor a {cfg.Q_DELTA_FILAS:.0%} frente al mes anterior; 50% frente a referencia si no hay mes anterior.')
@@ -37,7 +37,7 @@ def catalogo_alertas():
         add(id, 'Cambios en los datos', titulo, ejemplo, 'Hay una señal de cambio, pero no prueba que haya bajado la calidad del modelo.', 'Registra la alerta. La decisión de actualizar depende de la política configurada y de los datos disponibles.', 'Mirar las variables afectadas y, cuando estén las bajas, comparar las métricas del mes.', regla)
     add('auc', 'Calidad del modelo', 'Bajó la capacidad de ordenar el riesgo', 'Ejemplo: AUC de una campaña evaluada baja de 0,90 a 0,87.', 'El último resultado evaluable es peor que la referencia de 2019; no describe todavía la campaña nueva.', 'En modo auto, puede decidir recalibrar si hay datos sanos nuevos y no tomó antes otra decisión.', 'Comparar AUC y ganancia en varios meses; revisar la calidad de los datos.', f'Caída de AUC mayor a {cfg.CAIDA_AUC_RECALIBRAR}. No es una alerta independiente en todos los modos.', alcance='Condicional: política auto')
 
-    for id, nombre in [('m3', 'M3, el modelo que decide el score final'), ('auxiliares', 'los dos modelos auxiliares')]:
+    for id, nombre in [('m3', 'M3'), ('auxiliares', 'los dos modelos auxiliares')]:
         for causa in ['tiempo', 'error']:
             add(id+'_'+causa, 'Entrenamiento', ('Se agotó el tiempo para actualizar ' if causa=='tiempo' else 'Falló la actualización de ')+('M3' if id=='m3' else 'los auxiliares'),
                 ('Ejemplo: se alcanzó el tiempo reservado al entrenamiento de ' if causa=='tiempo' else 'Ejemplo: ocurrió un error al entrenar ')+nombre+'.',
@@ -139,6 +139,8 @@ def preparar_alertas(historial, eventos, demo=False):
             variables = [a['variable'] for a in items if a.get('variable') not in ('-', None)]
             evidencia = '\n'.join(f"{a.get('variable', '—')}: {a.get('detalle', '')}; {a.get('accion', '')}" for a in items)
             texto = f"Se detectó este problema en {len(variables)} variable(s): {', '.join(variables[:3])}{'…' if len(variables)>3 else ''}." if variables else 'El control de calidad registró este cambio en el mes.'
+            if id == 'constante':
+                texto = f"No se detectó variación entre los valores informados de {len(variables)} variables que antes variaban: {', '.join(variables)}."
             if any(a.get('importante') for a in items):
                 texto += ' Afecta al menos una variable del grupo más importante del modelo.'
             nuevo(id, mes, evidencia, nivel=nivel, que_paso=texto,

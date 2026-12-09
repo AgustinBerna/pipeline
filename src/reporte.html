@@ -275,11 +275,7 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 <div class="card"><details id="detalle_cupo"><summary>Cómo se eligió el cupo de la campaña actual</summary><div id="detalle_corte"></div><div id="cortes_historicos" class="scroll"></div><p class="note">El porcentaje se fija con campañas anteriores ya evaluables, antes de conocer las bajas del mes actual. La curva óptima retrospectiva no es un cupo disponible de antemano.</p></details>
 <details><summary>Qué variables y señales pesan en el M3 inicial</summary><div id="importancias" class="scroll"></div><p class="note">Importancia por ganancia de los árboles del M3 inicial, agrupando derivadas por variable de origen cuando corresponde. Incluye señales del stack. Los controles toman la parte aplicable a variables base; no es una explicación causal ni la importancia del stack actualizado.</p></details>
 </div>
-<div class="card"><h3>Historial de ejecución</h3><div id="operacion" class="scroll"></div><p class="note">El tiempo incluye CSV, reportes y publicación cuando existe una recepción final. Con el comando recibir se mide desde el inicio de copia; con procesar, desde el inicio del comando. Límite: 900 s.</p></div><div class="card"><h3>Controles registrados y evidencia pendiente</h3><div id="auditoria"></div><p class="note">Target de entrenamiento: BAJA+1 y BAJA+2, con peso 1,3952× para BAJA+2. Evaluación: solo BAJA+2. Comparaciones de target y de IPC: pendientes de evidencia.</p></div><div class="card" id="controles_programados">
-<div class="section-head"><h3 style="margin:0">Controles programados</h3><span id="contador_controles" class="pill"></span></div>
-<p class="note">Abrí cada grupo para ver qué se controla, cuándo se activa y qué hace el pipeline.</p>
-<div id="lista_controles"></div>
-</div></section>
+<div class="card"><h3>Historial de ejecución</h3><div id="operacion" class="scroll"></div><p class="note">El tiempo incluye CSV, reportes y publicación cuando existe una recepción final. Con el comando recibir se mide desde el inicio de copia; con procesar, desde el inicio del comando. Límite: 900 s.</p></div><div class="card"><h3>Controles registrados y evidencia pendiente</h3><div id="auditoria"></div><p class="note">Target de entrenamiento: BAJA+1 y BAJA+2, con peso 1,3952× para BAJA+2. Evaluación: solo BAJA+2. Comparaciones de target y de IPC: pendientes de evidencia.</p></div></section>
 <footer>Reporte local · Uso interno · <span id="generado"></span></footer></div>
 <script src="tiempos.js"></script><script>
 /*__DATA__*/
@@ -292,11 +288,11 @@ const closedTech=[...cal2019,...closed].sort((a,b)=>a.mes-b.mes);
 const lastTech=closedTech.at(-1);
 const hasM3Solo=closedTech.some(h=>h.realizado?.stack_v2),hasET=closedTech.some(h=>h.realizado?.et_drift_pruned);
 const plotModels=['oficial',...(hasM3Solo?['stack_v2']:[]),...(hasET?['et_drift_pruned']:[]),'congelado_2019'];
-const names={oficial:'Oficial',stack_v2:'M3 (stack_v2)',et_drift_pruned:'M4 (ET_drift_pruned)',congelado_2019:'Congelado 2019'};
+const names={oficial:'Oficial',stack_v2:'M3',et_drift_pruned:'M4',congelado_2019:'Congelado 2019'};
 function officialName(h) {
  const raw=h?.modelo_oficial;
  const match=raw?.match(/^M5_ensemble_m3_(\d+)_m4_(\d+)$/);
- return match?`M5 (${match[1]}% M3 + ${match[2]}% M4)`:raw==='stack_v2'?'M3':raw||'Oficial (modelo sin registro)';
+ return match?'M5':raw==='stack_v2'?'M3':raw||'Oficial';
 }
 function modelName(m,h) {return m==='oficial'?officialName(h):names[m];}
 const colors={oficial:'#007c78',stack_v2:'#2b5c8f',et_drift_pruned:'#7c4dff',congelado_2019:'#be740b'};
@@ -1123,7 +1119,7 @@ function renderCurvasMes() {
     xFormatter: v => fmt(v * 100, 1) + '%',
     series: msGan.map(m => ({
       key: m,
-      name: `${modelName(m,h)} (${fmt(h.realizado[m].gan_entregada_M, 1)}M)`,
+      name: modelName(m,h),
       c: colors[m],
       y: h.realizado[m].curva_M,
     })),
@@ -1142,7 +1138,7 @@ function renderCurvasMes() {
       xFormatter: v => fmt(v * 100, v < 0.05 ? 1 : 0) + '%',
       series: msRoc.map(m => ({
         key: m,
-        name: `${modelName(m,h)} (AUC ${fmt(h.realizado[m].auc, 4)})`,
+        name: modelName(m,h),
         c: colors[m],
         y: h.realizado[m].curva_roc,
       })),
@@ -1186,14 +1182,9 @@ interactiveChart({
 });
 const severity={critica:'Crítica',atencion:'Atención',info:'Información'};
 const programmedControls=(D.catalogo_alertas||[]).filter(a=>a.alcance?.startsWith('Implementado')||a.alcance?.startsWith('Condicional'));
-$('contador_controles').textContent=`${programmedControls.length} controles y respuestas`;
 const controlGroups=[...new Set(programmedControls.map(a=>a.grupo))];
 const controlById=new Map((D.catalogo_alertas||[]).map(a=>[a.id,a]));
 const alertGroup=a=>controlById.get(a.id)?.grupo||a.grupo||'Ejecución';
-$('lista_controles').innerHTML=controlGroups.map(grupo=>{
-  const rows=programmedControls.filter(a=>a.grupo===grupo);
-  return `<details class="technical-control-group"><summary>${esc(grupo)} · ${rows.length} ${rows.length===1?'control':'controles'}</summary><div class="scroll">${table(['Control','Condición / regla','Respuesta del pipeline'],rows.map(a=>[a.titulo,a.regla+(a.alcance?.startsWith('Condicional:')?' Solo con '+a.alcance.slice('Condicional:'.length).trim()+'.':''),a.automatico]))}</div></details>`;
-}).join('');
 const events=[...(D.alertas||[])];
 for(const h of H){const t=window.TIEMPOS?.[h.mes];if(t&&t.dentro_del_limite===false){const ref=(D.catalogo_alertas||[]).find(a=>a.id==='tiempo_total');events.push({...ref,mes:h.mes,que_paso:`La ejecución completa tardó ${fmt(t.tiempo_s,1)} segundos, medidos desde ${t.origen}. El límite es ${fmt(D.limite)} segundos.`,evidencia:JSON.stringify(t,null,2)})}}
 events.sort((a,b)=>String(b.mes).localeCompare(String(a.mes)));

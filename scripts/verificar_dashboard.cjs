@@ -18,7 +18,8 @@ function check(ok,message){if(!ok)throw Error(message);}
   }
   check(await page.locator('#guia_pipeline a').getAttribute('href')==='https://agustinberna.github.io/pipeline/#mapa','Falta enlace a la presentación');
   check(await page.locator('#diseno_m3').count()===0,'Se duplicó la arquitectura');
-  check(await page.locator('#tecnico > :last-child').getAttribute('id')==='controles_programados','Los controles deben estar al final');
+  check(await page.locator('#controles_programados').count()===0,'El catálogo debe estar en la presentación');
+  check(!/[()]/.test(await page.locator('#leg_auc').innerText()),'Las etiquetas deben ser breves');
   const options=await page.locator('#mes_curva option').allTextContents();
   for(let i=0;i<options.length;i++){
    await page.locator('#mes_curva').selectOption({index:i});
