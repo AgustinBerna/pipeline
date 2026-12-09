@@ -151,8 +151,16 @@ def features_dominio_mes(df_mes: pd.DataFrame, spec: dict) -> pd.DataFrame:
     return pd.DataFrame(out, index=idx, dtype="float32")
 
 
-def features_curadas_4m(fuente: dict[int, pd.DataFrame], spec: dict, mes: int) -> pd.DataFrame:
-    """Features historicas curadas de 4 meses (mes..mes-3) sobre TOP_VARS_CURADAS_4M."""
+def features_curadas_4m(
+    fuente: dict[int, pd.DataFrame],
+    spec: dict,
+    mes: int,
+    cols_ffill: set[str] | frozenset[str] = frozenset(),
+) -> pd.DataFrame:
+    """Features historicas curadas de 4 meses (mes..mes-3) sobre TOP_VARS_CURADAS_4M.
+    Si una variable esta en `cols_ffill` (contingencia solo-estado), usa los valores
+    reales observados (`fuente[mes]` en NaN) para min4/max4/rango4 y deja en NaN las
+    variaciones/posiciones dependientes del valor actual rellenado."""
     cur = fuente[mes]
     idx = cur.index
     cols = [c for c in cfg.TOP_VARS_CURADAS_4M if c in cur.columns]
@@ -174,60 +182,96 @@ def features_curadas_4m(fuente: dict[int, pd.DataFrame], spec: dict, mes: int) -
         max4 = np.nanmax(st, axis=0).astype("float32")
         min4 = np.nanmin(st, axis=0).astype("float32")
 
+    nan_col = np.full(len(idx), np.nan, dtype="float32")
     out = {}
     for i, col in enumerate(cols):
         c0, c1, c2, c3 = a0[:, i], a1[:, i], a2[:, i], a3[:, i]
         r4 = (max4[:, i] - min4[:, i]).astype("float32")
-        sl4 = pendiente_4m(c0, c1, c2, c3)
         out[f"cur_{col}_lag3"] = c3
         out[f"cur_{col}_max4"] = max4[:, i]
         out[f"cur_{col}_min4"] = min4[:, i]
         out[f"cur_{col}_rango4"] = r4
-        out[f"cur_{col}_pos_rango4"] = div_segura(c0 - min4[:, i], r4)
-        out[f"cur_{col}_slope4"] = sl4
-        out[f"cur_{col}_ratio_avg4"] = div_segura(c0, avg4[:, i])
-        out[f"cur_{col}_zscore4"] = div_segura(c0 - avg4[:, i], std4[:, i])
-        out[f"cur_{col}_desvio_tend4"] = (c0 - (avg4[:, i] + 1.5 * sl4)).astype("float32")
+        if col in cols_ffill:
+            out[f"cur_{col}_pos_rango4"] = nan_col.copy()
+            out[f"cur_{col}_slope4"] = nan_col.copy()
+            out[f"cur_{col}_ratio_avg4"] = nan_col.copy()
+            out[f"cur_{col}_zscore4"] = nan_col.copy()
+            out[f"cur_{col}_desvio_tend4"] = nan_col.copy()
+        else:
+            sl4 = pendiente_4m(c0, c1, c2, c3)
+            out[f"cur_{col}_pos_rango4"] = div_segura(c0 - min4[:, i], r4)
+            out[f"cur_{col}_slope4"] = sl4
+            out[f"cur_{col}_ratio_avg4"] = div_segura(c0, avg4[:, i])
+            out[f"cur_{col}_zscore4"] = div_segura(c0 - avg4[:, i], std4[:, i])
+            out[f"cur_{col}_desvio_tend4"] = (c0 - (avg4[:, i] + 1.5 * sl4)).astype("float32")
 
     return pd.DataFrame(out, index=idx, dtype="float32")
 
 
-def construir_features_mes(fuente: dict[int, pd.DataFrame], spec: dict, mes: int, cache_pct: dict | None = None) -> pd.DataFrame:
-    """Construye la matriz completa de features (sin stacking) para un mes `mes`."""
-    cur = fuente[mes]
-    idx = cur.index
+def construir_features_mes(
+    fuente: dict[int, pd.DataFrame],
+    spec: dict,
+    mes: int,
+    cache_pct: dict | None = None,
+    df_estado: pd.DataFrame | None = None,
+    cols_ffill: set[str] | frozenset[str] = frozenset(),
+) -> pd.DataFrame:
+    """Construye la matriz completa de features (sin stacking) para un mes `mes`.
+    Si se pasan `df_estado` y `cols_ffill` (contingencia forward fill solo de estado para
+    meses con >= FFILL_SOLO_ESTADO_MIN_ROTAS):
+      - Recupera NIVELES (base, dominio del mes y percentiles `pct_*`) desde `df_estado`.
+      - Conserva lags/agregados sobre valores observados (`fuente`) y deja en NaN todas las
+        variaciones afectadas (`delta1/2`, `ratiolag1`, `ratioavg3`, `ratiomax3`, `pctdelta1_*`,
+        y tendencias/posiciones curadas 4m) para no fabricar cambios falsos."""
+    cur_real = fuente[mes]
+    cur_est = df_estado if df_estado is not None else cur_real
+    ff_set = frozenset(cols_ffill) if cols_ffill else frozenset()
+    idx = cur_real.index
     mag = spec["mag"]
 
-    # 1) Base
-    X_base = cur.reindex(columns=spec["base"]).astype("float32")
+    # 1) Base (niveles: usa df_estado si hay contingencia solo-estado)
+    X_base = cur_est.reindex(columns=spec["base"]).astype("float32")
 
-    # 2) Historia 3 meses (estrategia B/C)
+    # 2) Historia 3 meses (usa valores reales observados; variaciones de cols_ffill quedan NaN)
     f1, f2 = fuente.get(mes_menos(mes, 1)), fuente.get(mes_menos(mes, 2))
-    c0 = X_base[mag].to_numpy("float32")
-    l1 = np.full_like(c0, np.nan) if f1 is None else f1.reindex(idx).reindex(columns=mag).to_numpy("float32")
-    l2 = np.full_like(c0, np.nan) if f2 is None else f2.reindex(idx).reindex(columns=mag).to_numpy("float32")
+    c0_real = cur_real.reindex(columns=mag).to_numpy("float32")
+    l1 = np.full_like(c0_real, np.nan) if f1 is None else f1.reindex(idx).reindex(columns=mag).to_numpy("float32")
+    l2 = np.full_like(c0_real, np.nan) if f2 is None else f2.reindex(idx).reindex(columns=mag).to_numpy("float32")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
-        v = np.stack([c0, l1, l2], axis=0)
+        v = np.stack([c0_real, l1, l2], axis=0)
         avg3 = np.nanmean(v, axis=0).astype("float32")
         max3 = np.nanmax(v, axis=0).astype("float32")
         min3 = np.nanmin(v, axis=0).astype("float32")
 
+    nan_col = np.full(len(idx), np.nan, dtype="float32")
     h3 = {}
     for i, col in enumerate(mag):
         h3[f"{col}_lag1"] = l1[:, i]
         h3[f"{col}_lag2"] = l2[:, i]
-        h3[f"{col}_delta1"] = c0[:, i] - l1[:, i]
-        h3[f"{col}_delta2"] = c0[:, i] - l2[:, i]
-        h3[f"{col}_ratiolag1"] = div_segura(c0[:, i], l1[:, i])
         h3[f"{col}_avg3"] = avg3[:, i]
-        h3[f"{col}_ratioavg3"] = div_segura(c0[:, i], avg3[:, i])
         h3[f"{col}_max3"] = max3[:, i]
         h3[f"{col}_min3"] = min3[:, i]
-        h3[f"{col}_ratiomax3"] = div_segura(c0[:, i], max3[:, i])
-    X_h3 = pd.DataFrame(h3, index=idx, dtype="float32")
+        if col in ff_set:
+            h3[f"{col}_delta1"] = nan_col.copy()
+            h3[f"{col}_delta2"] = nan_col.copy()
+            h3[f"{col}_ratiolag1"] = nan_col.copy()
+            h3[f"{col}_ratioavg3"] = nan_col.copy()
+            h3[f"{col}_ratiomax3"] = nan_col.copy()
+        else:
+            h3[f"{col}_delta1"] = c0_real[:, i] - l1[:, i]
+            h3[f"{col}_delta2"] = c0_real[:, i] - l2[:, i]
+            h3[f"{col}_ratiolag1"] = div_segura(c0_real[:, i], l1[:, i])
+            h3[f"{col}_ratioavg3"] = div_segura(c0_real[:, i], avg3[:, i])
+            h3[f"{col}_ratiomax3"] = div_segura(c0_real[:, i], max3[:, i])
+    # Mantener orden exacto de columnas del esquema original
+    h3_ord = {}
+    for col in mag:
+        for suf in ("lag1", "lag2", "delta1", "delta2", "ratiolag1", "avg3", "ratioavg3", "max3", "min3", "ratiomax3"):
+            h3_ord[f"{col}_{suf}"] = h3[f"{col}_{suf}"]
+    X_h3 = pd.DataFrame(h3_ord, index=idx, dtype="float32")
 
-    # 3) Percentiles intracorte del mes (inmune a inflacion)
+    # 3) Percentiles intracorte del mes (niveles pct_* desde df_estado; pctdelta1_* en NaN si col in ff_set)
     def _pct(m_):
         if cache_pct is not None and m_ in cache_pct:
             return cache_pct[m_]
@@ -236,17 +280,22 @@ def construir_features_mes(fuente: dict[int, pd.DataFrame], spec: dict, mes: int
             cache_pct[m_] = p_
         return p_
 
-    p0 = _pct(mes)
+    p0 = percentiles_mes(cur_est, spec["montos"]) if df_estado is not None else _pct(mes)
     m1 = mes_menos(mes, 1)
     if m1 in fuente:
         p1 = _pct(m1).reindex(idx)
     else:
         p1 = pd.DataFrame(np.nan, index=idx, columns=p0.columns, dtype="float32")
-    X_pct = pd.concat([p0.add_prefix("pct_"), (p0 - p1.values).add_prefix("pctdelta1_"), p1.add_prefix("pctlag1_")], axis=1).astype("float32")
+    pdelta1 = (p0 - p1.values)
+    if ff_set:
+        for col in pdelta1.columns:
+            if col in ff_set:
+                pdelta1[col] = np.nan
+    X_pct = pd.concat([p0.add_prefix("pct_"), pdelta1.add_prefix("pctdelta1_"), p1.add_prefix("pctlag1_")], axis=1).astype("float32")
 
-    # 4) Dominio bancario + 5) Curadas 4 meses
+    # 4) Dominio bancario (sobre niveles X_base) + 5) Curadas 4 meses
     X_dom = features_dominio_mes(X_base, spec)
-    X_cur = features_curadas_4m(fuente, spec, mes)
+    X_cur = features_curadas_4m(fuente, spec, mes, cols_ffill=ff_set)
 
     return pd.concat([X_base, X_h3, X_pct, X_dom, X_cur], axis=1)
 

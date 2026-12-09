@@ -573,14 +573,33 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
         rotos_guardados.add(mes)
         _escribir_json(cfg.ESTADO_DIR / "meses_rotos.json", sorted(rotos_guardados))
     excluidos = rotos_guardados | set(cfg.MESES_EXCLUIDOS_MANUAL)
+    min_ffill = int(getattr(cfg, "FFILL_SOLO_ESTADO_MIN_ROTAS", 20))
+    df_estado_mes = None
+    cols_ffill_mes = []
+    if len(ch_mes["rotas"]) >= min_ffill and anterior in fuente_corr:
+        df_estado_mes, cols_ffill_mes = calidad.aplicar_ffill_solo_estado(
+            fuente_corr[mes], fuente_corr[anterior], ch_mes["rotas"],
+        )
+    ch_mes["ffill_solo_estado"] = bool(cols_ffill_mes)
+    ch_mes["n_ffill_estado"] = len(cols_ffill_mes)
+    ch_mes["ffill_desde"] = int(anterior) if cols_ffill_mes else None
+
     print(
         f"[{time.time()-t0:5.1f}s] Calidad {mes}: {ch_mes['n_rotas']} rotas, {len(ch_mes['faltantes'])} faltantes, {len(ch_mes['nuevas'])} nuevas"
         + (" [EXCLUIDO de futuros trains]" if ch_mes["excluir_de_train"] else "")
+        + (f" [FFILL solo-estado activo en {len(cols_ffill_mes)} cols desde {anterior}]" if cols_ffill_mes else "")
     )
 
     if ch_mes["n_rotas"]:
-        progreso.aviso(f"Se detectaron {ch_mes['n_rotas']} variables rotas: se reemplazan por valores faltantes para puntuar."
-                       + (" Este mes queda excluido de futuros entrenamientos." if ch_mes["excluir_de_train"] else ""))
+        if cols_ffill_mes:
+            progreso.aviso(
+                f"Se detectaron {ch_mes['n_rotas']} variables rotas (≥ {min_ffill}): contingencia forward fill solo de estado activa "
+                f"(niveles recuperados desde {anterior}; variaciones en NaN)."
+                + (" Este mes queda excluido de futuros entrenamientos." if ch_mes["excluir_de_train"] else "")
+            )
+        else:
+            progreso.aviso(f"Se detectaron {ch_mes['n_rotas']} variables rotas: se reemplazan por valores faltantes para puntuar."
+                           + (" Este mes queda excluido de futuros entrenamientos." if ch_mes["excluir_de_train"] else ""))
 
     # 5) Clases estrictamente causales usando SOLO meses <= mes (candado anti-leak)
     clases = datos.calcular_clase_ternaria(fuente_corr, hasta_mes=mes)
@@ -589,7 +608,7 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     # 6) Actualizar Nivel 1 OOT para meses faltantes hasta `mes`
     progreso.etapa("auxiliares", "Actualizando los dos LightGBM auxiliares: ventanas de 6 y 3 meses elegibles.")
     recuperaciones = []
-    n1 = stacking.asegurar_nivel1_mes(mes, fuente_corr, clases, spec, excluidos, forzar=False)
+    n1 = stacking.asegurar_nivel1_mes(mes, fuente_corr, clases, spec, excluidos, forzar=False, df_pred=df_estado_mes)
     if n1 is None:
         raise ValueError("Sin señal de Nivel 1 para el mes actual.")
     if n1.attrs.get('recuperacion'):
@@ -599,7 +618,10 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     # 7) Construir features del mes actual `mes`
     progreso.etapa("features", "Construyendo historia y variables bancarias; midiendo cambios en los datos.")
     cache_pct = {}
-    X_fe_mes = features.construir_features_mes(fuente_corr, spec, mes, cache_pct=cache_pct)
+    X_fe_mes = features.construir_features_mes(
+        fuente_corr, spec, mes, cache_pct=cache_pct,
+        df_estado=df_estado_mes, cols_ffill=cols_ffill_mes,
+    )
     X_stk_only = stacking.construir_features_stack(mes, X_fe_mes.index)
     X_mes = pd.concat([X_fe_mes, X_stk_only], axis=1)
 
@@ -786,7 +808,7 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
         prob_oficial = prob_m3
 
     tf = time.monotonic()
-    stack_fijo = stacking.puntuar_congelado(mes, fuente_corr, spec)
+    stack_fijo = stacking.puntuar_congelado(mes, fuente_corr, spec, df_pred=df_estado_mes)
     m3_fijo = modelos.cargar_modelo("stack_v2", cfg.ESTADO_DIR / "congelado")
     if m3_fijo.train_hasta > datos.mes_menos(cfg.TRAIN_INICIAL_HASTA, cfg.GAP_CLASE):
         raise ValueError("M3 congelado supera el corte inicial.")

@@ -195,6 +195,26 @@ def corregir_mes(df: pd.DataFrame, chequeo: dict, cols_base: list[str]) -> pd.Da
     return out
 
 
+def aplicar_ffill_solo_estado(
+    df_mes: pd.DataFrame,
+    df_prev: pd.DataFrame | None,
+    rotas: list[str],
+) -> tuple[pd.DataFrame, list[str]]:
+    """Contingencia de scoring para meses con roturas numerosas (>= FFILL_SOLO_ESTADO_MIN_ROTAS):
+    rellena los NIVELES de las columnas rotas del mismo cliente desde `df_prev` (mes T-1).
+    No modifica `df_mes` ni la historia cruda; las variaciones afectadas quedan en NaN en features.py."""
+    if df_prev is None or not rotas:
+        return df_mes, []
+    cols_ok = [c for c in rotas if c in df_mes.columns and c in df_prev.columns]
+    if not cols_ok:
+        return df_mes, []
+    out = df_mes.copy()
+    prev_al = df_prev.reindex(out.index)[cols_ok].astype("float32")
+    for c in cols_ok:
+        out[c] = out[c].fillna(prev_al[c])
+    return out, cols_ok
+
+
 def validar_padron(df, prev):
     """Bloquea pérdidas anómalas antes de convertir ausencias en bajas.
 

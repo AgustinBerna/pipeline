@@ -105,3 +105,33 @@ def test_recibir_mide_desde_copia(base):
     r=main.cmd_recibir(str(origen),202001)
     assert r['tiempo_total_publicacion']['recepcion_registrada']
     assert r['tiempo_total_publicacion']['origen']=='inicio de copia'
+
+
+def test_ffill_solo_estado_recupera_niveles_y_deja_variaciones_en_nan(base,monkeypatch):
+    from src import calidad, features
+    monkeypatch.setattr(cfg, 'FFILL_SOLO_ESTADO_MIN_ROTAS', 2)
+    monkeypatch.setattr(cfg, 'MAX_ROTAS_PARA_TRAIN', 1)
+    ruta = cfg.INPUT_DIR / '202001.csv'
+    df = pd.read_csv(ruta)
+    df['mcuentas_saldo'] = 0.0
+    df['ctrx_quarter'] = 0.0
+    df.to_csv(ruta, index=False)
+    r = main.cmd_procesar(202001)
+    assert r['calidad']['ffill_solo_estado'] is True
+    assert r['calidad']['n_ffill_estado'] >= 2
+    assert r['calidad']['excluir_de_train'] is True
+    # Verificar invariante de solo-estado en features.construir_features_mes
+    fuente = datos.cargar_historia([201911, 201912, 202001])
+    spec = features.definir_spec(list(fuente[201912].columns))
+    fuente_c = {m: dfm.copy() for m, dfm in fuente.items()}
+    fuente_c[202001]['mcuentas_saldo'] = float('nan')
+    fuente_c[202001]['ctrx_quarter'] = float('nan')
+    df_est, cols_ff = calidad.aplicar_ffill_solo_estado(fuente_c[202001], fuente_c[201912], ['mcuentas_saldo', 'ctrx_quarter'])
+    X_nan = features.construir_features_mes(fuente_c, spec, 202001)
+    X_ff = features.construir_features_mes(fuente_c, spec, 202001, df_estado=df_est, cols_ffill=cols_ff)
+    assert list(X_ff.columns) == list(X_nan.columns)
+    assert X_ff['mcuentas_saldo'].notna().sum() > 0
+    assert X_ff['pct_mcuentas_saldo'].notna().sum() > 0
+    for col_var in ('mcuentas_saldo_delta1', 'mcuentas_saldo_delta2', 'mcuentas_saldo_ratiolag1', 'pctdelta1_mcuentas_saldo', 'ctrx_quarter_delta1'):
+        assert X_ff[col_var].isna().all(), f'{col_var} debería quedar en NaN'
+    assert X_ff['mpayroll_delta1'].notna().sum() > 0

@@ -77,8 +77,11 @@ Q_DELTA_CEROS = 0.30
 Q_DELTA_FILAS = 0.30
 
 # Si un mes tiene mas de MAX_ROTAS_PARA_TRAIN variables rotas (ej. 202006 con 47),
-# se pasa a NaN para scorear ese mes pero se EXCLUYE de todos los futuros entrenamientos.
+# se EXCLUYE de todos los futuros entrenamientos.
+# Si alcanza FFILL_SOLO_ESTADO_MIN_ROTAS (>= 20, ver docs/EVIDENCIA.md), solo para SCORING
+# recupera niveles de esas columnas desde el mes anterior (T-1) dejando las variaciones en NaN.
 MAX_ROTAS_PARA_TRAIN = 15
+FFILL_SOLO_ESTADO_MIN_ROTAS = 20
 MESES_EXCLUIDOS_MANUAL = []
 
 # ------------------------------------------------------------------------------

@@ -76,6 +76,7 @@ def asegurar_nivel1_mes(
     spec: dict,
     meses_excluidos: set[int],
     forzar: bool = False,
+    df_pred: pd.DataFrame | None = None,
 ) -> pd.DataFrame | None:
     """Garantiza que exista `estado/nivel1/<mes>.parquet` generado estrictamente
     out-of-time (usando SOLO meses <= mes - GAP). Si ya existe, lo lee de disco."""
@@ -113,7 +114,7 @@ def asegurar_nivel1_mes(
             k3 = ok & ((y == 1) | (rng3.random(len(y)) < cfg.FRAC_CONTINUA_CORTO))
             tr3[mt] = (X_est.iloc[k3], y[k3])
 
-    X_pred = _foto_estatica(fuente_corr[mes], spec)
+    X_pred = _foto_estatica(df_pred if df_pred is not None else fuente_corr[mes], spec)
     recuperacion = None
     carpeta = cfg.ESTADO_DIR / "nivel1_modelos"
     try:
@@ -228,10 +229,10 @@ def transformar_senales(p):
     return pd.Series(p).rank(pct=True).to_numpy("float32"), z
 
 
-def puntuar_congelado(mes, fuente_corr, spec):
+def puntuar_congelado(mes, fuente_corr, spec, df_pred=None):
     """Auxiliares fijos al corte inicial. Historia independiente desde producción."""
     carpeta = cfg.ESTADO_DIR / "congelado"
-    X = _foto_estatica(fuente_corr[mes], spec)
+    X = _foto_estatica(df_pred if df_pred is not None else fuente_corr[mes], spec)
     largo = modelos.cargar_modelo("n1_largo", carpeta)
     corto = modelos.cargar_modelo("n1_corto", carpeta)
     limite = mes_menos(cfg.TRAIN_INICIAL_HASTA, cfg.GAP_CLASE)
