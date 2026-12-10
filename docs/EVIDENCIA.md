@@ -59,9 +59,9 @@ Son resultados reportados de una comparación de señales, con tres semillas y 1
 
 ## Significado comercial del score
 
-La columna obligatoria `probabilidad` contiene el score de M3 corregido por el muestreo de negativos. Con target combinado y ponderado, esa transformación no demuestra calibración respecto a BAJA+2. El dashboard lo explicita y los segmentos se definen por posición en el ranking.
+La columna obligatoria `probabilidad` contiene el score oficial M5: 60% M3 + 40% M4, después de corregir los scores de cada modelo por el muestreo de negativos. Si no hay M4 disponible, usa M3. Con target combinado y ponderado, esa transformación no demuestra calibración respecto a BAJA+2. Los segmentos se definen por posición en el ranking.
 
-La prioridad por saldo es un índice auxiliar `score × max(saldo, 0)`. No es una pérdida esperada. Los motivos del score son aportes parciales de variables originales y sus derivados directos por caminos de los árboles: no son SHAP, no cubren todo el stacking y no son causas de abandono.
+La prioridad por saldo es un índice auxiliar `score × max(saldo, 0)`. No es una pérdida esperada. En una campaña M5, los motivos combinan aportes TreeSHAP de M3 y M4 reexpresados en la escala del score, agrupando variables originales y sus derivados directos. El análisis de Marketing también combina ambos modelos; excluye stacking y fechas, conserva aportes positivos y agrupa perfiles similares. Son explicaciones parciales del comportamiento de los modelos, no causas de abandono ni una descomposición completa del score. Cuando la campaña usa M3 solo, `motivos_riesgo` conserva el método de caminos de árboles, mientras el análisis de Marketing usa TreeSHAP de M3.
 
 ## Comparación nueva con cartera completa
 
@@ -115,7 +115,7 @@ El **control 20%** usa tres semillas (101, 202 y 303) y retiene el 20% de `CONTI
 | `m3_ffill_rotas_100` | Control 20% con columnas rotas en `NaN` | Rellena las columnas rotas totalmente ausentes, nulas o en cero con valores del mismo cliente en el mes anterior | Ganancia acumulada al aplicar esa reparación durante la corrida. |
 | `m3_ffill_solo_estado` | Control 20% con columnas rotas en `NaN` | Rellena niveles de las mismas columnas elegibles y deja en `NaN` las variaciones afectadas | Si recuperar niveles mejora el ranking sin calcular variaciones sobre valores rellenados. |
 | Simulaciones de septiembre y octubre | Columnas elegidas en `NaN` | Las mismas columnas con forward fill solo de estado. Modelo fijo y 4.386 contactos en ambos tratamientos | Cuánto depende la mejora de la cantidad y selección de columnas rotas. |
-| `m3_sin_stack` | Control 20% con Nivel 1 y 39 variables de stacking | Omite el Nivel 1 y sus 39 variables. Conserva target, hiperparámetros, semillas y muestreo de M3 | Aporte de las señales al mismo cupo y tiempo necesario para generarlas. Resultado pendiente. |
+| `m3_sin_stack` | Control 20% con Nivel 1 y 39 variables de stacking | Omite el Nivel 1 y sus 39 variables. Conserva target, hiperparámetros, semillas y muestreo de M3 | Aporte de las señales al mismo cupo y tiempo necesario para generarlas. Quitar stacking perdió 52,80 M en enero–junio de 2020. |
 
 ### Evidencia detrás de los targets y los pesos
 
@@ -195,9 +195,9 @@ Septiembre sin roturas simuladas capturó **340 BAJA+2** y ganó **253,38 M**. C
 
 **Decisión respaldada.** El forward fill solo de estado es una contingencia de scoring para roturas numerosas. **20 o más** es un gatillo candidato, el menor nivel probado con mejoras en todas las selecciones de ambos meses. Entre 14 y 20 quedan niveles sin probar y el beneficio depende de qué columnas fallen. La evidencia cubre dos fotos de 2019, con roturas principalmente simuladas, y se complementa con junio de 2020, donde ganó **8,80 M** con 47 rotas reales. La exclusión del entrenamiento por más de 15 rotas se mantiene como decisión separada.
 
-### Pruebas pendientes de resultados
+### Estado de las pruebas
 
-- `m3_sin_stack` conserva el target, los hiperparámetros, el 20% de `CONTINUA` y las tres semillas de M3, y omite las 39 variables de stacking y el Nivel 1. Queda medir ganancia a igual cupo y tiempo. El resultado del ensamble se distingue de una comparación por semilla.
+- `m3_sin_stack` ya tiene resultado: quitar las 39 variables de stacking y el Nivel 1 perdió 52,80 M en enero–junio de 2020, al mismo cupo. La repetición con diez semillas pareadas en enero–abril perdió 20,90 M. [Diseño y fuentes](evidencia/experimentos_presentacion.md#stacking-targets-y-reparación).
 - La variante `baja2` cambia el target de Nivel 1 y queda pendiente incorporar su CSV comparativo. Las tres ablaciones del target y peso de M3 están resumidas en el [apartado de targets y pesos](#evidencia-detrás-de-los-targets-y-los-pesos).
 
 Enero–junio ya se usó para analizar y seleccionar variantes. Para confirmar una mejora, fijar la variante y la regla de cupo antes de evaluar meses posteriores que todavía no hayan influido en la elección.
@@ -212,3 +212,7 @@ La variante excluyó `201910` del entrenamiento de M3 y de los auxiliares de Niv
 | Diciembre 2019 | 4.536 | 387 / 384 | 558 / 565 | 300,96 / 297,66 | −3,30 |
 
 Noviembre empató, como se esperaba: en ambos casos el último mes elegible era septiembre. Diciembre fue el primer mes afectado. Excluir octubre capturó tres `BAJA+2` menos y el AUC pasó de 0,94177 a 0,94127. En esta corrida, la evidencia favorece conservar octubre con sus 14 roturas detectadas y el tratamiento habitual de calidad. La comparación mide la exclusión de la foto del entrenamiento. [CSV de la corrida local](evidencia/exclusion_octubre_cierre_2019.csv).
+
+## Ampliación de evidencia para la presentación
+
+El [resumen de experimentos](evidencia/experimentos_presentacion.md) incorpora Ridge, la definición de las variables de ausencia probadas, el barrido de pesos M3/M4, los aprendizajes de pandemia y sus límites. La [comparación posterior de muestreo M3/M4](evidencia/submuestreo_m3_m4_20261210.md) evalúa nueve combinaciones y mide el tiempo mensual completo. Las mejoras de corridas con controles distintos no se suman.

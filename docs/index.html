@@ -44,7 +44,28 @@ dialog{max-width:790px;width:calc(100% - 40px);max-height:88vh;border:0;border-r
 #m4 .slide-heading{margin-bottom:16px}#m4 .whyline{margin-top:19px;gap:8px}#m4 .why{font-size:12px;padding:8px 12px}#m4 .source-row{margin-top:20px}.m4-training{display:grid;grid-template-columns:1.15fr 1.35fr 1.15fr .95fr;gap:22px;border-top:1px solid var(--line);padding-top:16px;margin-top:13px;align-items:end}.m4-training>div{display:flex;flex-direction:column;gap:5px}.m4-training strong{font-size:17px;font-weight:500}.m4-training span{font-size:12px;line-height:1.4;color:var(--muted)}.m4-training .m4-training-label{font-size:10px;letter-spacing:.06em;color:var(--teal);margin-bottom:5px}.quota-summary .numbered{margin-bottom:14px}.quota-summary .numbered li{padding-bottom:15px}.quota-summary .numbered p{font-size:15px;line-height:1.45}.quota-detail-steps{padding-left:22px;margin:16px 0 0}.quota-detail-steps li{padding-left:4px;margin:0 0 14px}.quota-example-values{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;align-items:center;text-align:center;margin:19px 0}.quota-example-values>span,.quota-example-values>strong{padding:14px 8px;border-top:1px solid var(--line);font-size:24px;font-weight:500}.quota-example-values>strong{color:var(--teal);background:var(--teal-soft);border-top:3px solid var(--teal)}.quota-example-values small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:4px}
 @media(max-width:650px){.m4-training{grid-template-columns:1fr 1fr;gap:18px}.m4-training strong{font-size:16px}.quota-example-values{gap:8px}.quota-example-values>span,.quota-example-values>strong{font-size:21px}.quota-example-values small{font-size:11px}}
 @media print{.m4-training{gap:15px;margin-top:8px;padding-top:10px}.m4-training strong{font-size:13px}.m4-training span{font-size:11px}#m4 .slide-heading{margin-bottom:10px}}
-.programmed-controls{border-bottom:1px solid var(--line);padding:12px 0}.programmed-controls summary{font-weight:650;cursor:pointer}.controls-scroll{overflow-x:auto;margin-top:12px}.controls-scroll table{min-width:650px;width:100%;border-collapse:collapse}.controls-scroll th,.controls-scroll td{padding:10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);font-size:13px}</style>
+.programmed-controls{border-bottom:1px solid var(--line);padding:12px 0}.programmed-controls summary{font-weight:650;cursor:pointer}.controls-scroll{overflow-x:auto;margin-top:12px}.controls-scroll table{min-width:650px;width:100%;border-collapse:collapse}.controls-scroll th,.controls-scroll td{padding:10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);font-size:13px}
+/* Experiment summary: detail stays one click away. */
+#evidencia .slide-heading{margin-bottom:18px}
+#evidencia .subhead{font-size:16px;margin-top:10px!important}
+.experiment-table{font-size:14px;line-height:1.4}
+.experiment-table th:nth-child(1){width:26%}
+.experiment-table th:nth-child(2){width:43%}
+.experiment-table th:nth-child(3){width:31%}
+.experiment-table td{padding:10px 14px 10px 0;vertical-align:middle}
+.experiment-table small{display:block;color:var(--muted);font-size:12px;line-height:1.4;margin-top:3px}
+.experiment-link{border:0;background:transparent;padding:5px 0;color:var(--teal);font-size:14px;font-weight:600;line-height:1.4;text-align:left;text-decoration:underline;text-decoration-color:#a8c8ba;text-underline-offset:4px}
+.experiment-link::after{content:' ↗';white-space:nowrap}
+.experiment-link:hover{color:var(--ink)}
+.experiment-actions{margin-top:15px;gap:8px}
+.experiment-note{margin-top:12px!important}
+#evidencia .source-row{margin-top:18px;padding-top:10px}
+.experiment-details{display:grid;gap:22px}
+.experiment-details section+section{border-top:1px solid var(--line);padding-top:16px}
+.experiment-details h3{margin-bottom:8px}
+@media(max-width:570px){.experiment-table{min-width:680px}.experiment-actions .why{width:100%;justify-content:space-between}}
+@media print{.experiment-link{color:var(--ink);text-decoration:none}.experiment-link::after{content:''}.experiment-table{font-size:12px}.experiment-table small{font-size:10px}}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Pipeline de churn</div><div class="top-actions"><button class="plain" id="consult" type="button">Consultar detalle</button><span class="tiny keys">← → para avanzar</span><button class="plain" id="focus-mode" type="button" aria-pressed="false">Modo presentación</button><button class="plain" id="print" type="button">Imprimir</button></div></header>
@@ -54,8 +75,8 @@ dialog{max-width:790px;width:calc(100% - 40px);max-height:88vh;border:0;border-r
 <noscript><p>Esta presentación necesita JavaScript para mostrar las diapositivas y abrir las explicaciones. Podés abrir el archivo en un navegador actualizado.</p></noscript>
 <script>
 'use strict';
-const MAIN='ea1c99751843fb4a35152ba6e53c366df92f8877';
-const EXP='66de204ef5d06d03d6d641fb93bf32b4cd61cbd1';
+const MAIN='c39afa5a21ffd8ae2378cd07c6a14be9d7dcabd1';
+const EXP='ff4e7a694f6a99bb5b27e37f306dd4fb0e62e4cb';
 const repo='https://github.com/AgustinBerna/pipeline/blob/';
 const S=(file,where='',exp=false)=>({file,where,exp});
 const decisions={
@@ -74,7 +95,8 @@ const decisions={
       {
         "file": "docs/CONSIGNA.md",
         "where": "Input",
-        "exp": false
+        "exp": false,
+        "line": 6
       }
     ]
   },
@@ -113,12 +135,14 @@ const decisions={
       {
         "file": "config.py",
         "where": "GAP_CLASE",
-        "exp": false
+        "exp": false,
+        "line": 33
       },
       {
         "file": "docs/EVIDENCIA.md",
         "where": "Corte temporal",
-        "exp": false
+        "exp": false,
+        "line": 3
       }
     ]
   },
@@ -137,7 +161,8 @@ const decisions={
       {
         "file": "docs/OPERACION.md",
         "where": "Primera ejecución",
-        "exp": false
+        "exp": false,
+        "line": 3
       }
     ]
   },
@@ -162,7 +187,8 @@ const decisions={
       {
         "file": "EXPERIMENTOS.md",
         "where": "Imputación con Ridge vs. forward fill",
-        "exp": true
+        "exp": true,
+        "line": 112
       }
     ]
   },
@@ -175,7 +201,8 @@ const decisions={
       {
         "file": "config.py",
         "where": "MAX_ROTAS_PARA_TRAIN y FFILL_SOLO_ESTADO_MIN_ROTAS",
-        "exp": false
+        "exp": false,
+        "line": 83
       },
       {
         "file": "src/calidad.py",
@@ -186,7 +213,8 @@ const decisions={
       {
         "file": "docs/EVIDENCIA.md",
         "where": "Simulación de roturas",
-        "exp": false
+        "exp": false,
+        "line": 174
       }
     ]
   },
@@ -211,7 +239,8 @@ const decisions={
       {
         "file": "docs/EVIDENCIA.md",
         "where": "Simulación de roturas",
-        "exp": false
+        "exp": false,
+        "line": 174
       }
     ],
     "example": "<h3>Ejemplo: el saldo de un cliente</h3><div class=\"table-wrap\"><table class=\"labels-table\"><thead><tr><th>Mayo: dato real</th><th>Junio: dato roto</th><th>Para calcular el riesgo de junio</th></tr></thead><tbody><tr><td><strong>$100.000</strong></td><td><strong>NaN</strong><br>No conocemos el saldo.</td><td><strong>$100.000</strong><br>Se toma de mayo como referencia.</td></tr></tbody></table></div><p class=\"note\"><strong>El cambio de saldo sigue desconocido (NaN).</strong> La copia no demuestra que el saldo se haya mantenido igual.</p>"
@@ -251,7 +280,8 @@ const decisions={
       {
         "file": "docs/imagenes/m3_features_1554.svg",
         "where": "Desglose del esquema",
-        "exp": false
+        "exp": false,
+        "line": 1
       }
     ]
   },
@@ -270,7 +300,8 @@ const decisions={
       {
         "file": "docs/EVIDENCIA.md",
         "where": "Inflación e IPC",
-        "exp": false
+        "exp": false,
+        "line": 44
       }
     ]
   },
@@ -289,7 +320,8 @@ const decisions={
       {
         "file": "README.md",
         "where": "Cómo se generan las señales",
-        "exp": false
+        "exp": false,
+        "line": 37
       }
     ]
   },
@@ -308,12 +340,14 @@ const decisions={
       {
         "file": "config.py",
         "where": "Nivel 1",
-        "exp": false
+        "exp": false,
+        "line": 120
       },
       {
         "file": "EXPERIMENTOS.md",
         "where": "Resultados al mismo cupo",
-        "exp": true
+        "exp": true,
+        "line": 52
       }
     ],
     "example": "<h3>Qué significan las rondas y el porcentaje</h3><ul><li><strong>220 rondas en el auxiliar largo:</strong> son 220 pasos sucesivos de entrenamiento. El modelo va aprendiendo a corregir sus errores. El auxiliar corto usa 187 pasos.</li><li><strong>15% de CONTINUA:</strong> se elige al azar aproximadamente 15 de cada 100 ejemplos de clientes que siguieron en el banco. Se conservan todos los ejemplos de BAJA+1 y BAJA+2. El auxiliar corto toma el 30% de CONTINUA. Este muestreo se aplica al entrenamiento; después se calcula el riesgo para todos los clientes del mes.</li><li><strong>Dos semillas:</strong> se entrenan dos versiones con distinta aleatoriedad y se promedian sus puntajes para obtener la señal de cada auxiliar.</li></ul>"
@@ -322,7 +356,7 @@ const decisions={
     "title": "Por qué conservar el stacking de M3",
     "what": "Las señales de los auxiliares del mes actual y de los tres meses anteriores se convierten en <strong>39 variables para M3</strong>: posición de riesgo, valores anteriores, cambios, tendencias y diferencias entre los auxiliares. Se agregan a las 1.515 variables bancarias e históricas.",
     "why": "Aportan la trayectoria de una señal de riesgo aprendida, además de la trayectoria de los saldos, productos y transacciones.",
-    "evidence": "Quitar Nivel 1 y sus 39 variables, manteniendo el resto de M3, redujo la ganancia en 52,80 M en enero–junio de 2020 al mismo cupo: 1.127,36 M del control frente a 1.074,56 M de la variante. La conclusión corresponde a esa comparación de M3.",
+    "evidence": "Quitar Nivel 1 y sus 39 variables, manteniendo el resto de M3, redujo la ganancia en 52,80 M en enero–junio de 2020 al mismo cupo: 1.127,36 M del control frente a 1.074,56 M de la variante. La conclusión corresponde a esa comparación de M3.<br><br>Con diez semillas pareadas en enero–abril de 2020, quitar el stacking perdió 20,90 M y conservarlo ganó en 29 de los 40 pares semilla × mes. Esa prueba refuerza la conclusión sin demostrar que aumentar semillas siempre mejore el pipeline.",
     "sources": [
       {
         "file": "src/stacking.py",
@@ -333,7 +367,8 @@ const decisions={
       {
         "file": "EXPERIMENTOS.md",
         "where": "Ablación m3_sin_stack, corrida de tres semillas",
-        "exp": true
+        "exp": true,
+        "line": 181
       }
     ]
   },
@@ -347,17 +382,19 @@ const decisions={
         "file": "src/modelos.py",
         "where": "entrenar_lgb",
         "exp": false,
-        "line": 224
+        "line": 283
       },
       {
         "file": "config.py",
         "where": "CFG_STACK_V2 y CFG_ET_DRIFT",
-        "exp": false
+        "exp": false,
+        "line": 138
       },
       {
         "file": "EXPERIMENTOS.md",
         "where": "Evidencia detrás de los targets y los pesos",
-        "exp": true
+        "exp": true,
+        "line": 31
       }
     ]
   },
@@ -370,7 +407,8 @@ const decisions={
       {
         "file": "docs/EVIDENCIA.md",
         "where": "Ablación de BAJA+3 en M3",
-        "exp": false
+        "exp": false,
+        "line": 80
       }
     ]
   },
@@ -378,23 +416,31 @@ const decisions={
     "title": "Muestrear el entrenamiento y puntuar toda la cartera",
     "what": "M3 y M4 conservan todos los positivos y aproximadamente 20% de CONTINUA por semilla. Cada modelo promedia tres semillas: 101, 202 y 303. El score mensual cubre a todos los clientes.",
     "why": "Reducir negativos baja el costo de entrenamiento. Promediar varias semillas busca reducir la dependencia de una muestra y de la aleatoriedad del modelo.",
-    "evidence": "Subir el muestreo de M3 de 20% a 40% perdió 1,10 M al mismo cupo en enero–junio según el registro. No demuestra que 20% sea óptimo ni reemplaza el ensayo pendiente de 15% frente a 20%. Aumentar semillas de Nivel 1 junto con el muestreo perdió 7,70 M en esa comparación.",
+    "evidence": "<p><strong>Prueba histórica de M3.</strong> Subir CONTINUA de 20% a 40% perdió 1,10 M en enero–junio de 2020 al mismo cupo. Aumentar semillas de Nivel 1 junto con el muestreo perdió 7,70 M; ese ensayo no separa el efecto de cada cambio.</p><p><strong>Prueba posterior con M3 y M4.</strong> Se compararon nueve combinaciones de 20%, 30% y 40%. Mantener M3 en 20% y subir solo M4 a 40% sumó 2,20 M en agosto–octubre de 2019. En un ensayo mensual completo de julio de 2020 tardó 14 min 50 s, frente a 10 min 50 s del 20% / 20%.</p><p>El candidato cumplió el criterio de calidad y quedó dentro de 15 minutos, pero dejó unos 10 segundos de margen. Se conserva 20% / 20% por el balance entre la mejora exploratoria y el tiempo disponible. Tres meses exploratorios y una corrida de tiempo por configuración no garantizan el comportamiento futuro.</p>",
     "sources": [
       {
         "file": "src/modelos.py",
         "where": "entrenar_lgb",
         "exp": false,
-        "line": 224
+        "line": 283
       },
       {
         "file": "config.py",
         "where": "Recursos y submuestreo",
-        "exp": false
+        "exp": false,
+        "line": 45
       },
       {
         "file": "EXPERIMENTOS.md",
         "where": "Resultados al mismo cupo",
-        "exp": true
+        "exp": true,
+        "line": 52
+      },
+      {
+        "file": "docs/evidencia/submuestreo_m3_m4_20261210.md",
+        "where": "Nueve combinaciones y tiempo mensual completo",
+        "exp": false,
+        "line": 1
       }
     ]
   },
@@ -407,17 +453,20 @@ const decisions={
       {
         "file": "config.py",
         "where": "CFG_STACK_V2",
-        "exp": false
+        "exp": false,
+        "line": 138
       },
       {
         "file": "docs/evidencia/bo_resultados.json",
         "where": "M3_stack_v2",
-        "exp": false
+        "exp": false,
+        "line": 162
       },
       {
         "file": "docs/EVIDENCIA.md",
         "where": "Target combinado y peso",
-        "exp": false
+        "exp": false,
+        "line": 11
       }
     ]
   },
@@ -425,24 +474,31 @@ const decisions={
     "title": "Por qué sumar M4 sin stacking",
     "what": "M4 usa LightGBM: construye árboles uno después de otro, buscando corregir los errores del conjunto. La opción <code>extra_trees=True</code> cambia cómo elige cada división: para cada variable candidata prueba un punto de corte al azar y se queda con la mejor división entre esas opciones. Además, selecciona al azar el 20% de las variables para cada árbol.",
     "why": "Buscamos un segundo puntaje que complemente a M3. M4 usa más aleatoriedad y no recibe las 39 señales de los auxiliares. Además, ante drift fuerte, usa posiciones relativas y su evolución para reducir la dependencia de los valores absolutos afectados.",
-    "evidence": "<p><strong>Qué se observó.</strong> La prueba reportada mejoró la ganancia al combinar M3 y M4 frente a usar M3 solo.</p><p class=\"mt\"><strong>Qué no demuestra.</strong> Esa comparación evalúa todos los cambios de M4 juntos. No permite saber cuánto aportó cada uno por separado ni afirmar que 60/40 sea la mejor combinación de pesos.</p>",
+    "evidence": "<p><strong>Qué se observó.</strong> Combinar M3 y M4 mejoró la ganancia en algunos bloques del barrido de pesos; 60/40 ganó 1,10 M en agosto–diciembre de 2019 y 9,90 M en enero–junio de 2020, pero perdió 1,10 M en agosto–octubre de 2019.</p><p><strong>Qué falta aislar.</strong> El barrido cambia los pesos de dos modelos ya construidos. No mide por separado cuánto aportan ExtraTrees, la selección de variables por árbol o la transformación ante drift. Los intervalos de la mejora incluyen cero.</p><button type=\"button\" class=\"why\" data-decision=\"m5_weights\">Ver resultados y límites</button>",
     "sources": [
       {
         "file": "config.py",
         "where": "CFG_ET_DRIFT",
-        "exp": false
+        "exp": false,
+        "line": 168
       },
       {
         "file": "main.py",
         "where": "_fit_m2",
         "exp": false,
-        "line": 733
+        "line": 734
       },
       {
         "file": "README.md",
         "where": "Resultado reportado del ensamble frente a M3 solo",
         "exp": false,
-        "line": 17
+        "line": 23
+      },
+      {
+        "file": "resultados/pesos_m5_m3_m4/RESUMEN_PESOS_M5.md",
+        "where": "Comparación por período",
+        "exp": true,
+        "line": 1
       }
     ]
   },
@@ -461,7 +517,8 @@ const decisions={
       {
         "file": "config.py",
         "where": "UMBRAL_PSI_DRIFT_M2",
-        "exp": false
+        "exp": false,
+        "line": 166
       }
     ]
   },
@@ -469,17 +526,19 @@ const decisions={
     "title": "Cómo combinamos M3 y M4",
     "what": "M5 promedia scores: 0,60 × p_M3 + 0,40 × p_M4. Cada componente ya promedió sus tres semillas y aplicó la corrección por muestreo. M5 no entrena un tercer modelo encima.",
     "why": "M3 aporta stacking temporal y M4 aporta un modelo sin stacking con tratamiento de drift. La combinación busca aprovechar diferencias entre ambos rankings.",
-    "evidence": "Combinamos M3 y M4 con pesos fijos de 60/40. La prueba reportada mejoró la ganancia respecto de M3 solo.",
+    "evidence": "Combinamos M3 y M4 con pesos fijos de 60/40. La prueba reportada mejoró la ganancia respecto de M3 solo.<br><br><button type=\"button\" class=\"why\" data-decision=\"m5_weights\">Ver la comparación de pesos</button>",
     "sources": [
       {
         "file": "main.py",
         "where": "Construcción de prob_oficial",
-        "exp": false
+        "exp": false,
+        "line": 813
       },
       {
         "file": "config.py",
         "where": "PESO_MODELO_2",
-        "exp": false
+        "exp": false,
+        "line": 162
       }
     ]
   },
@@ -498,7 +557,8 @@ const decisions={
       {
         "file": "docs/CAMPANA.md",
         "where": "probabilidad",
-        "exp": false
+        "exp": false,
+        "line": 8
       }
     ]
   },
@@ -531,7 +591,8 @@ const decisions={
       {
         "file": "config.py",
         "where": "POLITICA_RECALIBRACION",
-        "exp": false
+        "exp": false,
+        "line": 64
       },
       {
         "file": "src/monitoreo.py",
@@ -542,7 +603,8 @@ const decisions={
       {
         "file": "main.py",
         "where": "Orden de las etapas",
-        "exp": false
+        "exp": false,
+        "line": 522
       }
     ]
   },
@@ -561,7 +623,8 @@ const decisions={
       {
         "file": "main.py",
         "where": "Paso 8: score_previo",
-        "exp": false
+        "exp": false,
+        "line": 631
       }
     ]
   },
@@ -580,12 +643,14 @@ const decisions={
       {
         "file": "main.py",
         "where": "Paso 10",
-        "exp": false
+        "exp": false,
+        "line": 845
       },
       {
         "file": "config.py",
         "where": "FRAC_CORTE_DEFAULT",
-        "exp": false
+        "exp": false,
+        "line": 198
       }
     ],
     "example": "<h3>Un ejemplo con números</h3><p>Supongamos que dos campañas anteriores habrían logrado su mayor ganancia contactando al <strong>2%</strong> y al <strong>2,5%</strong>.</p><div class=\"quota-example-values\" aria-label=\"Porcentajes ordenados: 2%, 2,5% y 3,28%. La mediana es 2,5%.\"><span>2%<small>Campaña anterior</small></span><strong>2,5%<small>Mediana</small></strong><span>3,28%<small>Valor inicial</small></span></div><p>Con <strong>100.000 clientes</strong>, el 2,5% son <strong>2.500 contactos</strong>: elegimos los 2.500 con mayor score M5.</p>"
@@ -611,15 +676,16 @@ const decisions={
       {
         "file": "config.py",
         "where": "Ganancia y costo",
-        "exp": false
+        "exp": false,
+        "line": 35
       }
     ]
   },
   "pandemic": {
     "title": "AUC alto y ganancia baja pueden coexistir",
-    "what": "En el análisis de febrero con M3 se observó un AUC alto, pocas BAJA+2 y un cupo grande respecto de su óptimo retrospectivo.",
-    "why": "AUC evalúa ordenamiento en toda la cartera. La ganancia al cupo depende también de la cantidad de bajas, cuántas caen dentro del top N y el costo de los demás contactos. Un buen ranking no garantiza el mismo valor económico en todos los meses.",
-    "evidence": "El diagnóstico corresponde a M3. La foto de febrero se etiqueta con marzo y abril. La postergación de cierres de cuentas durante las restricciones es una hipótesis: estos resultados, por sí solos, no prueban esa causa.",
+    "what": "En el diagnóstico compartido de febrero de 2020, M3 tuvo un <strong>AUC de aproximadamente 0,953</strong>, pero pocas BAJA+2 y un cupo grande: unos 4.800 contactos frente a un óptimo retrospectivo cercano a 1.750. La ganancia al cupo fue aproximadamente 25,4 M frente a 62,1 M de ese óptimo.",
+    "why": "AUC mide cómo ordena el riesgo. La ganancia también depende de cuántas bajas hay y del costo de los contactos que no son BAJA+2. El cupo se decide con meses anteriores; el óptimo de febrero solo se conoce después. Por eso monitoreamos juntos ranking, cantidad de bajas, cupo y ganancia.",
+    "evidence": "<p>Las cifras corresponden al análisis de M3 comunicado por el equipo, con su propia corrida; no deben presentarse como resultados de M5. La foto de febrero se etiqueta con marzo y abril. La postergación de cierres durante las restricciones es una hipótesis, no una causa demostrada por estos datos.</p><p>También se probaron modelos y reglas adicionales que usaban actividad digital, tarjetas o mora para distinguir BAJA+2 de BAJA+1. Varias mejoras de 2019 se revirtieron en 2020: el reordenamiento por <code>internet=0</code> perdió 19,80 M y un modelo con varias señales perdió 18,70 M en enero–junio. Se descartaron esas variantes. Son ensayos distintos del M4 actual.</p>",
     "sources": [
       {
         "file": "src/monitoreo.py",
@@ -632,25 +698,44 @@ const decisions={
         "where": "calcular_clase_ternaria",
         "exp": false,
         "line": 162
+      },
+      {
+        "file": "EXPERIMENTOS.md",
+        "where": "Cambios temporales y nueve familias de modelos adicionales",
+        "exp": true,
+        "line": 223
+      },
+      {
+        "file": "docs/evidencia/experimentos_presentacion.md",
+        "where": "Diagnóstico compartido de febrero",
+        "exp": false,
+        "line": 1
       }
     ]
   },
   "marketing": {
     "title": "Agrupar por las señales que elevan el riesgo",
-    "what": "Para los contactos elegidos por M5, calcula TreeSHAP de M3 y lo promedia entre semillas. Agrupa aportes por variable bancaria y sus derivados directos, excluye stacking y fechas, y conserva la parte positiva. Luego normaliza y reduce a hasta ocho dimensiones con SVD.",
-    "why": "Busca reunir clientes con patrones parecidos de señales bancarias que aumentan el score. La normalización prioriza el perfil relativo de esas señales.",
-    "evidence": "Es una explicación parcial de M3 sobre los clientes de la campaña oficial. No descompone el aporte de M4 ni explica completamente M5. Los aportes describen el comportamiento del modelo y no prueban causas de abandono.",
+    "what": "Para los contactos elegidos, calcula los aportes TreeSHAP de M3 y M4, los reexpresa en la escala del score y promedia las semillas de cada modelo. Agrupa las señales por variable bancaria y combina sus aportes con los mismos pesos de M5: 60% M3 y 40% M4. Después conserva los aportes positivos, normaliza y resume hasta ocho dimensiones con SVD.",
+    "why": "Busca reunir clientes cuyas señales bancarias elevan el riesgo de forma parecida en la campaña oficial. La normalización compara el perfil relativo de esas señales, sin confundirlo con el nivel de riesgo de cada cliente.",
+    "evidence": "Los perfiles incluyen señales de ambos modelos, pero muestran una explicación parcial: excluyen el stacking y las fechas, y el agrupamiento usa solo aportes positivos. No son una descomposición completa del score ni prueban causas de abandono. Si la campaña usa M3 solo, la explicación también usa M3 solo.",
     "sources": [
       {
         "file": "src/marketing.py",
         "where": "construir_analisis_marketing",
         "exp": false,
-        "line": 525
+        "line": 547
+      },
+      {
+        "file": "src/modelos.py",
+        "where": "shap_prob_por_columna",
+        "exp": false,
+        "line": 134
       },
       {
         "file": "main.py",
         "where": "analisis_mkt",
-        "exp": false
+        "exp": false,
+        "line": 901
       }
     ]
   },
@@ -669,9 +754,9 @@ const decisions={
     ]
   },
   "dynamics": {
-    "title": "Qué significan crónico, agudo y creciente",
+    "title": "Cómo interpretar la dinámica conservada en el CSV",
     "what": "Mira hasta tres meses anteriores. Sin historia: no hay scores previos. Crónico: al menos dos contactos previos o mediana previa ≥80% del corte de score actual. Agudo: sin contactos previos y score ≥2× su mediana previa o aumento ≥0,04 desde el último mes. El resto queda creciente.",
-    "why": "Son reglas descriptivas para distinguir persistencia y saltos de riesgo dentro de la campaña. Ayudan a ordenar la revisión de Marketing.",
+    "why": "Estas etiquetas históricas se conservan en el CSV por compatibilidad. La prioridad actual del dashboard se define con el ranking del mes y el cupo; no con estas etiquetas.",
     "evidence": "Crónico tiene prioridad sobre agudo. Creciente es la categoría residual de esas reglas y no garantiza una subida monotónica. El histórico lee probabilidad del CSV, que corresponde al score M5. Las etiquetas no prueban efectos de campañas anteriores.",
     "sources": [
       {
@@ -686,24 +771,25 @@ const decisions={
     "title": "Por qué mostrar aportes junto con datos observados",
     "what": "La comparación de perfiles muestra señales bancarias, su aporte relativo y valores típicos del grupo frente a clientes fuera del cupo, además del cambio respecto del mes anterior. El CSV conserva etiquetas del perfil y motivos.",
     "why": "El aporte dice qué usa el modelo. Los valores observados ayudan a entender a qué comportamiento bancario corresponde. Juntos hacen más útil la lectura comercial.",
-    "evidence": "Los porcentajes de señales usan como denominador el aporte bancario positivo del propio perfil. No son porcentaje de clientes ni tienen por qué sumar 100 entre filas. Al mostrar solo algunas señales, tampoco se exige que cada columna sume 100. Los motivos_riesgo antiguos usan caminos de árboles y son distintos de los motivos_shap.",
+    "evidence": "Los porcentajes de señales se calculan sobre el aporte bancario positivo de cada perfil. No representan porcentajes de clientes. Las señales visibles pueden sumar menos de 100% porque se muestra solo una selección. En una campaña M5, tanto motivos_riesgo como motivos_shap combinan aportes de M3 y M4; sus listas pueden diferir porque agrupan y filtran las variables de forma distinta. Si se usa M3 solo, motivos_riesgo conserva el método de caminos de árboles.",
     "sources": [
       {
         "file": "src/marketing.py",
         "where": "construir_analisis_marketing",
         "exp": false,
-        "line": 525
+        "line": 547
       },
       {
         "file": "src/modelos.py",
         "where": "motivos_contacto",
         "exp": false,
-        "line": 135
+        "line": 161
       },
       {
         "file": "docs/CAMPANA.md",
         "where": "Motivos y aportes",
-        "exp": false
+        "exp": false,
+        "line": 16
       }
     ]
   },
@@ -723,7 +809,7 @@ const decisions={
         "file": "main.py",
         "where": "cmd_procesar y _procesar_mes",
         "exp": false,
-        "line": 970
+        "line": 991
       }
     ]
   },
@@ -731,7 +817,7 @@ const decisions={
     "title": "Qué ocurre si falla un entrenamiento",
     "what": "Si falla una rama de Nivel 1, recupera el último par válido. Si falla M3, usa el M3 vigente y registra la recuperación. M4 puede conservar un modelo anterior si lo había. Si no existe un M4 disponible, el score oficial se reduce a M3.",
     "why": "El mecanismo busca completar una campaña usando modelos conocidos cuando el reentrenamiento nuevo no puede terminar correctamente. La recuperación queda visible para revisión.",
-    "evidence": "La recuperación no equivale a una corrida normal ni garantiza idéntico rendimiento. Errores de contrato de entrada o de publicación pueden detener y revertir el intento. Revisar modelo_oficial y recuperaciones en el historial, además del mensaje final.",
+    "evidence": "La recuperación no equivale a una corrida normal ni garantiza idéntico rendimiento. Errores de contrato de entrada o de publicación pueden detener y revertir el intento. Revisar modelo_oficial y recuperaciones en el historial, además del mensaje final. Los incidentes de M4 aparecen como «Recuperación registrada», con la causa técnica; no tienen una categoría propia en el catálogo actual.",
     "sources": [
       {
         "file": "src/stacking.py",
@@ -742,7 +828,8 @@ const decisions={
       {
         "file": "main.py",
         "where": "Bloques de entrenamiento, recuperación y prob_oficial",
-        "exp": false
+        "exp": false,
+        "line": 650
       }
     ]
   },
@@ -755,7 +842,8 @@ const decisions={
       {
         "file": "config.py",
         "where": "LIMITE_TIEMPO_SEG y CORTAR_ENTRENAMIENTO_POR_TIEMPO",
-        "exp": false
+        "exp": false,
+        "line": 39
       },
       {
         "file": "src/operacion.py",
@@ -767,25 +855,27 @@ const decisions={
         "file": "main.py",
         "where": "cmd_recibir, cmd_procesar y ThreadPoolExecutor",
         "exp": false,
-        "line": 1017
+        "line": 1038
       }
     ]
   },
   "evidence": {
     "title": "Cómo interpretamos los experimentos",
-    "what": "Cada prueba cambia una condición frente a un control: target, stacking, muestreo o tratamiento de variables. Se comparan los mismos meses y el mismo cupo de contactos.",
-    "why": "Mantener las condiciones comparables permite atribuir la diferencia a la variante evaluada. Las ganancias de pruebas con controles distintos no se suman.",
-    "evidence": "Enero–junio de 2020 se utilizó para analizar y elegir variantes. Por eso, la evaluación de julio–septiembre se presenta por separado. El efecto de un parámetro aislado requiere una prueba que mantenga fijos los demás.",
+    "what": "Cada ensayo especifica qué cambia, contra qué versión se compara, en qué meses y con qué cupo. Las cifras visibles son diferencias de ganancia al contactar la misma cantidad de clientes dentro de cada comparación.",
+    "why": "Fijar las demás condiciones permite estudiar el cambio evaluado. Cuando una prueba modifica varias cosas a la vez —por ejemplo, semillas y muestreo— el resultado mide el conjunto y no el aporte individual de cada componente.",
+    "evidence": "<p>M significa millones de pesos de la métrica de la consigna. Una diferencia de −9,90 M significa ganar menos que el control, no necesariamente tener pérdida total. Cada corrida tiene su propio control; sus diferencias no se suman.</p><p>Enero–junio de 2020 se usó para analizar y elegir varias variantes. Las pruebas de Ridge, ausencia y stacking son sobre M3; la prueba de pesos evalúa M5. La ganancia óptima retrospectiva se distingue de la ganancia al cupo que se podía elegir al ejecutar.</p>",
     "sources": [
       {
         "file": "EXPERIMENTOS.md",
         "where": "Pruebas pendientes de resultados y Evidencia de la corrida",
-        "exp": true
+        "exp": true,
+        "line": 273
       },
       {
         "file": "docs/EVIDENCIA.md",
         "where": "Alcance de la evidencia",
-        "exp": false
+        "exp": false,
+        "line": 94
       }
     ]
   },
@@ -793,13 +883,13 @@ const decisions={
     "title": "Indicadores de ausencia",
     "what": "<strong>Hay un contador de datos faltantes por cliente.</strong> La variable <code>dom_n_nulos_fila</code> cuenta cuántas columnas de la base están en NaN. Por ejemplo, si un cliente tiene 5 datos faltantes, el contador vale 5.<br><br>El pipeline <strong>no crea una marca de sí/no por cada variable</strong>, como «falta el saldo», ni una marca que indique «este saldo se copió del mes anterior».",
     "why": "El contador resume cuánta información falta de ese cliente. Además, LightGBM reconoce los NaN que quedan en cada variable y puede usarlos al calcular el riesgo.",
-    "evidence": "<strong>El contador se calcula después de recuperar los valores del mes anterior.</strong> Si había 5 datos faltantes y se recupera uno, cuenta 4. El valor recuperado ya no aparece como faltante y no lleva una marca propia de que fue copiado. Los cambios que siguen en NaN llegan al modelo como faltantes, pero no entran en este contador: cuenta solo columnas de la base.",
+    "evidence": "<strong>El contador se calcula después de recuperar los valores del mes anterior.</strong> Si había 5 datos faltantes y se recupera uno, cuenta 4. El valor recuperado ya no aparece como faltante y no lleva una marca propia de que fue copiado. Los cambios que siguen en NaN llegan al modelo como faltantes, pero no entran en este contador: cuenta solo columnas de la base.<br><br><button type=\"button\" class=\"why\" data-decision=\"absence_trial\">Ver qué variantes de ausencia se probaron</button>",
     "sources": [
       {
         "file": "src/features.py",
         "where": "features_dominio_mes: contador dom_n_nulos_fila",
         "exp": false,
-        "line": 140
+        "line": 89
       },
       {
         "file": "src/calidad.py",
@@ -811,7 +901,140 @@ const decisions={
         "file": "src/stacking.py",
         "where": "_foto_estatica: incorpora el contador al Nivel 1",
         "exp": false,
-        "line": 43
+        "line": 42
+      }
+    ]
+  },
+  "ridge": {
+    "title": "Ridge: estimar los datos faltantes con otras variables",
+    "what": "<strong>Se probó completar los faltantes antes de M3.</strong> Un imputador aprende relaciones entre columnas usando meses anteriores y estima los valores desconocidos a partir de los demás datos del cliente. Se aplicó a la matriz final de 1.554 variables. A diferencia de copiar el mes anterior, Ridge produce una estimación a partir de otras variables.",
+    "why": "<strong>La mejora inicial justificó seguir probando.</strong> En octubre–diciembre de 2019, Ridge ajustado una vez sumó 13,20 M frente a dejar los faltantes como desconocidos. Al repetir la comparación en enero–junio de 2020, perdió 8,80 M frente al control y 11,00 M frente a copiar los valores del mes anterior. <strong>Por eso no se incorporó a la matriz final de M3.</strong>",
+    "example": "<div class=\"table-wrap\"><table class=\"labels-table\"><thead><tr><th scope=\"col\">Prueba al mismo cupo</th><th scope=\"col\">Resultado frente a su control</th></tr></thead><tbody><tr><td>Oct–dic 2019 · Ridge ajustado una vez</td><td><strong>+13,20 M</strong></td></tr><tr><td>Oct–dic 2019 · Ridge reajustado cada mes</td><td>+8,80 M</td></tr><tr><td>Ene–jun 2020 · Ridge con valores acotados</td><td><strong>−8,80 M</strong></td></tr><tr><td>Ene–jun 2020 · copia del mes anterior</td><td>+2,20 M; en junio, +5,50 M</td></tr></tbody></table></div>",
+    "evidence": "<p>Las pruebas mantuvieron Nivel 1, parámetros de M3, 20% de CONTINUA, tres semillas y el mismo cupo dentro de cada comparación. La variante de 2020 limitó las estimaciones al rango observado en entrenamiento y no generó valores infinitos; aun así, perdió ganancia.</p><p>Ridge agregaba unos 45–59 segundos <strong>por matriz transformada</strong>. El resultado corresponde a esta forma de imputar, no a todas las posibles aplicaciones de Ridge. El pipeline conserva el tratamiento de faltantes de LightGBM y reserva la copia del mes anterior para roturas numerosas.</p>",
+    "sources": [
+      {
+        "file": "EXPERIMENTOS.md",
+        "where": "Imputación con Ridge y comparación con forward fill",
+        "exp": true,
+        "line": 112
+      },
+      {
+        "file": "resultados/ridge_vs_ffill/oct_dic_2019_resumen.csv",
+        "where": "Totales de octubre–diciembre de 2019",
+        "exp": true,
+        "line": 1
+      },
+      {
+        "file": "resultados/ridge_vs_ffill/ene_jun_2020_resumen_ensemble.csv",
+        "where": "Resultados mensuales de enero–junio de 2020",
+        "exp": true,
+        "line": 1
+      }
+    ]
+  },
+  "absence_trial": {
+    "title": "Qué variables de ausencia probamos",
+    "what": "Se probó <strong>reemplazar el conteo de faltantes</strong> por dos señales:<br><br><strong>1. Proporción de datos ausentes del cliente.</strong> Solo cuenta columnas que tienen algún dato en ese mes; una columna vacía para todos queda fuera.<br><br><strong>2. Cambio frente al mes anterior.</strong> Compara esa proporción usando las columnas que tienen datos en ambos meses. Si el cliente es nuevo, ese cambio queda desconocido.",
+    "why": "La idea era separar la falta de información de un cliente de una falla que vaciara una columna para toda la cartera. La variante perdió <strong>9,90 M en enero–junio de 2020</strong> frente al control, con igual cantidad de contactos. En octubre de 2019 también perdió 1,10 M. Se mantuvo el contador actual.",
+    "evidence": "<p><strong>Qué sí usa el pipeline:</strong> <code>dom_n_nulos_fila</code>, la cantidad de datos faltantes de cada cliente en las columnas base, calculada después de la recuperación para scoring. LightGBM también recibe los faltantes que quedan en cada variable.</p><p>Este experimento no equivale a probar una marca binaria de ausencia por cada variable ni una marca de valor imputado. El resultado no demuestra que toda señal de ausencia sea inútil.</p><button type=\"button\" class=\"why\" data-decision=\"missing\">Ver el indicador actual</button>",
+    "sources": [
+      {
+        "file": "src/features.py",
+        "where": "_nulos_activas: proporción y cambio; reemplaza el contador en la variante",
+        "exp": true,
+        "line": 92
+      },
+      {
+        "file": "exp_senales.py",
+        "where": "Activa la variante nulos_activas",
+        "exp": true,
+        "line": 314
+      },
+      {
+        "file": "EXPERIMENTOS.md",
+        "where": "Resultados al mismo cupo: m3_nulos_activas",
+        "exp": true,
+        "line": 52
+      },
+      {
+        "file": "src/features.py",
+        "where": "Contador actual dom_n_nulos_fila",
+        "exp": false,
+        "line": 89
+      }
+    ]
+  },
+  "target_trials": {
+    "title": "Qué aprendimos al cambiar el target",
+    "what": "Se probaron distintas formas de enseñar qué cliente está en riesgo. La ganancia se midió siempre sobre BAJA+2 y con el mismo número de contactos que el control de cada ensayo.",
+    "why": "En las variantes comparadas, conservar <strong>BAJA+1 y BAJA+2 como positivas</strong> dio más ganancia que separar o excluir BAJA+1. Sumar BAJA+3 con los pesos fijos probados tampoco mejoró el resultado.",
+    "example": "<div class=\"table-wrap\"><table class=\"labels-table\"><thead><tr><th scope=\"col\">Variante</th><th scope=\"col\">Cambio de ganancia · ene–jun 2020</th></tr></thead><tbody><tr><td>BAJA+1 como negativa en M3</td><td>−35,20 M</td></tr><tr><td>Excluir BAJA+1 de M3</td><td>−15,40 M</td></tr><tr><td>Subir solo el peso de BAJA+2 de 1,3952× a 3×</td><td>−2,20 M</td></tr><tr><td>Agregar BAJA+3 con varios pesos fijos</td><td>−27,5 a −29,7 M</td></tr></tbody></table></div>",
+    "evidence": "<p>BAJA+3 usa un control propio de 1.130,7 M. Las diferencias de estos ensayos no se suman. Junio mejoró con BAJA+3, pero el acumulado de los seis meses cayó.</p><p>El peso de BAJA+2 de M3 salió de una búsqueda conjunta con otros parámetros. Falta aislar 1× frente a 1,3952× y probar la optimización conjunta de los nuevos pesos de BAJA+3.</p><button type=\"button\" class=\"why\" data-decision=\"b3\">Detalle de BAJA+3</button>",
+    "sources": [
+      {
+        "file": "EXPERIMENTOS.md",
+        "where": "Ablaciones del target y del peso de M3",
+        "exp": true,
+        "line": 31
+      },
+      {
+        "file": "docs/EVIDENCIA.md",
+        "where": "Ablación de BAJA+3",
+        "exp": false,
+        "line": 80
+      }
+    ]
+  },
+  "m5_weights": {
+    "title": "Qué mostró la prueba de pesos M3 / M4",
+    "what": "Se compararon <strong>14 pesos de M4, desde 0% hasta 100%</strong>, de dos maneras: promediar los scores de riesgo o promediar la posición de cada cliente en los rankings. Dentro de cada bloque se usó el mismo cupo para todas las mezclas.",
+    "why": "Combinamos M3 y M4 con pesos fijos de 60/40. La prueba reportada mejoró la ganancia respecto de M3 solo. El barrido posterior respalda esa opción en el acumulado de agosto–diciembre de 2019 y en enero–junio de 2020, aunque no ganó en todos los períodos.",
+    "example": "<div class=\"table-wrap\"><table class=\"labels-table\"><thead><tr><th scope=\"col\">60% M3 + 40% M4 · promedio de scores</th><th scope=\"col\">Cambio frente a M3 solo</th></tr></thead><tbody><tr><td>Ago–oct 2019 · etiquetas cerradas dentro de 2019</td><td><strong>−1,10 M</strong></td></tr><tr><td>Oct–dic 2019</td><td>+4,40 M</td></tr><tr><td>Ago–dic 2019 · acumulado de cinco meses</td><td><strong>+1,10 M</strong></td></tr><tr><td>Ene–jun 2020</td><td><strong>+9,90 M</strong></td></tr></tbody></table></div>",
+    "evidence": "<p><strong>No es un óptimo universal.</strong> La ganancia al cupo de octubre–diciembre favoreció a 50/50; 60/40 fue mejor en el acumulado agosto–diciembre entre los pesos de scores probados. Los períodos se superponen, por lo que sus diferencias no se suman.</p><p>El intervalo del 95% estimado por remuestreo para enero–junio va de −11,58 a +33,00 M: incluye cero. Las etiquetas de noviembre y diciembre de 2019 usan enero y febrero de 2020; solo el bloque agosto–octubre se cierra completamente con datos de 2019. Estos resultados apoyan la elección entre variantes, sin garantizar una mejora futura.</p>",
+    "sources": [
+      {
+        "file": "exp_pesos_m5_2019.py",
+        "where": "Combinación de scores, cupo y remuestreo",
+        "exp": true,
+        "line": 187
+      },
+      {
+        "file": "resultados/pesos_m5_m3_m4/RESUMEN_PESOS_M5.md",
+        "where": "Protocolo y comparación por período",
+        "exp": true,
+        "line": 1
+      },
+      {
+        "file": "resultados/pesos_m5_m3_m4/resumen_pesos_m5.csv",
+        "where": "112 combinaciones de período, modo y peso",
+        "exp": true,
+        "line": 1
+      }
+    ]
+  },
+  "pending_trials": {
+    "title": "Qué decisiones todavía necesitan validación",
+    "what": "<strong>Exclusión por roturas.</strong> Se aplica más de 15 variables rotas para entrenamiento. La simulación con 20 o más respalda la reparación para scoring; son reglas diferentes.<br><br><strong>Importancia afectada.</strong> Hoy genera avisos. El umbral para excluir un mes por importancia está desactivado.<br><br><strong>Pesos del target.</strong> Falta aislar 1× frente a 1,3952× en M3 y optimizar los pesos nuevos de BAJA+3 junto con los demás parámetros.<br><br><strong>Inflación.</strong> Se usan montos nominales y percentiles; falta una comparación controlada con IPC.<br><br><strong>Componentes de M4.</strong> Falta separar el aporte de ExtraTrees, la proporción de variables por árbol y la transformación ante drift.",
+    "why": "Una configuración puede estar implementada sin que su valor exacto esté validado como el mejor. Cada comparación debe fijar el cupo, el resto de los parámetros y el período antes de medir.",
+    "evidence": "El barrido de pesos M3/M4 ya está disponible y se presenta por separado. La prueba de 60/40 no resuelve los pesos de BAJA+2 ni demuestra el aporte individual de cada componente de M4. Enero–junio de 2020 ya influyó en decisiones del proyecto: no es una validación independiente para todas ellas.",
+    "sources": [
+      {
+        "file": "config.py",
+        "where": "Umbrales de calidad y configuraciones de modelos",
+        "exp": false,
+        "line": 83
+      },
+      {
+        "file": "EXPERIMENTOS.md",
+        "where": "Targets, pesos y ausencia de comparación con IPC",
+        "exp": true,
+        "line": 31
+      },
+      {
+        "file": "docs/EVIDENCIA.md",
+        "where": "BAJA+3 y alcance de la evidencia",
+        "exp": false,
+        "line": 80
       }
     ]
   }
@@ -833,7 +1056,8 @@ const references=[
       {
         "file": "docs/OPERACION.md",
         "where": "Primera ejecución",
-        "exp": false
+        "exp": false,
+        "line": 3
       }
     ],
     "body": "<div class=\"row wide\"><ol class=\"numbered\"><li><strong>Cargar enero–diciembre de 2019</strong><p>Validar las fotos, fijar columnas y construir referencias de calidad.</p></li><li><strong>Reconstruir etiquetas hasta octubre</strong><p>Noviembre y diciembre completan la observación de las bajas anteriores.</p></li><li><strong>Generar señales temporales y modelos</strong><p>Guardar Nivel 1, entrenar M3 y M4 y preservar el stack congelado.</p></li><li><strong>Conservar rankings y referencias</strong><p>Permiten evaluar al madurar las etiquetas y comenzar la operación.</p></li></ol><div class=\"section\"><p class=\"big\">12 fotos</p><p class=\"mt\">Hasta <strong>octubre de 2019</strong> con etiquetas maduras al iniciar en diciembre.</p><p class=\"mt small\">La elección de hiperparámetros ya está fijada. Optuna no corre dentro del ciclo mensual.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"initial\">¿Por qué preparar y conservar estado?</button><button type=\"button\" class=\"why\" data-decision=\"hp\">¿De dónde salió la receta?</button></div>"
@@ -888,7 +1112,8 @@ const references=[
       {
         "file": "config.py",
         "where": "GAP_CLASE",
-        "exp": false
+        "exp": false,
+        "line": 33
       }
     ],
     "body": "<div class=\"timeline\"><div class=\"time-block\"><span class=\"time\">T−2</span><h3>Mayo 2020</h3><p>Se completa el target.</p></div><div class=\"time-block\"><span class=\"time\">T−1</span><h3>Junio 2020</h3><p>Aporta historia.</p></div><div class=\"time-block current\"><span class=\"time\">T</span><h3>Julio 2020</h3><p>Se genera la campaña.</p></div></div><div class=\"table-wrap\"><table class=\"labels-table\"><thead><tr><th>Para un cliente presente en t</th><th>Etiqueta de t</th></tr></thead><tbody><tr><td>Ausente en t+1</td><td><strong>BAJA+1</strong></td></tr><tr><td>Presente en t+1, ausente en t+2</td><td><strong>BAJA+2</strong></td></tr><tr><td>Presente en t+1 y t+2</td><td><strong>CONTINUA</strong></td></tr></tbody></table></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"gap\">¿Por qué esperar dos fotos?</button><button type=\"button\" class=\"why\" data-decision=\"oot\">¿Cómo se evita mirar el futuro?</button></div>"
@@ -909,12 +1134,14 @@ const references=[
       {
         "file": "config.py",
         "where": "Calidad de datos",
-        "exp": false
+        "exp": false,
+        "line": 73
       },
       {
         "file": "main.py",
         "where": "Contingencia de scoring",
-        "exp": false
+        "exp": false,
+        "line": 578
       }
     ],
     "body": "<div class=\"quality-result\"><div><p class=\"big\">47</p><span class=\"small\">variables rotas</span></div><div><h3>Contingencia para una foto dañada</h3><p>Para calcular el riesgo, se usa el dato disponible del mismo cliente en el mes anterior. Los cambios afectados siguen desconocidos y el mes se excluye del entrenamiento futuro.</p></div></div><p class=\"note\"> Junio de 2020 es el caso documentado con 47 variables rotas.</p><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"nan\">¿Qué significa NaN?</button><button type=\"button\" class=\"why\" data-decision=\"missing\">Indicadores de ausencia</button><button type=\"button\" class=\"why\" data-decision=\"quality\">¿Por qué >15 y ≥20?</button><button type=\"button\" class=\"why\" data-decision=\"ffill\">Ejemplo: usar el mes anterior</button></div><div class=\"callout\">Ejemplo: si conocemos el saldo de mayo pero el de junio llegó roto, usamos el de mayo como referencia. El cambio de saldo sigue desconocido: no suponemos que fue cero.</div>"
@@ -941,10 +1168,11 @@ const references=[
       {
         "file": "docs/imagenes/m3_features_1554.svg",
         "where": "",
-        "exp": false
+        "exp": false,
+        "line": 1
       }
     ],
-    "body": "<div class=\"row wide\"><div class=\"feature-rows\" role=\"img\" aria-label=\"Desglose de 1554 variables: 152 base, 23 dominio, 135 percentiles, 980 historia, 225 curadas y 39 stacking\"><div class=\"feature-row\"><span>Base corregida</span><div class=\"bar-track\"><div class=\"bar\" style=\"width:15.510204081632653%\"></div></div><span class=\"feature-number\">152</span></div><div class=\"feature-row\"><span>Dominio bancario</span><div class=\"bar-track\"><div class=\"bar\" style=\"width:2.3469387755102042%\"></div></div><span class=\"feature-number\">23</span></div><div class=\"feature-row\"><span>Percentiles y cambios</span><div class=\"bar-track\"><div class=\"bar\" style=\"width:13.77551020408163%\"></div></div><span class=\"feature-number\">135</span></div><div class=\"feature-row\"><span>Historia de 3 meses</span><div class=\"bar-track\"><div class=\"bar\" style=\"width:100%\"></div></div><span class=\"feature-number\">980</span></div><div class=\"feature-row\"><span>Curadas de 4 meses</span><div class=\"bar-track\"><div class=\"bar\" style=\"width:22.95918367346939%\"></div></div><span class=\"feature-number\">225</span></div><div class=\"feature-row\"><span>Stacking</span><div class=\"bar-track\"><div class=\"bar\" style=\"width:3.9795918367346936%\"></div></div><span class=\"feature-number\">39</span></div></div><div class=\"section\"><h3>Ejemplo conceptual</h3><p>Además del saldo de hoy, recibe su valor anterior, cuánto cambió, su promedio y su tendencia.</p><p class=\"mt small\">Las fechas de tarjeta se expresan respecto de la moda mensual. Los montos siguen siendo nominales y también tienen variables relativas al mes.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"history\">¿Por qué agregar historia?</button><button type=\"button\" class=\"why\" data-decision=\"dates\">¿Por qué transformar fechas?</button><button type=\"button\" class=\"why warn\" data-decision=\"ipc\">¿Y la inflación?</button></div>"
+    "body": "<div class=\"row wide\"><div class=\"feature-rows\" role=\"img\" aria-label=\"Desglose de 1554 variables: 152 base, 23 dominio, 135 percentiles, 980 historia, 225 curadas y 39 stacking\"><div class=\"feature-row\"><span>Base corregida</span><div class=\"bar-track\"><div class=\"bar\" style=\"width:15.510204081632653%\"></div></div><span class=\"feature-number\">152</span></div><div class=\"feature-row\"><span>Dominio bancario</span><div class=\"bar-track\"><div class=\"bar\" style=\"width:2.3469387755102042%\"></div></div><span class=\"feature-number\">23</span></div><div class=\"feature-row\"><span>Percentiles y cambios</span><div class=\"bar-track\"><div class=\"bar\" style=\"width:13.77551020408163%\"></div></div><span class=\"feature-number\">135</span></div><div class=\"feature-row\"><span>Historia de 3 meses</span><div class=\"bar-track\"><div class=\"bar\" style=\"width:100%\"></div></div><span class=\"feature-number\">980</span></div><div class=\"feature-row\"><span>Curadas de 4 meses</span><div class=\"bar-track\"><div class=\"bar\" style=\"width:22.95918367346939%\"></div></div><span class=\"feature-number\">225</span></div><div class=\"feature-row\"><span>Stacking</span><div class=\"bar-track\"><div class=\"bar\" style=\"width:3.9795918367346936%\"></div></div><span class=\"feature-number\">39</span></div></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"history\">¿Por qué agregar historia?</button><button type=\"button\" class=\"why\" data-decision=\"dates\">¿Por qué transformar fechas?</button><button type=\"button\" class=\"why warn\" data-decision=\"ipc\">¿Y la inflación?</button></div>"
   },
   {
     "id": "m3",
@@ -956,7 +1184,8 @@ const references=[
       {
         "file": "src/stacking.py",
         "where": "",
-        "exp": false
+        "exp": false,
+        "line": 1
       },
       {
         "file": "src/features.py",
@@ -967,7 +1196,8 @@ const references=[
       {
         "file": "config.py",
         "where": "Nivel 1 y CFG_STACK_V2",
-        "exp": false
+        "exp": false,
+        "line": 138
       }
     ],
     "body": "<div class=\"row wide\"><div class=\"architecture\"><div class=\"arch-node\"><strong>Foto estática del cliente</strong><small>220 entradas: base, dominio bancario y percentiles de T</small></div><div class=\"arch-arrow\" aria-hidden=\"true\">↓</div><div class=\"arch-row\"><div class=\"arch-node\"><strong>Nivel 1A · Auxiliar largo</strong><small>Entrena con hasta 6 meses elegibles<br>2 semillas, 15% CONTINUA</small></div><div class=\"arch-node\"><strong>Nivel 1B · Auxiliar corto</strong><small>Entrena con hasta 3 meses elegibles<br>2 semillas, 30% CONTINUA</small></div></div><div class=\"arch-arrow\" aria-hidden=\"true\">↓</div><div class=\"arch-node accent\"><strong>39 variables de stacking</strong><small>Rank, zlogit, señal corta, shock y sus trayectorias de T a T−3</small></div><div class=\"arch-arrow\" aria-hidden=\"true\">↓</div><div class=\"arch-node\"><strong>M3 final, LightGBM</strong><small>39 de stacking + 1.515 bancarias e históricas</small></div></div><div class=\"stack\"><div class=\"section\"><h3>Cada señal respeta su fecha</h3><p>Para puntuar julio de 2020, los auxiliares aprenden con meses cuyo resultado ya se conoce: hasta mayo de 2020.</p></div><div class=\"section\"><h3>La historia se guarda</h3><p>Las señales de los meses anteriores se conservan tal como se calcularon en esas fechas. Así, la señal de mayo no incorpora lo que recién supimos en julio.</p></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"oot\">¿Por qué fuera de tiempo?</button><button type=\"button\" class=\"why\" data-decision=\"windows\">¿Por qué 6 y 3 meses?</button><button type=\"button\" class=\"why\" data-decision=\"stack\">¿Qué aporta el stacking?</button></div></div></div>"
@@ -983,17 +1213,19 @@ const references=[
         "file": "src/modelos.py",
         "where": "entrenar_lgb",
         "exp": false,
-        "line": 224
+        "line": 283
       },
       {
         "file": "config.py",
         "where": "CFG_STACK_V2 y muestreo",
-        "exp": false
+        "exp": false,
+        "line": 138
       },
       {
         "file": "EXPERIMENTOS.md",
         "where": "Targets y pesos",
-        "exp": true
+        "exp": true,
+        "line": 31
       }
     ],
     "body": "<div class=\"row thirds\"><div class=\"section\"><p class=\"big\">B+1<br>y B+2</p><h3 class=\"mt\">Target combinado</h3><p>Ambas bajas son positivas. BAJA+2 pesa 1,3952× frente a BAJA+1 del mismo mes.</p></div><div class=\"section\"><p class=\"big\">20%</p><h3 class=\"mt\">Muestra de CONTINUA</h3><p>Conserva todos los positivos y toma una muestra de los negativos por semilla.</p></div><div class=\"section\"><p class=\"big\">3</p><h3 class=\"mt\">Semillas por modelo</h3><p>Promedia 101, 202 y 303. M3 usa 475 rondas y parámetros fijados por la búsqueda previa.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"target\">¿Por qué ambas bajas?</button><button type=\"button\" class=\"why\" data-decision=\"b3\">¿Por qué no BAJA+3?</button><button type=\"button\" class=\"why\" data-decision=\"sampling\">¿Por qué muestrear y promediar?</button><button type=\"button\" class=\"why\" data-decision=\"hp\">Ver hiperparámetros y evidencia</button></div><div class=\"callout\">El target de entrenamiento combina bajas. La evaluación de AUC y ganancia se enfoca en BAJA+2.</div>"
@@ -1014,10 +1246,11 @@ const references=[
       {
         "file": "config.py",
         "where": "CFG_ET_DRIFT",
-        "exp": false
+        "exp": false,
+        "line": 168
       }
     ],
-    "body": "<div class=\"row wide\"><ol class=\"numbered\"><li><strong>Comparar distribuciones</strong><p>La foto T frente a hasta seis meses sanos de entrenamiento, todos ≤T−2.</p></li><li><strong>Detectar PSI &gt; 0,50</strong><p>Identifica variables cuyo cambio supera el umbral.</p></li><li><strong>Reemplazar escala por posición</strong><p>Retira crudas y derivados directos de escala. Agrega nueve variables de trayectoria en percentiles.</p></li><li><strong>Entrenar y puntuar</strong><p>ExtraTrees, 20% de features por árbol, 500 rondas y tres semillas.</p></li></ol><div class=\"section\"><h3>Ejemplo conceptual</h3><p class=\"lead\">“El saldo cambió de escala”</p><p class=\"mt\">M4 puede usar dónde está ese cliente dentro de su mes y cómo cambió su posición, en vez de depender del monto absoluto afectado.</p><p class=\"mt small\">El detector mira datos disponibles. No usa la baja futura del mes T.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"m4\">¿Por qué ExtraTrees sin stacking?</button><button type=\"button\" class=\"why\" data-decision=\"drift\">¿Qué reemplaza exactamente?</button></div>"
+    "body": "<div class=\"row wide\"><ol class=\"numbered\"><li><strong>Comparar distribuciones</strong><p>La foto T frente a hasta seis meses sanos de entrenamiento, todos ≤T−2.</p></li><li><strong>Detectar PSI &gt; 0,50</strong><p>Identifica variables cuyo cambio supera el umbral.</p></li><li><strong>Reemplazar escala por posición</strong><p>Retira crudas y derivados directos de escala. Agrega nueve variables de trayectoria en percentiles.</p></li><li><strong>Entrenar y puntuar</strong><p>ExtraTrees, 20% de features por árbol, 500 rondas y tres semillas.</p></li></ol></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"m4\">¿Por qué ExtraTrees sin stacking?</button><button type=\"button\" class=\"why\" data-decision=\"drift\">¿Qué reemplaza exactamente?</button></div>"
   },
   {
     "id": "ensamble",
@@ -1029,12 +1262,14 @@ const references=[
       {
         "file": "main.py",
         "where": "Score oficial y congelado",
-        "exp": false
+        "exp": false,
+        "line": 806
       },
       {
         "file": "config.py",
         "where": "PESO_MODELO_2",
-        "exp": false
+        "exp": false,
+        "line": 162
       },
       {
         "file": "src/modelos.py",
@@ -1061,12 +1296,14 @@ const references=[
       {
         "file": "config.py",
         "where": "Política y alarmas",
-        "exp": false
+        "exp": false,
+        "line": 64
       },
       {
         "file": "main.py",
         "where": "Paso 8",
-        "exp": false
+        "exp": false,
+        "line": 631
       }
     ],
     "body": "<div class=\"row\"><div class=\"section\"><h3>Monitoreo general</h3><table class=\"labels-table\"><tbody><tr><td>PSI del score de M3 vigente</td><td class=\"num\">&gt; 0,25</td></tr><tr><td>PSI ponderado por importancia</td><td class=\"num\">&gt; 0,10</td></tr><tr><td>Variables top 15 con PSI &gt;0,25</td><td class=\"num\">≥3</td></tr></tbody></table><p class=\"note\">Referencia: perfil base de 2019. AUC y ganancia llegan después, con etiquetas maduras.</p></div><div class=\"section\"><h3>Decisión activa</h3><p class=\"lead\">Actualizar M3 y M4 con meses elegibles hasta T−2.</p><p class=\"mt\">Los meses excluidos no entran al entrenamiento. Las alarmas se registran aunque el reentrenamiento ya esté programado.</p><p class=\"note\">Nivel 1 se actualiza antes de decidir sobre los modelos finales.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"policy\">¿Por qué siempre y qué haría auto?</button><button type=\"button\" class=\"why\" data-decision=\"monitor\">¿En qué difiere del PSI de M4?</button><button type=\"button\" class=\"why\" data-decision=\"fallback\">¿Qué pasa si falla?</button></div>"
@@ -1087,12 +1324,14 @@ const references=[
       {
         "file": "main.py",
         "where": "Pasos 10 y 11",
-        "exp": false
+        "exp": false,
+        "line": 845
       },
       {
         "file": "config.py",
         "where": "Corte operativo",
-        "exp": false
+        "exp": false,
+        "line": 198
       }
     ],
     "body": "<div class=\"row wide\"><div><div class=\"formula\">Mediana de la fracción inicial<br>y los óptimos ya conocidos<small>Inicio: 3,2808% · Límite inferior: 0,5% · Superior: 10%</small></div><ol class=\"numbered mt\"><li><strong>Calcular N</strong><p>Redondear la fracción del mes por la cantidad total de clientes.</p></li><li><strong>Ordenar por M5</strong><p>Score de mayor a menor, con ID como desempate.</p></li><li><strong>Marcar el top N</strong><p>enviar = 1 para esos clientes y 0 para el resto.</p></li></ol></div><div class=\"section\"><h3>Ejemplo temporal</h3><p>En enero y febrero se usa la fracción inicial. En marzo ya puede entrar a la mediana el óptimo de enero.</p><p class=\"mt\">En julio se consideran los resultados operativos maduros de enero a mayo.</p><p class=\"mt small\">Las fracciones de la mediana se acumulan desde el inicio de la operación.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"quota\">¿Por qué mediana acumulada?</button><button type=\"button\" class=\"why\" data-decision=\"score\">¿Por qué no un umbral fijo de score?</button></div>"
@@ -1107,7 +1346,8 @@ const references=[
       {
         "file": "main.py",
         "where": "Construcción de df_out",
-        "exp": false
+        "exp": false,
+        "line": 882
       },
       {
         "file": "src/comercial.py",
@@ -1118,7 +1358,8 @@ const references=[
       {
         "file": "docs/CAMPANA.md",
         "where": "",
-        "exp": false
+        "exp": false,
+        "line": 1
       }
     ],
     "body": "<div class=\"output-columns\"><div class=\"output-field\"><code>numero_de_cliente</code><p>Identifica al cliente de la foto recibida.</p></div><div class=\"output-field\"><code>probabilidad</code><p>Score oficial M5 en [0,1]. Sirve para ordenar riesgo.</p></div><div class=\"output-field\"><code>enviar</code><p>1 si pertenece al top N del cupo, 0 para el resto.</p></div></div><div class=\"row mt\"><div class=\"section\"><h3>Contexto comercial</h3><p>Segmento, prioridad, saldo, tendencia, perfil de Marketing y motivos del score.</p><p class=\"mt small\">Crítico: primera mitad del cupo. Alto: el resto. Medio: fuera del cupo hasta el 10% de la cartera. Bajo: restantes.</p></div><div class=\"section\"><h3>Comparación y trazabilidad</h3><p>Scores de M3, M4 y congelado, más señales históricas de soporte.</p><p class=\"mt small\">El índice score × saldo positivo es una heurística auxiliar. No representa pérdida esperada ni modifica el top N oficial.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"score\">Cómo interpretar el score</button><button type=\"button\" class=\"why\" data-decision=\"explain\">Cómo interpretar los motivos</button><button type=\"button\" class=\"why\" data-decision=\"industrial\">Cómo se valida la salida</button></div>"
@@ -1145,7 +1386,8 @@ const references=[
       {
         "file": "config.py",
         "where": "Ganancia y costo",
-        "exp": false
+        "exp": false,
+        "line": 35
       }
     ],
     "body": "<div class=\"row thirds\"><div class=\"section\"><h3>Ganancia al cupo</h3><p class=\"mt\">Premia BAJA+2 capturadas y descuenta los demás contactos.</p><div class=\"formula\">+$1.072.500<small>Por BAJA+2 contactada</small></div><div class=\"formula\">−$27.500<small>Por otro cliente contactado</small></div></div><div class=\"section\"><h3>AUC</h3><p class=\"mt\">Evalúa cómo el score ordena BAJA+2 frente al resto de la cartera, considerando distintos cortes.</p><p class=\"mt small\">AP y lift agregan diagnóstico. La ganancia al N entregado sigue siendo una lectura distinta.</p></div><div class=\"section\"><h3>Comparación justa</h3><p class=\"mt\">M5, M3, M4 y congelado se comparan con el mismo N, cada uno con su propio ranking.</p><p class=\"mt small\">El óptimo retrospectivo muestra lo posible con el resultado conocido. No cambia el enviar histórico.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"metrics\">¿Por qué el mismo cupo?</button><button type=\"button\" class=\"why\" data-decision=\"pandemic\">¿Puede subir AUC y caer ganancia?</button></div>"
@@ -1177,28 +1419,29 @@ const references=[
     "nav": "Perfiles de Marketing",
     "section": "07 / Explicar la campaña",
     "title": "Los contactos se agrupan por señales de riesgo",
-    "sub": "La selección usa M5. La explicación bancaria se calcula sobre M3.",
+    "sub": "La campaña usa M5 y los perfiles combinan señales bancarias de M3 y M4 con los mismos pesos 60/40.",
     "sources": [
       {
         "file": "src/marketing.py",
         "where": "construir_analisis_marketing, _elegir_clusters y _proyectar_2d",
         "exp": false,
-        "line": 525
+        "line": 547
       },
       {
         "file": "main.py",
         "where": "analisis_mkt",
-        "exp": false
+        "exp": false,
+        "line": 901
       }
     ],
-    "body": "<div class=\"row wide\"><ol class=\"numbered\"><li><strong>Tomar los clientes con enviar = 1</strong><p>La población de Marketing es la campaña oficial del mes.</p></li><li><strong>Explicar M3 con TreeSHAP</strong><p>Promediar semillas, agrupar por variable bancaria y retener aportes positivos.</p></li><li><strong>Construir los grupos</strong><p>Normalización, SVD de hasta ocho dimensiones y K-Means. Habitualmente prueba cinco o seis perfiles.</p></li><li><strong>Dibujar y describir</strong><p>UMAP lleva las señales a un mapa. Valores observados y trayectorias ayudan a interpretar cada perfil.</p></li></ol><div class=\"section\"><h3>Qué aporta al negocio</h3><p class=\"lead\">Entender qué señales comparten los contactos elegidos.</p><p class=\"mt\">Los nombres resumen variables del perfil. Los grupos describen similitud de señales, sin probar causas ni definir automáticamente una acción de retención.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"marketing\">¿Por qué agrupar aportes?</button><button type=\"button\" class=\"why\" data-decision=\"clusters\">¿Cómo se eligen los perfiles?</button><button type=\"button\" class=\"why\" data-decision=\"explain\">¿Qué muestran sus porcentajes?</button></div>"
+    "body": "<div class=\"row wide\"><ol class=\"numbered\"><li><strong>Tomar los clientes con enviar = 1</strong><p>La población de Marketing es la campaña oficial del mes.</p></li><li><strong>Combinar señales de M3 y M4</strong><p>Calcular TreeSHAP, reexpresar sus aportes y combinarlos 60/40 por variable bancaria. Retener la parte positiva.</p></li><li><strong>Construir los grupos</strong><p>Normalización, SVD de hasta ocho dimensiones y K-Means. Habitualmente prueba cinco o seis perfiles.</p></li><li><strong>Dibujar y describir</strong><p>UMAP lleva las señales a un mapa; si no está disponible, se usa t-SNE. Los valores observados ayudan a interpretar cada perfil.</p></li></ol><div class=\"section\"><h3>Qué aporta al negocio</h3><p class=\"lead\">Entender qué señales comparten los contactos elegidos.</p><p class=\"mt\">Los nombres resumen variables del perfil. Los grupos describen similitud de señales, sin probar causas ni definir automáticamente una acción de retención.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"marketing\">¿Por qué agrupar aportes?</button><button type=\"button\" class=\"why\" data-decision=\"clusters\">¿Cómo se eligen los perfiles?</button><button type=\"button\" class=\"why\" data-decision=\"explain\">¿Qué muestran sus porcentajes?</button></div>"
   },
   {
     "id": "dinamica",
-    "nav": "Trayectorias y perfiles",
+    "nav": "Tendencia y campos del CSV",
     "section": "07 / Explicar la campaña",
-    "title": "El perfil y la trayectoria responden preguntas distintas",
-    "sub": "El perfil resume señales bancarias. La dinámica resume cómo venía el score oficial y si el cliente ya entraba al cupo.",
+    "title": "La prioridad actual y la historia son lecturas distintas",
+    "sub": "El contacto se decide por el ranking actual y el cupo. El CSV también conserva información histórica para consulta.",
     "sources": [
       {
         "file": "src/marketing.py",
@@ -1209,10 +1452,11 @@ const references=[
       {
         "file": "main.py",
         "where": "tendencia_riesgo",
-        "exp": false
+        "exp": false,
+        "line": 869
       }
     ],
-    "body": "<div class=\"row\"><div class=\"section\"><h3>Dinámica de Marketing</h3><table class=\"labels-table\"><tbody><tr><td><strong>Crónico</strong></td><td>Riesgo o contactos previos persistentes.</td></tr><tr><td><strong>Agudo</strong></td><td>Salto fuerte sin contactos recientes, según reglas.</td></tr><tr><td><strong>Creciente</strong></td><td>Resto de los casos con historia.</td></tr><tr><td><strong>Sin historia</strong></td><td>Sin scores previos en la ventana.</td></tr></tbody></table></div><div class=\"section\"><h3>Tendencia del CSV</h3><p>Subiendo, Bajando o Estable usa el cambio del percentil del auxiliar largo.</p><p class=\"mt\">Un cambio mayor a +0,05 indica Subiendo. Menor a −0,05, Bajando. Si falta historia, queda Sin_historia.</p><p class=\"mt small\">Esta tendencia usa Nivel 1. La dinámica de Marketing usa el histórico de probabilidad y enviar de la campaña oficial.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"dynamics\">Ver las reglas exactas</button><button type=\"button\" class=\"why\" data-decision=\"windows\">Entender la señal del auxiliar</button></div>"
+    "body": "<div class=\"row\"><div class=\"section\"><h3>Dinámica histórica del CSV</h3><p class=\"small\">Campo conservado por compatibilidad; no determina la prioridad del dashboard.</p><table class=\"labels-table\"><tbody><tr><td><strong>Crónico</strong></td><td>Riesgo o contactos previos persistentes.</td></tr><tr><td><strong>Agudo</strong></td><td>Salto fuerte sin contactos recientes, según reglas.</td></tr><tr><td><strong>Creciente</strong></td><td>Resto de los casos con historia.</td></tr><tr><td><strong>Sin historia</strong></td><td>Sin scores previos en la ventana.</td></tr></tbody></table></div><div class=\"section\"><h3>Tendencia del CSV</h3><p>Subiendo, Bajando o Estable usa el cambio del percentil del auxiliar largo.</p><p class=\"mt\">Un cambio mayor a +0,05 indica Subiendo. Menor a −0,05, Bajando. Si falta historia, queda Sin_historia.</p><p class=\"mt small\">Esta tendencia usa Nivel 1. La dinámica de Marketing usa el histórico de probabilidad y enviar de la campaña oficial.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"dynamics\">Ver las reglas exactas</button><button type=\"button\" class=\"why\" data-decision=\"windows\">Entender la señal del auxiliar</button></div>"
   },
   {
     "id": "dashboard",
@@ -1230,10 +1474,11 @@ const references=[
       {
         "file": "src/reporte.html",
         "where": "Solapas del dashboard",
-        "exp": false
+        "exp": false,
+        "line": 127
       }
     ],
-    "body": "<div class=\"dash-grid\"><div class=\"dash-area\"><div class=\"eyebrow\">Negocio</div><h3>¿Qué campaña entregamos?</h3><p>Clientes, contactos, resultado de campañas maduras y evolución de la ganancia.</p></div><div class=\"dash-area\"><div class=\"eyebrow\">Marketing</div><h3>¿A quiénes priorizamos y qué los caracteriza?</h3><p>Perfiles, mapa, comparación de señales, dinámica y contexto de la campaña.</p></div><div class=\"dash-area\"><div class=\"eyebrow\">Alertas</div><h3>¿Qué pasó y qué requiere revisión?</h3><p>Incidentes de datos, cambios en distribuciones, modelo, entrenamiento y ejecución, con la acción tomada.</p></div><div class=\"dash-area\"><div class=\"eyebrow\">Detalle técnico</div><h3>¿Cómo se comportan los modelos?</h3><p>Arquitectura M5/M3/M4, comparaciones al mismo cupo, curvas, drift, métricas y tiempos.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"metrics\">Cómo leer las comparaciones</button><button type=\"button\" class=\"why\" data-decision=\"monitor\">Cómo leer el drift</button><button type=\"button\" class=\"why\" data-decision=\"explain\">Cómo leer la explicación comercial</button></div>"
+    "body": "<div class=\"dash-grid\"><div class=\"dash-area\"><div class=\"eyebrow\">Resultados</div><h3>¿Qué campaña entregamos?</h3><p>Clientes, contactos, resultado de campañas maduras y evolución de la ganancia.</p></div><div class=\"dash-area\"><div class=\"eyebrow\">Marketing</div><h3>¿A quiénes priorizamos y qué los caracteriza?</h3><p>Prioridad actual, perfiles, mapa, evolución de scores y comparación de señales bancarias.</p></div><div class=\"dash-area\"><div class=\"eyebrow\">Alertas</div><h3>¿Qué pasó y qué requiere revisión?</h3><p>Incidentes de datos, cambios en distribuciones, modelo, entrenamiento y ejecución, con la acción tomada.</p></div><div class=\"dash-area\"><div class=\"eyebrow\">Detalle técnico</div><h3>¿Cómo se comportan los modelos?</h3><p>Comparaciones de M5, M3, M4 y congelado al mismo cupo, curvas, drift, métricas y tiempos. Enlace a esta presentación para la arquitectura.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"metrics\">Cómo leer las comparaciones</button><button type=\"button\" class=\"why\" data-decision=\"monitor\">Cómo leer el drift</button><button type=\"button\" class=\"why\" data-decision=\"explain\">Cómo leer la explicación comercial</button></div>"
   },
   {
     "id": "operacion",
@@ -1252,7 +1497,7 @@ const references=[
         "file": "main.py",
         "where": "cmd_procesar",
         "exp": false,
-        "line": 970
+        "line": 991
       },
       {
         "file": "src/comercial.py",
@@ -1273,18 +1518,20 @@ const references=[
       {
         "file": "config.py",
         "where": "Recursos y límite",
-        "exp": false
+        "exp": false,
+        "line": 39
       },
       {
         "file": "main.py",
         "where": "cmd_recibir y entrenamiento en paralelo",
         "exp": false,
-        "line": 1017
+        "line": 1038
       },
       {
         "file": "docs/CONSIGNA.md",
         "where": "",
-        "exp": false
+        "exp": false,
+        "line": 1
       }
     ],
     "body": "<div class=\"row\"><div class=\"section\"><p class=\"big\">15 min</p><h3 class=\"mt\">Presupuesto de la consigna</h3><p>Desde recibir el archivo hasta publicar la campaña y el dashboard.</p><p class=\"mt\">La configuración actual mide el exceso y lo alerta. Tiene desactivado el corte automático del entrenamiento por tiempo.</p></div><div class=\"section\"><h3>Qué se conserva</h3><p>La carpeta completa del entorno: datos históricos, señales de Nivel 1, modelos, historial y salidas.</p><h3 class=\"mt\">Qué se ejecuta al llegar un CSV</h3><p>Recepción, controles, cierre T−2, entrenamiento, score, campaña y reporte.</p><p class=\"mt small\">La interfaz local muestra el avance de esas etapas y permite abrir las salidas.</p></div></div><div class=\"callout\">M3 y M4 entrenan en paralelo y comparten la preparación de matrices para aprovechar los recursos disponibles.</div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"time\">¿Qué incluye el tiempo?</button><button type=\"button\" class=\"why\" data-decision=\"initial\">¿Por qué no entrenar todo otra vez?</button></div>"
@@ -1294,20 +1541,28 @@ const references=[
     "nav": "Experimentos",
     "section": "09 / Experimentación",
     "title": "Qué probamos y qué decidimos",
-    "sub": "Ganancia de enero–junio de 2020 al mismo cupo, salvo la simulación de roturas de 2019.",
+    "sub": "Qué mejoró, qué descartamos y qué evidencia sostiene cada elección.",
     "sources": [
       {
         "file": "EXPERIMENTOS.md",
-        "where": "Targets, resultados al mismo cupo y m3_sin_stack",
-        "exp": true
+        "where": "Ridge, ausencia, stacking, targets y pesos",
+        "exp": true,
+        "line": 6
       },
       {
         "file": "docs/EVIDENCIA.md",
-        "where": "BAJA+3 y simulación de roturas",
-        "exp": false
+        "where": "BAJA+3",
+        "exp": false,
+        "line": 80
+      },
+      {
+        "file": "docs/evidencia/experimentos_presentacion.md",
+        "where": "Mapa de resultados, controles y límites",
+        "exp": false,
+        "line": 1
       }
     ],
-    "body": "<div class=\"table-wrap\"><table class=\"labels-table\"><thead><tr><th>Prueba</th><th>Comparación</th><th>Decisión</th></tr></thead><tbody><tr><td>Quitar stacking</td><td>−52,80 M<br><span class=\"small\">Ene–jun 2020, mismo N</span></td><td>Mantener el stacking de M3.</td></tr><tr><td>BAJA+1 negativa en M3</td><td>−35,20 M<br><span class=\"small\">Ene–jun 2020, mismo N</span></td><td>Conservar BAJA+1 y BAJA+2 como positivas.</td></tr><tr><td>Agregar BAJA+3</td><td>−27,5 a −29,7 M<br><span class=\"small\">Control propio, ene–jun</span></td><td>No incorporarla con los pesos fijos evaluados.</td></tr><tr><td>Forward fill con ≥20 rotas</td><td>36 de 36 pares favorables<br><span class=\"small\">Sep/oct 2019, roturas simuladas</span></td><td>Contingencia de scoring para roturas numerosas.</td></tr></tbody></table></div><p class=\"note\">M = millones de pesos de la métrica de consigna. Cada variante se compara con su propio control; los deltas no se suman.</p><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"stack\">Ablación de stacking</button><button type=\"button\" class=\"why\" data-decision=\"target\">Targets y pesos</button><button type=\"button\" class=\"why\" data-decision=\"ffill\">Reparación de roturas</button><button type=\"button\" class=\"why\" data-decision=\"evidence\">Cómo se compararon las pruebas</button></div>"
+    "body": "<div class=\"table-wrap\"><table class=\"labels-table experiment-table\"><thead><tr><th scope=\"col\">Prueba · abrir detalle</th><th scope=\"col\">Resultado frente a su control</th><th scope=\"col\">Decisión</th></tr></thead><tbody><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"ridge\">Imputar con Ridge</button></td><td><strong>+13,20 M → −8,80 M</strong><small>Oct–dic 2019 → ene–jun 2020</small></td><td>No incorporar Ridge.<br>Conservar el tratamiento actual.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"absence_trial\">Variables de ausencia</button></td><td><strong>−9,90 M</strong><small>Ene–jun 2020</small></td><td>Mantener el contador<br>actual de faltantes.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"ffill\">Copiar el mes anterior</button></td><td><strong>36 de 36 pares favorables</strong><small>Simulación sep/oct 2019 · ≥20 rotas</small></td><td>Reparar para puntuar<br>cuando hay ≥20 rotas.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"stack\">Quitar el stacking</button></td><td><strong>−52,80 M</strong><small>Ene–jun 2020</small></td><td>Mantener las señales<br>de los auxiliares en M3.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"target_trials\">Cambiar el target</button></td><td><strong>B+1 negativa: −35,20 M</strong><small>Agregar B+3: −27,5 a −29,7 M · ene–jun 2020</small></td><td>Conservar B+1 y B+2 positivas,<br>sin sumar B+3.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"m5_weights\">Probar pesos M3 / M4</button></td><td><strong>60/40: +9,90 M</strong><small>Ene–jun 2020 · resultados mixtos en 2019</small></td><td>Mantener 60/40.<br>La mejora depende del período.</td></tr></tbody></table></div><p class=\"note experiment-note\">M = millones de pesos de la métrica. Igual cupo dentro de cada prueba; las diferencias no se suman.</p><div class=\"whyline experiment-actions\"><button type=\"button\" class=\"why\" data-reference=\"otras-pruebas\">Otras pruebas y aprendizajes</button><button type=\"button\" class=\"why\" data-decision=\"pending_trials\">Qué queda por validar</button><button type=\"button\" class=\"why\" data-decision=\"evidence\">Cómo comparamos</button></div>"
   },
   {
     "id": "pendientes",
@@ -1319,17 +1574,20 @@ const references=[
       {
         "file": "config.py",
         "where": "",
-        "exp": false
+        "exp": false,
+        "line": 1
       },
       {
         "file": "docs/EVIDENCIA.md",
         "where": "",
-        "exp": false
+        "exp": false,
+        "line": 1
       },
       {
         "file": "EXPERIMENTOS.md",
         "where": "Pruebas pendientes",
-        "exp": true
+        "exp": true,
+        "line": 259
       }
     ],
     "body": "<div class=\"pending-row\"><strong>Pesos del ensamble</strong><p>Comparar distintas mezclas de M3 y M4 y medir ganancia, AUC y estabilidad.</p></div><div class=\"pending-row\"><strong>Exclusión por roturas</strong><p>Aislar el umbral de cantidad y la importancia de las variables dañadas.</p></div><div class=\"pending-row\"><strong>Peso del target</strong><p>Comparar peso 1× frente a 1,3952× para BAJA+2, sin cambiar las demás condiciones.</p></div><div class=\"pending-row\"><strong>Inflación</strong><p>Comparar montos nominales, percentiles e IPC bajo el mismo diseño.</p></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"ensemble\">Mezcla de modelos</button><button type=\"button\" class=\"why\" data-decision=\"quality\">Umbrales de calidad</button><button type=\"button\" class=\"why\" data-decision=\"ipc\">Tratamiento de inflación</button></div>"
@@ -1344,17 +1602,20 @@ const references=[
       {
         "file": "main.py",
         "where": "",
-        "exp": false
+        "exp": false,
+        "line": 1
       },
       {
         "file": "config.py",
         "where": "",
-        "exp": false
+        "exp": false,
+        "line": 1
       },
       {
         "file": "EXPERIMENTOS.md",
         "where": "Resultados de experimentos",
-        "exp": true
+        "exp": true,
+        "line": 52
       }
     ],
     "body": "<dl class=\"glossary\"><div><dt>Foto / T</dt><dd>Conjunto de clientes y variables de un mes.</dd></div><div><dt>Target maduro</dt><dd>Etiqueta que ya puede reconstruirse observando las fotos siguientes.</dd></div><div><dt>OOT / fuera de tiempo</dt><dd>Predicción hecha con entrenamiento anterior al mes puntuado.</dd></div><div><dt>Stacking</dt><dd>Usar señales de otros modelos como variables de un modelo final.</dd></div><div><dt>PSI / drift</dt><dd>Medida de cambio en la distribución de una variable o score.</dd></div><div><dt>Forward fill solo de estado</dt><dd>Recuperar niveles previos y conservar faltantes las variaciones afectadas.</dd></div><div><dt>SHAP / UMAP</dt><dd>Aportes del modelo / proyección visual de señales a dos dimensiones.</dd></div><div><dt>Cupo R2</dt><dd>Fracción mensual de contactos basada en resultados maduros.</dd></div></dl>"
@@ -1365,12 +1626,59 @@ const references=[
     "section": "Industrialización",
     "title": "Controles programados",
     "sub": "Abrí cada grupo para ver qué se controla y cómo responde el pipeline.",
-    "body": "<p>Controles y respuestas del pipeline. Los incidentes de cada corrida se consultan en el dashboard, en Alertas.</p><details class=\"programmed-controls\"><summary>Datos · 11 controles</summary><div class=\"controls-scroll\"><table><thead><tr><th>Control</th><th>Cuándo se activa</th><th>Respuesta del pipeline</th></tr></thead><tbody><tr><td>Falta una variable en el archivo</td><td>Columna del esquema del modelo ausente.</td><td>Trata la variable como dato faltante (NaN) para calcular los scores. No inventa valores.</td></tr><tr><td>Una variable llegó casi vacía</td><td>Al menos 99% nulos y menos de 50% en referencia.</td><td>Trata la variable como dato faltante (NaN) para calcular los scores. No inventa valores.</td></tr><tr><td>Faltan muchos más valores que el mes anterior</td><td>Aumento mayor a 50 puntos porcentuales.</td><td>Trata la variable como dato faltante (NaN) para calcular los scores. No inventa valores.</td></tr><tr><td>Una variable llegó casi toda en cero</td><td>Al menos 99% ceros y menos de 50% en referencia.</td><td>Trata la variable como dato faltante (NaN) para calcular los scores. No inventa valores.</td></tr><tr><td>Variables sin variación entre clientes</td><td>Desvío cero en una variable que variaba en referencia.</td><td>Trata la variable como dato faltante (NaN) para calcular los scores. No inventa valores.</td></tr><tr><td>Aumentaron los datos vacíos</td><td>Aumento mayor a 30 puntos porcentuales frente a referencia.</td><td>Mantiene los valores recibidos. Si se activa otro control de rotura, aplica su corrección.</td></tr><tr><td>Aumentaron los valores en cero</td><td>Aumento mayor a 30 puntos porcentuales frente a referencia.</td><td>Mantiene los valores si no cumplen una regla de rotura.</td></tr><tr><td>Cambió mucho la cantidad de clientes</td><td>Variación mayor a 30% frente al mes anterior; 50% frente a referencia si no hay mes anterior.</td><td>Registra el cambio; otro control verifica por separado los clientes ausentes.</td></tr><tr><td>Llegaron columnas nuevas</td><td>Columna nueva fuera del esquema.</td><td>Ignora las columnas que no pertenecen al esquema del modelo.</td></tr><tr><td>Los datos dañados pesan mucho en el modelo</td><td>Aviso por encima de 20%; umbral de exclusión actual: en observación.</td><td>Registra el impacto. La exclusión por importancia solo se aplica si su umbral está activado.</td></tr><tr><td>Este mes no se usará para entrenar</td><td>Más de 15 variables rotas, exclusión manual o regla de importancia activa.</td><td>Corrige las variables rotas para puntuar y excluye el mes de M3 y de los dos auxiliares.</td></tr></tbody></table></div></details><details class=\"programmed-controls\"><summary>Cambios en los datos · 3 controles</summary><div class=\"controls-scroll\"><table><thead><tr><th>Control</th><th>Cuándo se activa</th><th>Respuesta del pipeline</th></tr></thead><tbody><tr><td>Cambió la distribución de los scores</td><td>PSI del score mayor a 0.25.</td><td>Registra la alerta. La decisión de actualizar depende de la política configurada y de los datos disponibles.</td></tr><tr><td>Cambiaron datos que pesan en el modelo</td><td>PSI ponderado mayor a 0.1.</td><td>Registra la alerta. La decisión de actualizar depende de la política configurada y de los datos disponibles.</td></tr><tr><td>Cambiaron varias variables importantes</td><td>Al menos 3 de las top-15 con PSI &gt; 0,25.</td><td>Registra la alerta. La decisión de actualizar depende de la política configurada y de los datos disponibles.</td></tr></tbody></table></div></details><details class=\"programmed-controls\"><summary>Calidad del modelo · 1 controles</summary><div class=\"controls-scroll\"><table><thead><tr><th>Control</th><th>Cuándo se activa</th><th>Respuesta del pipeline</th></tr></thead><tbody><tr><td>Bajó la capacidad de ordenar el riesgo</td><td>Caída de AUC mayor a 0.012. No es una alerta independiente en todos los modos. Solo con política auto.</td><td>En modo auto, puede decidir recalibrar si hay datos sanos nuevos y no tomó antes otra decisión.</td></tr></tbody></table></div></details><details class=\"programmed-controls\"><summary>Entrenamiento · 4 controles</summary><div class=\"controls-scroll\"><table><thead><tr><th>Control</th><th>Cuándo se activa</th><th>Respuesta del pipeline</th></tr></thead><tbody><tr><td>Se agotó el tiempo para actualizar M3</td><td>Se reserva tiempo para generar scores y reportes; no equivale a exceder el límite total.</td><td>Descarta la actualización fallida y usa el último M3 válido.</td></tr><tr><td>Falló la actualización de M3</td><td>Error controlado de entrenamiento o validación; la causa exacta queda en el detalle técnico.</td><td>Descarta la actualización fallida y usa el último M3 válido.</td></tr><tr><td>Se agotó el tiempo para actualizar los auxiliares</td><td>Se reserva tiempo para generar scores y reportes; no equivale a exceder el límite total.</td><td>Descarta la actualización fallida y usa el último par completo de auxiliares válidos.</td></tr><tr><td>Falló la actualización de los auxiliares</td><td>Error controlado de entrenamiento o validación; la causa exacta queda en el detalle técnico.</td><td>Descarta la actualización fallida y usa el último par completo de auxiliares válidos.</td></tr></tbody></table></div></details><details class=\"programmed-controls\"><summary>Ejecución · 17 controles</summary><div class=\"controls-scroll\"><table><thead><tr><th>Control</th><th>Cuándo se activa</th><th>Respuesta del pipeline</th></tr></thead><tbody><tr><td>La ejecución completa superó el límite</td><td>Recepción final mayor a 900 segundos.</td><td>Conserva las salidas y registra el tiempo total medido.</td></tr><tr><td>Un cliente aparece repetido</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>Identificadores inválidos o ausentes</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>El archivo tiene un mes incorrecto</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>La entrada contiene la clase</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>El archivo no tiene clientes</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>Faltan demasiados clientes del mes anterior</td><td>Más de 10% de los IDs anteriores ausentes.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>Se intentó procesar fuera de secuencia</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>Falta un archivo necesario</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>No hay un estado válido para continuar</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>Un control detectó información futura</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>La campaña no pasó la validación</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>El archivo cambió mientras se procesaba</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>No se pudieron completar las salidas</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>La ejecución se interrumpió</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>Ya hay otra ejecución en curso</td><td>Bloqueo de concurrencia. Puede informarse solo en terminal si el reporte está ocupado.</td><td>El bloqueo impide que dos procesos escriban al mismo tiempo.</td></tr><tr><td>El mes ya estaba procesado</td><td>Aviso de terminal; no crea una alerta en el historial.</td><td>Omite el procesamiento y avisa en terminal.</td></tr></tbody></table></div></details>",
+    "body": "<p>Controles y respuestas del pipeline. Los incidentes de cada corrida se consultan en el dashboard, en Alertas.</p><details class=\"programmed-controls\"><summary>Datos · 11 controles</summary><div class=\"controls-scroll\"><table><thead><tr><th>Control</th><th>Cuándo se activa</th><th>Respuesta del pipeline</th></tr></thead><tbody><tr><td>Falta una variable en el archivo</td><td>Columna del esquema del modelo ausente.</td><td>Aísla el dato roto como desconocido (NaN). Si el mes reúne 20 o más variables rotas, intenta recuperar el valor del mismo cliente en el mes anterior para puntuar.</td></tr><tr><td>Una variable llegó casi vacía</td><td>Al menos 99% nulos y menos de 50% en referencia.</td><td>Aísla el dato roto como desconocido (NaN). Si el mes reúne 20 o más variables rotas, intenta recuperar el valor del mismo cliente en el mes anterior para puntuar.</td></tr><tr><td>Faltan muchos más valores que el mes anterior</td><td>Aumento mayor a 50 puntos porcentuales.</td><td>Aísla el dato roto como desconocido (NaN). Si el mes reúne 20 o más variables rotas, intenta recuperar el valor del mismo cliente en el mes anterior para puntuar.</td></tr><tr><td>Una variable llegó casi toda en cero</td><td>Al menos 99% ceros y menos de 50% en referencia.</td><td>Aísla el dato roto como desconocido (NaN). Si el mes reúne 20 o más variables rotas, intenta recuperar el valor del mismo cliente en el mes anterior para puntuar.</td></tr><tr><td>Variables sin variación entre clientes</td><td>Desvío cero en una variable que variaba en referencia.</td><td>Aísla el dato roto como desconocido (NaN). Si el mes reúne 20 o más variables rotas, intenta recuperar el valor del mismo cliente en el mes anterior para puntuar.</td></tr><tr><td>Aumentaron los datos vacíos</td><td>Aumento mayor a 30 puntos porcentuales frente a referencia.</td><td>Mantiene los valores recibidos. Si se activa otro control de rotura, aplica su corrección.</td></tr><tr><td>Aumentaron los valores en cero</td><td>Aumento mayor a 30 puntos porcentuales frente a referencia.</td><td>Mantiene los valores si no cumplen una regla de rotura.</td></tr><tr><td>Cambió mucho la cantidad de clientes</td><td>Variación mayor a 30% frente al mes anterior; 50% frente a referencia si no hay mes anterior.</td><td>Registra el cambio; otro control verifica por separado los clientes ausentes.</td></tr><tr><td>Llegaron columnas nuevas</td><td>Columna nueva fuera del esquema.</td><td>Ignora las columnas que no pertenecen al esquema del modelo.</td></tr><tr><td>Los datos dañados pesan mucho en el modelo</td><td>Aviso por encima de 20%; umbral de exclusión actual: en observación.</td><td>Registra el impacto. La exclusión por importancia solo se aplica si su umbral está activado.</td></tr><tr><td>Este mes no se usará para entrenar</td><td>Más de 15 variables rotas, exclusión manual o regla de importancia activa.</td><td>Corrige las variables rotas para puntuar y excluye el mes de M3, M4 y de los dos auxiliares.</td></tr></tbody></table></div></details><details class=\"programmed-controls\"><summary>Cambios en los datos · 3 controles</summary><div class=\"controls-scroll\"><table><thead><tr><th>Control</th><th>Cuándo se activa</th><th>Respuesta del pipeline</th></tr></thead><tbody><tr><td>Cambió la distribución de los scores</td><td>PSI del score mayor a 0.25.</td><td>Registra la alerta. La decisión de actualizar depende de la política configurada y de los datos disponibles.</td></tr><tr><td>Cambiaron datos que pesan en el modelo</td><td>PSI ponderado mayor a 0.1.</td><td>Registra la alerta. La decisión de actualizar depende de la política configurada y de los datos disponibles.</td></tr><tr><td>Cambiaron varias variables importantes</td><td>Al menos 3 de las top-15 con PSI &gt; 0,25.</td><td>Registra la alerta. La decisión de actualizar depende de la política configurada y de los datos disponibles.</td></tr></tbody></table></div></details><details class=\"programmed-controls\"><summary>Calidad del modelo · 1 control</summary><div class=\"controls-scroll\"><table><thead><tr><th>Control</th><th>Cuándo se activa</th><th>Respuesta del pipeline</th></tr></thead><tbody><tr><td>Bajó la capacidad de ordenar el riesgo</td><td>Caída de AUC mayor a 0.012. No es una alerta independiente en todos los modos. Solo con política auto.</td><td>En modo auto, puede decidir recalibrar si hay datos sanos nuevos y no tomó antes otra decisión.</td></tr></tbody></table></div></details><details class=\"programmed-controls\"><summary>Entrenamiento · 5 controles</summary><div class=\"controls-scroll\"><table><thead><tr><th>Control</th><th>Cuándo se activa</th><th>Respuesta del pipeline</th></tr></thead><tbody><tr><td>Falló la actualización de M4</td><td>Error controlado al entrenar M4; la recuperación se registra con su detalle técnico.</td><td>Puede conservar el M4 anterior si está disponible. Si no hay M4, usa M3 solo. Revisar el modelo utilizado antes de aceptar la campaña.</td></tr><tr><td>Se agotó el tiempo para actualizar M3</td><td>Solo si se activa el corte por tiempo. Está desactivado en la configuración actual; superar 15 minutos genera una alerta al finalizar.</td><td>Descarta la actualización fallida y usa el último M3 válido.</td></tr><tr><td>Falló la actualización de M3</td><td>Error controlado de entrenamiento o validación; la causa exacta queda en el detalle técnico.</td><td>Descarta la actualización fallida y usa el último M3 válido.</td></tr><tr><td>Se agotó el tiempo para actualizar los auxiliares</td><td>Solo si se activa el corte por tiempo. Está desactivado en la configuración actual; superar 15 minutos genera una alerta al finalizar.</td><td>Descarta la actualización fallida y usa el último par completo de auxiliares válidos.</td></tr><tr><td>Falló la actualización de los auxiliares</td><td>Error controlado de entrenamiento o validación; la causa exacta queda en el detalle técnico.</td><td>Descarta la actualización fallida y usa el último par completo de auxiliares válidos.</td></tr></tbody></table></div></details><details class=\"programmed-controls\"><summary>Ejecución · 17 controles</summary><div class=\"controls-scroll\"><table><thead><tr><th>Control</th><th>Cuándo se activa</th><th>Respuesta del pipeline</th></tr></thead><tbody><tr><td>La ejecución completa superó el límite</td><td>Recepción final mayor a 900 segundos.</td><td>Conserva las salidas y registra el tiempo total medido.</td></tr><tr><td>Un cliente aparece repetido</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>Identificadores inválidos o ausentes</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>El archivo tiene un mes incorrecto</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>La entrada contiene la clase</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>El archivo no tiene clientes</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>Faltan demasiados clientes del mes anterior</td><td>Más de 10% de los IDs anteriores ausentes.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>Se intentó procesar fuera de secuencia</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>Falta un archivo necesario</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>No hay un estado válido para continuar</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>Un control detectó información futura</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>La campaña no pasó la validación</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>El archivo cambió mientras se procesaba</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>No se pudieron completar las salidas</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>La ejecución se interrumpió</td><td>Validación o error de ejecución.</td><td>Interrumpe este intento y conserva el estado confirmado anterior.</td></tr><tr><td>Ya hay otra ejecución en curso</td><td>Bloqueo de concurrencia. Puede informarse solo en terminal si el reporte está ocupado.</td><td>El bloqueo impide que dos procesos escriban al mismo tiempo.</td></tr><tr><td>El mes ya estaba procesado</td><td>Aviso de terminal; no crea una alerta en el historial.</td><td>Omite el procesamiento y avisa en terminal.</td></tr></tbody></table></div></details>",
     "sources": [
       {
         "file": "src/alertas.py",
         "where": "catalogo_alertas",
-        "exp": false
+        "exp": false,
+        "line": 9
+      },
+      {
+        "file": "main.py",
+        "where": "Bloques de entrenamiento, recuperación y prob_oficial",
+        "exp": false,
+        "line": 650
+      },
+      {
+        "file": "src/operacion.py",
+        "where": "presupuesto",
+        "exp": false,
+        "line": 42
+      },
+      {
+        "file": "src/calidad.py",
+        "where": "aplicar_ffill_solo_estado",
+        "exp": false,
+        "line": 198
+      }
+    ]
+  },
+  {
+    "id": "otras-pruebas",
+    "nav": "Otras pruebas y aprendizajes",
+    "section": "09 / Experimentación",
+    "title": "Más datos, otras señales y cambios de contexto",
+    "sub": "Resultados complementarios que explican el equilibrio entre calidad, tiempo y estabilidad.",
+    "body": "<div class=\"experiment-details\"><section><h3>Muestreo y semillas</h3><p>Se ensayaron más ejemplos de CONTINUA y más semillas. La comparación posterior de nueve muestras mejoró 2,20 M al aumentar solo M4, pero el mes completo pasó de 10 min 50 s a 14 min 50 s.</p><button type=\"button\" class=\"why\" data-decision=\"sampling\">Ver las dos pruebas de muestreo</button></section><section><h3>Más historia y otro target en los auxiliares</h3><p>Agregar historia al auxiliar largo perdió 29,70 M. Hacerlo multiclase perdió 4,40 M. Ambas comparaciones usaron la referencia experimental con tres semillas y mayor muestreo, en enero–junio de 2020.</p><button type=\"button\" class=\"why\" data-decision=\"windows\">Ver diseño y comparación</button></section><section><h3>Pandemia y modelos adicionales</h3><p>Un buen AUC puede coexistir con baja ganancia si hay pocas bajas y el cupo es grande. Además, algunas reglas y modelos que mejoraban 2019 dejaron de funcionar en 2020.</p><button type=\"button\" class=\"why\" data-decision=\"pandemic\">Ver febrero y las señales probadas</button></section><section><h3>Perfiles para Marketing</h3><p>La idea de agrupar contactos por señales de riesgo se implementó en la salida. Sirve para describir la campaña; todavía no demuestra que una acción por perfil produzca más retención.</p><button type=\"button\" class=\"why\" data-reference=\"marketing\">Ver cómo se construyen los perfiles</button></section></div>",
+    "sources": [
+      {
+        "file": "EXPERIMENTOS.md",
+        "where": "Muestreo, auxiliares y modelos adicionales",
+        "exp": true,
+        "line": 52
+      },
+      {
+        "file": "docs/evidencia/submuestreo_m3_m4_20261210.md",
+        "where": "Comparación de calidad y tiempo",
+        "exp": false,
+        "line": 1
+      },
+      {
+        "file": "src/marketing.py",
+        "where": "Construcción de perfiles comerciales",
+        "exp": false,
+        "line": 547
       }
     ]
   }
@@ -1382,10 +1690,10 @@ const fileDescriptions={
   "src/calidad.py": "Valida el padrón, detecta variables rotas y aplica las reglas de exclusión y reparación.",
   "src/features.py": "Construye historia, percentiles y variables bancarias, e implementa la transformación ante drift.",
   "src/stacking.py": "Entrena los auxiliares fuera de tiempo y transforma sus scores históricos en señales para M3.",
-  "src/modelos.py": "Entrena LightGBM con muestreo y pesos, y combina las predicciones de sus semillas.",
+  "src/modelos.py": "Entrena LightGBM, promedia semillas, corrige el muestreo y calcula los aportes que explican cada score.",
   "src/monitoreo.py": "Mide drift y rendimiento, calcula el cupo mensual y evalúa la recalibración.",
   "src/comercial.py": "Valida IDs, scores y cupo del CSV, y construye resúmenes comerciales de la campaña.",
-  "src/marketing.py": "Explica los scores, agrupa contactos en perfiles y prepara su mapa y dinámica.",
+  "src/marketing.py": "Combina aportes bancarios de M3 y M4, agrupa los contactos y prepara perfiles y mapas para Marketing.",
   "src/reporte.py": "Reúne resultados, alertas y métricas para generar los reportes.",
   "src/reporte.html": "Define las cuatro solapas y las visualizaciones del dashboard.",
   "src/operacion.py": "Gestiona bloqueos, transacciones y recuperación para publicar cada mes de forma consistente.",
@@ -1398,7 +1706,15 @@ const fileDescriptions={
   "README.md": "Resume la arquitectura y los pasos para poner en marcha el pipeline.",
   "docs/evidencia/bo_resultados.json": "Guarda los mejores parámetros y resultados de la búsqueda de hiperparámetros de M3.",
   "docs/imagenes/m3_features_1554.svg": "Muestra el desglose de las 1.554 variables que recibe M3.",
-  "src/alertas.py": "Convierte los incidentes registrados en alertas que explican qué ocurrió, qué acción se tomó y qué revisar."
+  "src/alertas.py": "Convierte los incidentes registrados en alertas que explican qué ocurrió, qué acción se tomó y qué revisar.",
+  "exp_senales.py": "Activa variantes experimentales y compara sus resultados con un control.",
+  "exp_pesos_m5_2019.py": "Compara 14 pesos M3/M4 en promedio de scores y de rankings, con cupo común y remuestreo.",
+  "resultados/ridge_vs_ffill/oct_dic_2019_resumen.csv": "Resume Ridge fijo y móvil frente al control, por semilla y como ensamble, en el cierre de 2019.",
+  "resultados/ridge_vs_ffill/ene_jun_2020_resumen_ensemble.csv": "Muestra por mes la ganancia de Ridge, la copia del mes anterior y el control en 2020.",
+  "resultados/pesos_m5_m3_m4/RESUMEN_PESOS_M5.md": "Describe el ensayo de pesos, sus períodos y los resultados de cada forma de combinar M3 y M4.",
+  "resultados/pesos_m5_m3_m4/resumen_pesos_m5.csv": "Guarda las 112 combinaciones de período, modo y peso, con ganancia, AUC e incertidumbre.",
+  "docs/evidencia/submuestreo_m3_m4_20261210.md": "Resume nueve combinaciones de muestreo y la comparación del tiempo mensual completo.",
+  "docs/evidencia/experimentos_presentacion.md": "Reúne los hallazgos de la presentación, sus controles, fuentes y límites."
 };
 const slides=[
   {
@@ -1412,12 +1728,14 @@ const slides=[
       {
         "file": "main.py",
         "where": "",
-        "exp": false
+        "exp": false,
+        "line": 1
       },
       {
         "file": "config.py",
         "where": "",
-        "exp": false
+        "exp": false,
+        "line": 1
       }
     ]
   },
@@ -1482,12 +1800,14 @@ const slides=[
       {
         "file": "config.py",
         "where": "Calidad de datos",
-        "exp": false
+        "exp": false,
+        "line": 73
       },
       {
         "file": "main.py",
         "where": "Contingencia de scoring",
-        "exp": false
+        "exp": false,
+        "line": 578
       }
     ]
   },
@@ -1515,13 +1835,13 @@ const slides=[
         "file": "src/modelos.py",
         "where": "entrenar_lgb",
         "exp": false,
-        "line": 224
+        "line": 283
       },
       {
         "file": "README.md",
         "where": "Cómo se generan las señales de riesgo del stacking",
         "exp": false,
-        "line": 31
+        "line": 37
       }
     ]
   },
@@ -1543,12 +1863,13 @@ const slides=[
         "file": "src/modelos.py",
         "where": "entrenar_lgb",
         "exp": false,
-        "line": 224
+        "line": 283
       },
       {
         "file": "config.py",
         "where": "CFG_ET_DRIFT y CFG_STACK_V2",
-        "exp": false
+        "exp": false,
+        "line": 168
       }
     ]
   },
@@ -1563,7 +1884,8 @@ const slides=[
       {
         "file": "main.py",
         "where": "Score oficial y selección de contactos",
-        "exp": false
+        "exp": false,
+        "line": 806
       },
       {
         "file": "src/monitoreo.py",
@@ -1574,7 +1896,8 @@ const slides=[
       {
         "file": "config.py",
         "where": "PESO_MODELO_2",
-        "exp": false
+        "exp": false,
+        "line": 162
       }
     ]
   },
@@ -1584,12 +1907,13 @@ const slides=[
     "section": "07 / Salidas",
     "title": "Contactos priorizados y perfiles para Marketing",
     "sub": "La salida reúne la decisión de contacto y señales que ayudan a interpretarla.",
-    "body": "<div class=\"row\"><div class=\"section\"><h3>CSV de campaña</h3><p>Una fila por cliente, ordenada por riesgo.</p><div class=\"output-fields\"><div><code>numero_de_cliente</code><span>Identifica a quién contactar.</span></div><div><code>probabilidad</code><span>Score M5 que ordena el riesgo.</span></div><div><code>enviar</code><span>1 para el top N; 0 para el resto.</span></div></div><p class=\"note\">Incluye prioridad, tendencia y contexto comercial.</p></div><div class=\"section\"><h3>Perfiles para Marketing</h3><ol class=\"numbered\"><li><strong>Explicar el riesgo</strong><p>TreeSHAP identifica señales de M3 para los contactos elegidos por M5.</p></li><li><strong>Agrupar señales parecidas</strong><p>Se construyen perfiles con patrones bancarios similares.</p></li><li><strong>Describir y visualizar</strong><p>Un mapa y valores típicos ayudan a interpretar cada perfil.</p></li></ol><p class=\"small\">Los perfiles describen señales del modelo; no prueban causas de abandono.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-reference=\"salida\">Ver columnas del CSV</button><button type=\"button\" class=\"why\" data-decision=\"marketing\">Cómo se explican los contactos</button><button type=\"button\" class=\"why\" data-reference=\"marketing\">Cómo se construyen los perfiles</button></div>",
+    "body": "<div class=\"row\"><div class=\"section\"><h3>CSV de campaña</h3><p>Una fila por cliente, ordenada por riesgo.</p><div class=\"output-fields\"><div><code>numero_de_cliente</code><span>Identifica a quién contactar.</span></div><div><code>probabilidad</code><span>Score M5 que ordena el riesgo.</span></div><div><code>enviar</code><span>1 para el top N; 0 para el resto.</span></div></div><p class=\"note\">Incluye prioridad, tendencia y contexto comercial.</p></div><div class=\"section\"><h3>Perfiles para Marketing</h3><ol class=\"numbered\"><li><strong>Explicar el riesgo</strong><p>Combina señales de M3 y M4 con pesos 60/40 para explicar los contactos de M5.</p></li><li><strong>Agrupar señales parecidas</strong><p>Se construyen perfiles con patrones bancarios similares.</p></li><li><strong>Describir y visualizar</strong><p>Un mapa y valores típicos ayudan a interpretar cada perfil.</p></li></ol><p class=\"small\">Los perfiles describen señales del modelo; no prueban causas de abandono.</p></div></div><div class=\"whyline\"><button type=\"button\" class=\"why\" data-reference=\"salida\">Ver columnas del CSV</button><button type=\"button\" class=\"why\" data-decision=\"marketing\">Cómo se explican los contactos</button><button type=\"button\" class=\"why\" data-reference=\"marketing\">Cómo se construyen los perfiles</button></div>",
     "sources": [
       {
         "file": "main.py",
         "where": "Exportación del CSV de campaña",
-        "exp": false
+        "exp": false,
+        "line": 882
       },
       {
         "file": "src/comercial.py",
@@ -1601,12 +1925,13 @@ const slides=[
         "file": "src/marketing.py",
         "where": "construir_analisis_marketing",
         "exp": false,
-        "line": 525
+        "line": 547
       },
       {
         "file": "docs/CAMPANA.md",
         "where": "",
-        "exp": false
+        "exp": false,
+        "line": 1
       }
     ]
   },
@@ -1616,7 +1941,7 @@ const slides=[
     "section": "08 / Industrialización",
     "title": "Qué hacemos si algo falla",
     "sub": "Cada incidente tiene una respuesta: detener el intento, usar un respaldo válido o continuar con una alerta.",
-    "body": "<div class=\"ops-grid\">\n<div class=\"ops-response\">\n <h3>Qué falla → qué hace el pipeline</h3>\n <table class=\"ops-table\"><thead><tr><th scope=\"col\">Situación</th><th scope=\"col\">Respuesta</th></tr></thead><tbody>\n  <tr class=\"ops-stop\"><th scope=\"row\">Entrada o publicación inválida</th><td><strong>Detiene el intento.</strong> No confirma el mes y conserva o restaura el estado anterior.</td></tr>\n  <tr><th scope=\"row\">Falla un auxiliar</th><td>Recupera <strong>juntos</strong> el último auxiliar largo y el corto válidos.</td></tr>\n  <tr><th scope=\"row\">Falla el nuevo M3</th><td>Calcula el riesgo con el <strong>último M3 válido</strong>.</td></tr>\n  <tr><th scope=\"row\">Falla el nuevo M4</th><td>Usa el <strong>M4 anterior válido</strong>. Si no hay uno, la campaña usa <strong>M3 solo</strong>.</td></tr>\n </tbody></table>\n <p class=\"ops-condition\">Para continuar, el respaldo debe ser válido y las salidas deben pasar los controles.</p>\n</div>\n<div class=\"ops-monitor\">\n <h3>Qué vigilamos</h3>\n <dl class=\"ops-watch\">\n  <div><dt>Datos</dt><dd>Variables rotas y cambios en los clientes recibidos.</dd></div>\n  <div><dt>Drift</dt><dd>Cambios en la distribución de variables y scores, medidos con PSI.</dd></div>\n  <div><dt>Ejecución</dt><dd>Errores, modelos de respaldo utilizados y duración.</dd></div>\n </dl>\n <div class=\"ops-alert\"><span class=\"ops-alert-label\">DÓNDE QUEDA VISIBLE</span><h4>Dashboard · Alertas</h4><p>Qué pasó → qué hizo el pipeline → qué revisar.</p><p class=\"ops-alert-note\">Avisos durante la corrida y registro de la causa y la respuesta.</p></div>\n</div>\n</div>\n<div class=\"ops-time\"><strong>Objetivo: 15 min por CSV</strong><span>Si se supera, conserva las salidas válidas y registra el exceso como alerta.</span></div>\n<div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"industrial\">Cómo recupera una interrupción</button><button type=\"button\" class=\"why\" data-decision=\"fallback\">Detalle de los respaldos</button><button type=\"button\" class=\"why\" data-reference=\"controles\">Ver controles programados</button><button type=\"button\" class=\"why\" data-reference=\"monitoreo\">Umbrales y actualización</button></div>",
+    "body": "<div class=\"ops-grid\">\n<div class=\"ops-response\">\n <h3>Qué falla → qué hace el pipeline</h3>\n <table class=\"ops-table\"><thead><tr><th scope=\"col\">Situación</th><th scope=\"col\">Respuesta</th></tr></thead><tbody>\n  <tr class=\"ops-stop\"><th scope=\"row\">Entrada o publicación inválida</th><td><strong>Detiene el intento.</strong> No confirma el mes y conserva o restaura el estado anterior.</td></tr>\n  <tr><th scope=\"row\">Falla un auxiliar</th><td>Recupera <strong>juntos</strong> el último auxiliar largo y el corto válidos.</td></tr>\n  <tr><th scope=\"row\">Falla el nuevo M3</th><td>Calcula el riesgo con el <strong>último M3 válido</strong>.</td></tr>\n  <tr><th scope=\"row\">Falla el nuevo M4</th><td>Puede conservar el <strong>M4 anterior</strong>. Si no hay uno disponible, usa <strong>M3 solo</strong>; registra la recuperación.</td></tr>\n </tbody></table>\n <p class=\"ops-condition\">Para continuar, el respaldo debe ser válido y las salidas deben pasar los controles.</p>\n</div>\n<div class=\"ops-monitor\">\n <h3>Qué vigilamos</h3>\n <dl class=\"ops-watch\">\n  <div><dt>Datos</dt><dd>Variables rotas y cambios en los clientes recibidos.</dd></div>\n  <div><dt>Drift</dt><dd>Cambios en la distribución de variables y scores, medidos con PSI.</dd></div>\n  <div><dt>Ejecución</dt><dd>Errores, modelos de respaldo utilizados y duración.</dd></div>\n </dl>\n <div class=\"ops-alert\"><span class=\"ops-alert-label\">DÓNDE QUEDA VISIBLE</span><h4>Dashboard · Alertas</h4><p>Qué pasó → qué hizo el pipeline → qué revisar.</p><p class=\"ops-alert-note\">Avisos durante la corrida y registro de la causa y la respuesta.</p></div>\n</div>\n</div>\n<div class=\"ops-time\"><strong>Objetivo: 15 min por CSV</strong><span>No corta el entrenamiento al llegar al límite. Si se supera, conserva las salidas válidas y genera una alerta.</span></div>\n<div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"industrial\">Cómo recupera una interrupción</button><button type=\"button\" class=\"why\" data-decision=\"fallback\">Detalle de los respaldos</button><button type=\"button\" class=\"why\" data-reference=\"controles\">Ver controles programados</button><button type=\"button\" class=\"why\" data-reference=\"monitoreo\">Umbrales y actualización</button></div>",
     "sources": [
       {
         "file": "main.py",
@@ -1655,20 +1980,28 @@ const slides=[
     "nav": "Experimentos",
     "section": "09 / Experimentación",
     "title": "Qué probamos y qué decidimos",
-    "sub": "Ganancia de enero–junio de 2020 al mismo cupo, salvo la simulación de roturas de 2019.",
+    "sub": "Qué mejoró, qué descartamos y qué evidencia sostiene cada elección.",
     "sources": [
       {
         "file": "EXPERIMENTOS.md",
-        "where": "Targets, resultados al mismo cupo y m3_sin_stack",
-        "exp": true
+        "where": "Ridge, ausencia, stacking, targets y pesos",
+        "exp": true,
+        "line": 6
       },
       {
         "file": "docs/EVIDENCIA.md",
-        "where": "BAJA+3 y simulación de roturas",
-        "exp": false
+        "where": "BAJA+3",
+        "exp": false,
+        "line": 80
+      },
+      {
+        "file": "docs/evidencia/experimentos_presentacion.md",
+        "where": "Mapa de resultados, controles y límites",
+        "exp": false,
+        "line": 1
       }
     ],
-    "body": "<div class=\"table-wrap\"><table class=\"labels-table\"><thead><tr><th>Prueba</th><th>Comparación</th><th>Decisión</th></tr></thead><tbody><tr><td>Quitar stacking</td><td>−52,80 M<br><span class=\"small\">Ene–jun 2020, mismo N</span></td><td>Mantener el stacking de M3.</td></tr><tr><td>BAJA+1 negativa en M3</td><td>−35,20 M<br><span class=\"small\">Ene–jun 2020, mismo N</span></td><td>Conservar BAJA+1 y BAJA+2 como positivas.</td></tr><tr><td>Agregar BAJA+3</td><td>−27,5 a −29,7 M<br><span class=\"small\">Control propio, ene–jun</span></td><td>No incorporarla con los pesos fijos evaluados.</td></tr><tr><td>Forward fill con ≥20 rotas</td><td>36 de 36 pares favorables<br><span class=\"small\">Sep/oct 2019, roturas simuladas</span></td><td>Contingencia de scoring para roturas numerosas.</td></tr></tbody></table></div><p class=\"note\">M = millones de pesos de la métrica de consigna. Cada variante se compara con su propio control; los deltas no se suman.</p><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"stack\">Ablación de stacking</button><button type=\"button\" class=\"why\" data-decision=\"target\">Targets y pesos</button><button type=\"button\" class=\"why\" data-decision=\"ffill\">Reparación de roturas</button><button type=\"button\" class=\"why\" data-decision=\"evidence\">Cómo se compararon las pruebas</button></div>"
+    "body": "<div class=\"table-wrap\"><table class=\"labels-table experiment-table\"><thead><tr><th scope=\"col\">Prueba · abrir detalle</th><th scope=\"col\">Resultado frente a su control</th><th scope=\"col\">Decisión</th></tr></thead><tbody><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"ridge\">Imputar con Ridge</button></td><td><strong>+13,20 M → −8,80 M</strong><small>Oct–dic 2019 → ene–jun 2020</small></td><td>No incorporar Ridge.<br>Conservar el tratamiento actual.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"absence_trial\">Variables de ausencia</button></td><td><strong>−9,90 M</strong><small>Ene–jun 2020</small></td><td>Mantener el contador<br>actual de faltantes.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"ffill\">Copiar el mes anterior</button></td><td><strong>36 de 36 pares favorables</strong><small>Simulación sep/oct 2019 · ≥20 rotas</small></td><td>Reparar para puntuar<br>cuando hay ≥20 rotas.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"stack\">Quitar el stacking</button></td><td><strong>−52,80 M</strong><small>Ene–jun 2020</small></td><td>Mantener las señales<br>de los auxiliares en M3.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"target_trials\">Cambiar el target</button></td><td><strong>B+1 negativa: −35,20 M</strong><small>Agregar B+3: −27,5 a −29,7 M · ene–jun 2020</small></td><td>Conservar B+1 y B+2 positivas,<br>sin sumar B+3.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"m5_weights\">Probar pesos M3 / M4</button></td><td><strong>60/40: +9,90 M</strong><small>Ene–jun 2020 · resultados mixtos en 2019</small></td><td>Mantener 60/40.<br>La mejora depende del período.</td></tr></tbody></table></div><p class=\"note experiment-note\">M = millones de pesos de la métrica. Igual cupo dentro de cada prueba; las diferencias no se suman.</p><div class=\"whyline experiment-actions\"><button type=\"button\" class=\"why\" data-reference=\"otras-pruebas\">Otras pruebas y aprendizajes</button><button type=\"button\" class=\"why\" data-decision=\"pending_trials\">Qué queda por validar</button><button type=\"button\" class=\"why\" data-decision=\"evidence\">Cómo comparamos</button></div>"
   }
 ];
 
