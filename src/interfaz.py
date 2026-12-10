@@ -19,9 +19,9 @@ import uuid
 REPO = Path(__file__).resolve().parents[1]
 ETAPAS = [
     ('recepcion', 'Recibir el CSV'), ('validacion', 'Validar archivo y clientes'),
-    ('calidad', 'Controlar calidad y etiquetas'), ('auxiliares', 'Actualizar los dos auxiliares'),
-    ('features', 'Construir variables y medir cambios'), ('m3', 'Actualizar M3'),
-    ('scores', 'Calcular y comparar scores'), ('campana', 'Preparar la campaña'),
+    ('calidad', 'Controlar calidad y etiquetas'), ('auxiliares', 'Actualizar los auxiliares de M3'),
+    ('features', 'Construir variables y medir cambios'), ('m3', 'Actualizar los modelos'),
+    ('scores', 'Calcular scores y combinar modelos'), ('campana', 'Preparar la campaña'),
     ('publicacion', 'Publicar CSV y dashboard'),
 ]
 

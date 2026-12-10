@@ -651,7 +651,8 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     usar_m2 = bool(getattr(cfg, "USAR_MODELO_2", False))
     progreso.etapa(
         "m3",
-        ("Reentrenando M3 + ET_drift_pruned en paralelo." if usar_m2 else "Reentrenando el modelo final M3.")
+        (("Reentrenando M3 y M4 en paralelo." if getattr(cfg, "ENTRENAR_EN_PARALELO", True)
+          else "Reentrenando M3 y M4 en secuencia.") if usar_m2 else "Reentrenando el modelo final M3.")
         if decision["accion"] != "score"
         else "La política conserva los modelos vigentes: no corresponde reentrenarlos.",
     )
@@ -797,7 +798,11 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     elif usar_m2 and m2 is not None and m2.drifted_vars:
         X_m2_mes = features.preparar_matriz_m2(X_fe_mes, fuente_corr, mes, m2.drifted_vars, orig_set, cache_pct_extra)
 
-    progreso.etapa("scores", "Calculando los scores oficiales y comparándolos con el stack congelado de 2019.")
+    progreso.etapa("scores", (
+        "Calculando los scores de M3 y M4, combinándolos en M5 y puntuando con el congelado de 2019."
+        if usar_m2 and m2 is not None else
+        "Calculando los scores de M3 y del congelado de 2019."
+    ))
     prob_m3 = m3.predecir(X_mes)
     preds = {}
     modelo_oficial_nombre = "stack_v2"

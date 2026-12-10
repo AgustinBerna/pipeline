@@ -59,9 +59,9 @@ Son resultados reportados de una comparación de señales, con tres semillas y 1
 
 ## Significado comercial del score
 
-La columna obligatoria `probabilidad` contiene el score de M3 corregido por el muestreo de negativos. Con target combinado y ponderado, esa transformación no demuestra calibración respecto a BAJA+2. El dashboard lo explicita y los segmentos se definen por posición en el ranking.
+La columna obligatoria `probabilidad` contiene el score oficial M5: 60% M3 + 40% M4, después de corregir los scores de cada modelo por el muestreo de negativos. Si no hay M4 disponible, usa M3. Con target combinado y ponderado, esa transformación no demuestra calibración respecto a BAJA+2. Los segmentos se definen por posición en el ranking.
 
-La prioridad por saldo es un índice auxiliar `score × max(saldo, 0)`. No es una pérdida esperada. Los motivos del score son aportes parciales de variables originales y sus derivados directos por caminos de los árboles: no son SHAP, no cubren todo el stacking y no son causas de abandono.
+La prioridad por saldo es un índice auxiliar `score × max(saldo, 0)`. No es una pérdida esperada. En una campaña M5, los motivos combinan aportes TreeSHAP de M3 y M4 reexpresados en la escala del score, agrupando variables originales y sus derivados directos. El análisis de Marketing también combina ambos modelos; excluye stacking y fechas, conserva aportes positivos y agrupa perfiles similares. Son explicaciones parciales del comportamiento de los modelos, no causas de abandono ni una descomposición completa del score. Cuando la campaña usa M3 solo, `motivos_riesgo` conserva el método de caminos de árboles, mientras el análisis de Marketing usa TreeSHAP de M3.
 
 ## Comparación nueva con cartera completa
 
