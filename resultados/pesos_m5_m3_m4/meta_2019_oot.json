@@ -1,0 +1,144 @@
+{
+  "201908": {
+    "train_hasta": 201906,
+    "n_meses_train": 6,
+    "meses_train": [
+      201901,
+      201902,
+      201903,
+      201904,
+      201905,
+      201906
+    ],
+    "n_clientes": 131775,
+    "n_baja2": 543,
+    "drifted_vars": [
+      [
+        "chomebanking_transacciones",
+        1.046
+      ],
+      [
+        "ctransferencias_recibidas",
+        1.028
+      ],
+      [
+        "mtransferencias_recibidas",
+        0.974
+      ]
+    ],
+    "tiempo_s": 275.9
+  },
+  "201909": {
+    "train_hasta": 201907,
+    "n_meses_train": 7,
+    "meses_train": [
+      201901,
+      201902,
+      201903,
+      201904,
+      201905,
+      201906,
+      201907
+    ],
+    "n_clientes": 133419,
+    "n_baja2": 615,
+    "drifted_vars": [
+      [
+        "chomebanking_transacciones",
+        0.64
+      ],
+      [
+        "ctransferencias_recibidas",
+        0.558
+      ],
+      [
+        "mtransferencias_recibidas",
+        0.531
+      ]
+    ],
+    "tiempo_s": 320.7
+  },
+  "201910": {
+    "train_hasta": 201908,
+    "n_meses_train": 8,
+    "meses_train": [
+      201901,
+      201902,
+      201903,
+      201904,
+      201905,
+      201906,
+      201907,
+      201908
+    ],
+    "n_clientes": 135633,
+    "n_baja2": 632,
+    "drifted_vars": [],
+    "tiempo_s": 306.1
+  },
+  "201911": {
+    "train_hasta": 201909,
+    "n_meses_train": 9,
+    "meses_train": [
+      201901,
+      201902,
+      201903,
+      201904,
+      201905,
+      201906,
+      201907,
+      201908,
+      201909
+    ],
+    "n_clientes": 137523,
+    "n_baja2": 791,
+    "drifted_vars": [
+      [
+        "chomebanking_transacciones",
+        1.494
+      ],
+      [
+        "mforex_sell",
+        0.724
+      ]
+    ],
+    "tiempo_s": 401.0
+  },
+  "201912": {
+    "train_hasta": 201910,
+    "n_meses_train": 10,
+    "meses_train": [
+      201901,
+      201902,
+      201903,
+      201904,
+      201905,
+      201906,
+      201907,
+      201908,
+      201909,
+      201910
+    ],
+    "n_clientes": 139555,
+    "n_baja2": 601,
+    "drifted_vars": [
+      [
+        "chomebanking_transacciones",
+        1.55
+      ],
+      [
+        "Visa_Fvencimiento",
+        1.296
+      ],
+      [
+        "mforex_sell",
+        0.701
+      ],
+      [
+        "Visa_Finiciomora",
+        0.546
+      ]
+    ],
+    "tiempo_s": 372.2
+  }
+}

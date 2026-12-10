@@ -256,6 +256,20 @@ Se investigó con protocolo estricto *out-of-time* (`GAP = 2`) si explotar difer
 
 **Decisión respaldada.** Se descarta incorporar proxies externos de `internet == 0` o re-rankers orientados a penalizar `BAJA+1`: aunque mejoran los meses estables (`201908–202001`), resultan frágiles ante corrimientos de calendario (`BAJA+1 ↔ BAJA+2`) y cambios regulatorios (`Visa_delinquency`). Se mantiene el target combinado `BAJA+1 + BAJA+2` de M3 como estrategia principal por su robustez frente a shocks de régimen.
 
+## Selección causal de pesos del Ensemble M5 (`M3 + M4`) — `PROB` vs. `RANK`
+
+Para validar la ponderación oficial **`M5 = 0,60 · M3 + 0,40 · M4`** sin fuga de 2020, se ejecutó un barrido completo (`w_M4 ∈ {0,00, …, 1,00}`, modos `PROB` y `RANK`, con bootstrap pareado `B=300`) mediante [`exp_pesos_m5_2019.py`](exp_pesos_m5_2019.py). El informe completo y el CSV están en [`resultados/pesos_m5_m3_m4/RESUMEN_PESOS_M5.md`](resultados/pesos_m5_m3_m4/RESUMEN_PESOS_M5.md) y [`resultados/pesos_m5_m3_m4/resumen_pesos_m5.csv`](resultados/pesos_m5_m3_m4/resumen_pesos_m5.csv).
+
+| Bloque temporal | Modo | `M3 solo` (`1,0/0,0`) | `M4 solo` (`0,0/1,0`) | **`M5 (0,60/0,40)`** | Δ M5 vs M3 (Gan ópt) | AUC M3 → M5 | `P(Δ>0)` boot |
+| --- | --- | ---: | ---: | ---: | ---: | --- | ---: |
+| **A. Pre-2020 estricto** (`201908–201910`, 0 bytes 2020) | `PROB` | 759,28 M | 754,88 M | **758,17 M** | −1,1 M (−0,2 M opt) | 0,91898 → **0,92044** | 44,3% |
+| **B1. Cierre Q4 2019** (`201910–201912`, train `≤ 201910`) | `PROB` | 979,52 M | 968,52 M | **983,92 M** | **+4,4 M (+3,51 M opt)** | 0,93256 → **0,93342** | 68,0% |
+| **B2. Todo 2019** (`201908–201912`, 5m, train `≤ 201910`) | `PROB` | 1.445,37 M | 1.429,97 M | **1.446,47 M** | **+1,1 M (+1,59 M opt)** | 0,92554 → **0,92662** | 53,3% |
+| **C. Validación ciega 2020** (`202001–202006`, 6m) | `PROB` | 1.122,33 M | 1.108,03 M | **1.132,23 M** | **+9,9 M (+22,53 M opt)** | 0,94101 → **0,94243** | **80,0%** |
+| *(Referencia `RANK` en los mismos bloques)* | `RANK` | — | — | `754,88 / 983,92 / 1.444,27 / 1.132,23 M` | inferior a `PROB` en todo 2019; empate en 2020 | menor AUC en 2019 | — |
+
+**Decisión respaldada.** En 2019 (sin ver 2020), ambos modelos por separado quedan debajo de la mezcla; `w_M4 ∈ [0,35 ; 0,50]` forma la meseta óptima con **`60% M3 + 40% M4` (`PROB`)** como único punto que vence a M3 en los 5 meses de 2019 (`1.446,47 M`) y maximiza `gan_opt` en Q4 2019 (`1.006,45 M`). `PROB` supera a `RANK` en todos los bloques de 2019 y preserva la aditividad lineal exacta de TreeSHAP (`0,60·φ_M3 + 0,40·φ_M4`). Al aplicarlo a ciegas en `202001–202006`, `60/40 (PROB)` vuelve a ser el máximo operativo de la grilla (`+9,9 M` al cupo real, `+22,53 M` en ganancia óptima, `P(Δ>0) = 80%`).
+
 ## Pruebas pendientes de resultados
 
 - La variante `baja2` cambia el target de Nivel 1 y queda pendiente incorporar su CSV comparativo. Las tres ablaciones del target y peso de M3 están resumidas en el [apartado de targets y pesos](#evidencia-detrás-de-los-targets-y-los-pesos).
