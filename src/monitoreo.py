@@ -234,18 +234,22 @@ def elegir_fraccion_corte(historial: list[dict], frac_inicial: float, mes_actual
     return float(np.clip(f, cfg.FRAC_CORTE_MIN, cfg.FRAC_CORTE_MAX))
 
 
-def elegir_corte_mensual(historial, frac_inicial, mes_actual):
-    """Mediana acumulada del corte inicial y los rankings operativos maduros."""
+def elegir_corte_mensual(historial, frac_inicial, mes_actual, cortes_calibracion=None):
+    """Mediana acumulada de los cortes óptimos de todos los meses maduros (<= mes_actual - GAP_CLASE),
+    incluyendo los meses de calibración 2019 (ej. 201908, 201910, 201911, 201912) a medida que maduran.
+    Si todavía no hay meses maduros disponibles, cae en `frac_inicial`."""
+    limite = mes_menos(int(mes_actual), cfg.GAP_CLASE)
     cortes = {}
-    for h in historial:
-        mes = int(h["mes"])
-        if not cfg.TRAIN_INICIAL_HASTA < mes <= mes_menos(int(mes_actual), cfg.GAP_CLASE):
+    fuentes = [*(cortes_calibracion or []), *(historial or [])]
+    for h in sorted(fuentes, key=lambda x: int(x.get("mes", 0))):
+        mes = int(h.get("mes", 0))
+        if mes <= 0 or mes > limite:
             continue
         metricas = (h.get("realizado") or {}).get("oficial") or {}
         frac = metricas.get("frac_opt")
         if frac is not None and np.isfinite(frac) and 0 <= frac <= 1:
             cortes[str(mes)] = float(frac)
-    valores = [float(frac_inicial), *cortes.values()]
+    valores = list(cortes.values()) if cortes else [float(frac_inicial)]
     fraccion = float(np.clip(np.median(valores), cfg.FRAC_CORTE_MIN, cfg.FRAC_CORTE_MAX))
     return fraccion, cortes
 

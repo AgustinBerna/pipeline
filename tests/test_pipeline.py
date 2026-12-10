@@ -176,3 +176,30 @@ def test_shap_aditivo_ensemble_m5_y_marketing(base):
     assert mkt['modelo_explicado'] == 'M5 (60% M3 + 40% M4)'
     assert mkt['clusters'] and mkt['clientes']
 
+
+def test_corte_mensual_usa_calibracion_2019_sin_leak():
+    from src import monitoreo
+    cal19 = [
+        {'mes': 201908, 'realizado': {'oficial': {'frac_opt': 0.030}}},
+        {'mes': 201910, 'realizado': {'oficial': {'frac_opt': 0.031}}},
+        {'mes': 201911, 'realizado': {'oficial': {'frac_opt': 0.053}}},
+        {'mes': 201912, 'realizado': {'oficial': {'frac_opt': 0.030}}},
+    ]
+    hist = [
+        {'mes': 202001, 'realizado': {'oficial': {'frac_opt': 0.020}}},
+        {'mes': 202002, 'realizado': {'oficial': {'frac_opt': 0.014}}},
+    ]
+    # En 202001: solo maduros <= 201911 (201912 NO entra!)
+    f1, c1 = monitoreo.elegir_corte_mensual(hist, 0.0328, mes_actual=202001, cortes_calibracion=cal19)
+    assert list(c1) == ['201908', '201910', '201911']
+    assert abs(f1 - 0.031) < 1e-9
+    # En 202002: ahora sí entra 201912, pero NO 202001
+    f2, c2 = monitoreo.elegir_corte_mensual(hist, 0.0328, mes_actual=202002, cortes_calibracion=cal19)
+    assert list(c2) == ['201908', '201910', '201911', '201912']
+    assert abs(f2 - 0.0305) < 1e-9
+    # En 202003: entra 202001, pero NO 202002
+    f3, c3 = monitoreo.elegir_corte_mensual(hist, 0.0328, mes_actual=202003, cortes_calibracion=cal19)
+    assert list(c3) == ['201908', '201910', '201911', '201912', '202001']
+    assert abs(f3 - 0.030) < 1e-9
+
+

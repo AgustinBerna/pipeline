@@ -841,13 +841,14 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
     gap_ok = datos.mes_menos(max_train, -cfg.GAP_CLASE) <= mes
     assert gap_ok, f"LEAK detectado: max_train={max_train} para mes={mes}"
 
-    # 10) Score oficial y corte causal R2
+    # 10) Score oficial y corte causal R2 (mediana acumulada de meses maduros 2019+ <= T-2)
     frac_inicial_cupo = cfg.FRAC_CORTE_DEFAULT
     frac_corte, cortes_usados = monitoreo.elegir_corte_mensual(
         historial, frac_inicial_cupo, mes_actual=mes,
+        cortes_calibracion=bundle.get("cortes_calibracion"),
     )
-    fuente_corte = "mediana_acumulada"
-    print(f"   Cupo: {frac_corte:.2%} ({fuente_corte}; inicial={frac_inicial_cupo:.3%}, meses={list(cortes_usados)})")
+    fuente_corte = "mediana_acumulada_maduros"
+    print(f"   Cupo: {frac_corte:.2%} ({fuente_corte}; meses={list(cortes_usados)})")
     n_clientes = len(X_mes)
     k_envios = int(round(frac_corte * n_clientes))
 
