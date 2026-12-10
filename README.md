@@ -43,7 +43,7 @@ M3 usa **dos LightGBM de primer nivel** para resumir la foto bancaria de cada cl
 3. **Guardar el riesgo y construir su historia.** El pipeline guarda una foto de esas señales por cliente y mes en `estado/nivel1/<yyyymm>.parquet`. En enero, los lags vienen de los scores que se generaron para diciembre, noviembre y octubre con sus propios cortes. Con ellos construye 39 variables de stacking, entre ellas lags, deltas, aceleración y resúmenes recientes. Si falta la foto o el cliente para un lag, ese valor queda en `NaN`.
 4. **Combinar las señales en M3.** El LightGBM final recibe las variables de stacking junto con las bancarias e históricas. Así puede aprender, por ejemplo, si un cliente con un percentil de riesgo alto y en ascenso merece más prioridad. **M1 y M2 eran modelos de comparación del benchmark.** Las entradas del stacking vienen de las ramas de 6 y 3 meses.
 
-La columna `tendencia_riesgo` del CSV se explica con el cambio mensual del percentil de la rama larga. El ranking final y la decisión de contacto salen del score de M3 y del cupo operativo.
+La columna `tendencia_riesgo` del CSV se explica con el cambio mensual del percentil de la rama larga. El ranking final y la decisión de contacto salen de M5 y del cupo operativo; si M4 no está disponible, se usa M3 y se registra la recuperación.
 
 ![Arquitectura de dos niveles de M3](docs/imagenes/m3_arquitectura.svg)
 
@@ -73,7 +73,7 @@ La comparación de señales está en [la rama experimental](https://github.com/A
 
 Con la política por defecto `siempre`, M3 reentrena para el mes `t` con etiquetas maduras hasta `t−2`, omitiendo los meses bloqueados por calidad. Cuando llega una foto nueva, se evalúa el ranking guardado de `t−2`, si está disponible.
 
-El cupo se fija con la **mediana del 3,281% inicial y las fracciones óptimas de todos los rankings operativos ya maduros**. M3 ordena a los clientes del mes actual y el CSV marca `enviar = 1` para los primeros `N`. El HTML muestra las curvas de ganancia y distingue el cupo del mes puntuado de las bajas capturadas del mes que se cierra.
+El cupo se fija con la **mediana de las fracciones óptimas de todos los rankings maduros disponibles hasta T−2**, incluidos los de calibración de 2019. Solo cuando no hay cortes maduros se usa el 3,281% inicial. M5 ordena a los clientes del mes actual y el CSV marca `enviar = 1` para los primeros `N`. El HTML muestra las curvas de ganancia y distingue el cupo del mes puntuado de las bajas capturadas del mes que se cierra.
 
 ## Estructura (módulos simples)
 
@@ -101,10 +101,10 @@ pipeline_prod/
 
 ## Operar desde una pantalla
 
-Con el entorno preparado, abrir `Abrir pipeline.command` o ejecutar:
+Preparar una copia del checkpoint de junio con `scripts/preparar_clase.py --checkpoint /ruta/checkpoint_junio --destino entorno_clase`. La copia se valida y no sobrescribe destinos existentes. Después abrir `Abrir pipeline.command` o ejecutar:
 
 ```bash
-PROD_HILOS=4 .venv/bin/python scripts/interfaz.py --entorno benchmark_completo --abrir
+PROD_HILOS=8 .venv/bin/python scripts/interfaz.py --entorno entorno_clase --puerto 8780 --abrir
 ```
 
 Permite seleccionar el CSV, iniciar el proceso, ver las etapas y el tiempo real, abrir el dashboard y descargar la campaña. Reutiliza el pipeline y sus controles. Ver [uso y recuperación de la pantalla](docs/PROPUESTA_INTERFAZ.md).
@@ -183,8 +183,10 @@ python scripts/generar_demo.py
 
 ## Tiempo medido con cartera completa
 
-**Última prueba desde la pantalla: 8 min 16 s**, con 154.772 clientes de julio y reentrenamiento completo de M3 y ambos auxiliares, sin recuperación por fallas. Incluye la carga hasta CSV y dashboard listos. El benchmark previo por comando de nueve CSV (202001–202009) dio **3 min 27 s–3 min 59 s por mes**. La causa de la diferencia de tiempo no se aisló; no se promete un tiempo fijo.
+**Prueba actual: julio completo en 691,758 s (11:32), ocho hilos y UMAP**, con 154.772 clientes, 4.803 contactos y sin recuperación de modelos. El lanzador usa esa configuración. Una primera corrida con cuatro hilos dentro del sandbox tardó 16:23; se conservan ambas mediciones y sus condiciones. No se garantiza el mismo tiempo en otro equipo o mes.
 
-Ambas mediciones cumplen los 15 minutos en la Mac Apple M4 Pro, 48 GiB y cuatro hilos probada: **no hace falta crear un entorno en la nube para esta configuración local**. Preparación inicial de 2019: 14 min 15 s, una sola vez. El checkpoint de junio se conserva para la clase; la prueba web usó una copia independiente.
+Las corridas M5 anteriores registran **10:50 para julio, 10:48 para agosto y 11:17 para septiembre**. Agosto y septiembre se ejecutaron desde la pantalla. Son antecedentes de la versión anterior al arreglo del reloj y al cambio del cupo R2; no certifican automáticamente la versión actual. Los 8:16 y 3:27–3:59 correspondían a una versión anterior con M3 y auxiliares.
 
-Ver [tiempos y comandos reproducibles](docs/BENCHMARK.md), [estado de compromisos](docs/ESTADO_ENTREGA.md) y [pantalla de seguimiento en vivo](docs/PROPUESTA_INTERFAZ.md). Los modelos y datos de prueba se conservan localmente, fuera de GitHub.
+El reloj actual toma el máximo del tiempo monotónico y el de pared, incluyendo suspensiones. El dashboard conserva la evidencia histórica y usa el mayor tiempo registrado si dos mediciones discrepan. `CORTAR_ENTRENAMIENTO_POR_TIEMPO=False`: se mide y alerta sobre el límite, pero no se interrumpe el entrenamiento para garantizarlo.
+
+Ver [mediciones y alcance](docs/BENCHMARK.md), [arranque de clase](LEEME_PRIMERO.md), [revisión basada en código](docs/REVISION_CODIGO.md) y [estado de entrega](docs/ESTADO_ENTREGA.md).

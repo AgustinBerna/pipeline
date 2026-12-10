@@ -105,7 +105,10 @@ class Controlador:
         meses = leer(self.entorno / 'estado/procesados.json', [])
         ultimo = max(meses, default=201912)
         mes = siguiente(ultimo)
-        return dict(entorno=self.entorno.name, ruta=str(self.entorno), ultimo=ultimo,
+        etiqueta = leer(self.entorno / 'entorno.json', {})
+        return dict(entorno=etiqueta.get('nombre', self.entorno.name),
+                    tipo_entorno='Clase' if etiqueta.get('tipo') == 'clase' else 'Ensayo / entorno manual',
+                    ruta=str(self.entorno), ultimo=ultimo,
                     esperado=mes, pendiente=(self.entorno / 'input' / f'{mes}.csv').is_file(),
                     reporte=(self.entorno / 'output/reporte_produccion.html').is_file())
 
@@ -183,7 +186,7 @@ class Controlador:
                     guardar(carpeta / 'trabajo.json', job)
                     cmd = [sys.executable, '-u', str(REPO / 'scripts/interfaz_worker.py'),
                            '--entorno', str(self.entorno), '--trabajo', str(carpeta)]
-                    env = {**os.environ, 'PROD_HILOS': os.environ.get('PROD_HILOS', '4')}
+                    env = {**os.environ, 'PROD_HILOS': os.environ.get('PROD_HILOS', '8')}
                     with (carpeta / 'tecnico.log').open('w') as log:
                         opciones = (
                             {"creationflags": subprocess.CREATE_NO_WINDOW}

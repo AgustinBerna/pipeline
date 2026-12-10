@@ -1,5 +1,14 @@
 # Validación de la entrega
 
+## Correcciones del 10 de diciembre de 2026
+
+**65 pruebas aprobadas** sobre main 2a20561 más las correcciones operativas. Las nuevas regresiones cubren reposo y retroceso del reloj, publicación fuera del límite, M4 fallido con drift nuevo, scores inválidos, continuidad de M3, ausencia de respaldo M4, rollback al guardar y copia de clase independiente. La prueba HTTP se ejecutó con permiso para abrir un puerto local.
+
+Se verificaron las cuatro solapas del dashboard y la pantalla con junio confirmado y julio esperado. En un reporte sintético se comprobó que, al fallar M4 con drift nuevo en `mcuentas_saldo`, el panel distingue la variable detectada del esquema anterior conservado y la alerta identifica el corte 201910. Marzo muestra 3.355,2 s y una alerta crítica de exceso, conservando los registros originales. El lock coincide con el entorno instalado, incluido UMAP y sus dependencias. Julio completo se publicó en 691,758 s con ocho hilos y UMAP: 154.772 clientes, 4.803 contactos, probabilidades y contactos idénticos al ensayo con cuatro hilos, congelado intacto y ninguna recuperación. Ver [benchmark vigente](BENCHMARK.md) para condiciones y límites.
+
+Lo siguiente conserva las verificaciones históricas y su alcance; sus tiempos no representan M5 actual.
+
+
 ## Pruebas automáticas
 
 **47 pruebas aprobadas en 20,03 s** al cerrar la interfaz, con Python 3.11.8 y las dependencias de `requirements-lock.txt`. Se ejecutaron después de terminar la medición web para no competir con ella. La validación anterior tenía 38 pruebas aprobadas en 9,84 s.
@@ -22,7 +31,7 @@ Se preparó la base con las doce fotos de 2019, usando etiquetas iniciales hasta
 - Checkpoint de junio preservado, listo para julio; julio–septiembre se probaron en una copia independiente.
 - Código de modelos y pipeline verificado con las huellas de la corrida.
 
-Los tiempos exactos, el equipo, los comandos y las métricas agregadas están en [el benchmark](BENCHMARK.md). No se usaron resultados de 2020 para elegir target, hiperparámetros ni cambiar la estrategia oficial.
+Los tiempos exactos, el equipo, los comandos y las métricas agregadas están en [el benchmark](BENCHMARK.md). Este benchmark ejecutó una configuración fija. El origen de las decisiones de selección se analiza por separado en [REVISION_CODIGO.md](REVISION_CODIGO.md).
 
 ## Dashboard en navegador
 

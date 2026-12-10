@@ -1,73 +1,44 @@
-# Benchmark con cartera completa
+# Mediciones del pipeline M5
 
-Corrida local del 2026-11-29 en Apple M4 Pro, 48 GiB de RAM, macOS, Python 3.11.8 y **4 hilos LightGBM**. Dependencias exactas en `requirements-lock.txt`.
+La configuración combina 60% M3 y 40% M4 y mantiene el comparador congelado de 2019. Los tiempos de 8:16 y 3:27–3:59 eran de M3 con auxiliares: quedan como [antecedente histórico](BENCHMARK_M3_HISTORICO.md), no como tiempo actual.
 
-## Prueba desde la interfaz, 30 de noviembre de 2026
+## Configuración de clase verificada
 
-Se seleccionó el CSV completo de **julio de 2020** en el navegador y se pulsó **Iniciar pipeline**. Resultado: **496,153 s (8 min 16 s)** para 154.772 clientes y 4.279 contactos, incluidos recepción, arranque, reentrenamiento completo de M3 y ambos auxiliares, scoring, CSV y dashboard. No se recuperaron modelos anteriores por fallas. Margen frente al límite: **6 min 44 s**.
+Julio se completó con **ocho hilos, UMAP y permisos normales del lanzador** en **691,758 s (11:32)**, desde el inicio de copia hasta CSV y reporte publicados. Fueron 154.772 clientes y 4.803 contactos, sin recuperar modelos por fallas. M3 y M4 entrenaron hasta mayo; el congelado quedó intacto. Las probabilidades y contactos coinciden con la corrida de cuatro hilos.
 
-La recepción y el arranque sumaron menos de 2 s; M3 ocupó **423,871 s**. Se verificaron las mismas huellas de configuración, modelos, stacking y features del benchmark previo. El tiempo mayor se concentró en el entrenamiento local: no se identificó una causa aislada ni se midió un efecto causal de batería, memoria o interfaz. No se necesita internet durante este recorrido con el entorno ya preparado.
+El lanzador y el worker web usan ocho hilos por defecto; se puede sobrescribir con `PROD_HILOS`. Equipo: Apple M4 Pro, 14 CPU lógicas y 48 GiB de RAM. Esta medición es por comando; las pruebas HTTP verifican el worker, pero no se repitió una carga completa desde el navegador. Cambiaron hilos, permisos y carga concurrente frente a la primera prueba: no se atribuye la diferencia exclusivamente a los hilos.
 
-La prueba corrió en `benchmark_completo_interfaz/`, una copia independiente. Las huellas de **86 archivos de estado y salida** del entorno reservado para clase siguen iguales; conserva junio como último mes confirmado. Se verificaron recarga durante la ejecución, cuatro solapas del dashboard y descarga del CSV idéntica al archivo generado.
+## Verificación de las correcciones, 10 de diciembre
 
-**Las dos mediciones cumplen los 15 minutos en esta Mac. No hace falta crear un entorno en la nube con la configuración probada.** No se promete que todos los meses tarden menos de cuatro minutos: usar 8 min 16 s como la medición más reciente y repetir si cambian equipo o configuración. [Evidencia de la interfaz](evidencia/interfaz.json) y [guía de uso](PROPUESTA_INTERFAZ.md).
+La primera corrida de julio con cuatro hilos publicó CSV y reporte en **982,962 s (16:23)**: no cumplió los 15 minutos. Validó 154.772 clientes y 4.803 contactos, sin respaldo de modelos. M3 tardó 792,6 s y M4 463,4 s en paralelo. Las probabilidades de M3, M4, M5 y congelado coinciden exactamente con la corrida anterior; el cupo cambió por la regla R2 que ya venía de main.
 
-## Benchmark previo por comando, 29 de noviembre de 2026
+Se ejecutó dentro del sandbox de la herramienta, que impidió escribir la caché de UMAP y activó t-SNE. Durante parte de la prueba se regeneró otro reporte y se ejecutó una prueba sintética; no se aisló su impacto en la duración. Se verificó que UMAP importa con los permisos normales del lanzador. Esta corrida demuestra la publicación y la medición del exceso, pero no representa un equipo aislado. Ver [evidencia de las correcciones](evidencia/verificacion_operativa_20261210.json).
 
-Se procesaron **enero–septiembre de 2020**, sin muestrear clientes. En los nueve meses se reentrenaron M3 y ambos auxiliares con sus parámetros de producción; no hubo recuperación de modelos por fallas o tiempo agotado. El comparador congelado se mantuvo intacto.
+## Antecedentes M5 guardados
 
-| Mes | Clientes | Contactos | Llamada completa | Tiempo redondeado |
+| Mes | Clientes | Contactos | Hasta publicación | Total web |
 | --- | ---: | ---: | ---: | ---: |
-| 202001 | 142.929 | 4.689 | 207,403 s | 3 min 27 s |
-| 202002 | 146.184 | 4.796 | 223,041 s | 3 min 43 s |
-| 202003 | 148.313 | 4.100 | 225,634 s | 3 min 46 s |
-| 202004 | 148.831 | 3.346 | 224,953 s | 3 min 45 s |
-| 202005 | 150.267 | 3.001 | 230,965 s | 3 min 51 s |
-| 202006 | 152.712 | 3.433 | 231,893 s | 3 min 52 s |
-| 202007 | 154.772 | 4.279 | 235,935 s | 3 min 56 s |
-| 202008 | 156.234 | 3.537 | 235,407 s | 3 min 55 s |
-| 202009 | 157.519 | 3.554 | 239,181 s | 3 min 59 s |
+| 202007 | 154.772 | 4.541 | 650,309 s (≈10:50) | Sin medición web |
+| 202008 | 156.234 | 4.042 | 647,979 s (≈10:48) | 647,998 s |
+| 202009 | 157.519 | 4.621 | 677,328 s (≈11:17) | 677,350 s |
 
-Máximo de esa corrida por comando: **3 min 59 s**; margen frente a 15 minutos: **11 min 01 s**. El rango observado fue 3 min 27 s–3 min 59 s. En esta Mac y con la configuración probada, no hace falta crear un entorno en la nube para cumplir el límite. Conservar el entorno preparado y los cuatro hilos. La medición corresponde a este equipo y a estos CSV; otro hardware requiere su propia prueba.
+Las tres campañas se validaron sin recuperación de modelos y con cuatro hilos. Datos de `tiempos.json`, `historial.json` y resultados del worker: [evidencia agregada](evidencia/tiempos_m5_20261210.json). Son anteriores al arreglo del reloj y al cambio R2 de `main` (`2a20561`), que incluye cortes maduros de calibración de 2019. No atribuir estos cupos o tiempos a una nueva corrida.
 
-El reloj externo cubre toda la llamada a `cmd_recibir`, desde antes de copiar el archivo hasta que retorna con CSV y HTML publicados, validaciones y limpieza de la transacción incluidas. Los recibos del pipeline parten del inicio de copia y difieren solo por los últimos milisegundos de confirmación. Cada mes se ejecutó en un proceso Python nuevo. No se redujeron rondas, semillas, features ni parámetros para esta prueba. El submuestreo de negativos es el de producción: 20% en M3 y 15%/30% en los auxiliares.
+## Medición corregida
 
-## Preparación y checkpoint para la clase
+Se toma el máximo de los relojes monotónico y de pared: cuenta suspensiones y no resta tiempo cuando el reloj civil retrocede. Un adelanto manual puede sobreestimar la duración. El pipeline mide desde la recepción registrada hasta publicar CSV y reporte; el worker añade arranque y preparación de entregables web.
 
-- Inicialización única de 2019: **14 min 15 s** (855,371 s).
-- Extracción inicial de los archivos: 51,167 s; fuera del recorrido mensual.
-- Total de las dos ejecuciones de prueba, incluyendo sus preparativos: 50 min 16 s. No es el límite por CSV ni incluye la espera manual entre comandos.
-- `benchmark_completo/` conserva el estado confirmado hasta **202006**, listo para recibir julio.
-- `benchmark_completo_clase/` es una copia independiente que probó julio–septiembre. Se comprobaron las huellas del estado y las salidas originales: quedaron intactos.
+No se reescriben registros históricos. Marzo tenía 3.355,221 s hasta reportes y 618,453 s en la medición final anterior. El dashboard muestra el mayor valor como mínimo observado y explica la discrepancia. No se presenta esa corrida como cumplimiento ni se inventa un total exacto.
 
-No se vuelve a entrenar la base de 2019 al recibir cada CSV. Sí se reentrenan los modelos mensuales con etiquetas que ya pueden reconstruirse, conservando los hiperparámetros; no se ejecuta Optuna.
+`CORTAR_ENTRENAMIENTO_POR_TIEMPO=False`: se conserva el entrenamiento completo y se alerta si supera 900 s. Configurar el límite no garantiza terminar dentro de él. Repetir la medición al cambiar hardware, datos o configuración.
 
-## Controles comprobados a escala completa
-
-Todos los CSV y reportes se publicaron y pasaron la validación de clientes, scores, ranking y cupo. Junio detectó **47 variables rotas**, las corrigió para scoring y quedó excluido de entrenamiento. En agosto se verificó que junio no aparece en los meses de M3 ni de ninguno de los dos auxiliares. El código de modelos, controles y reporte conserva las mismas huellas durante toda la corrida.
-
-Se evaluaron las campañas ya observables en la secuencia, con el mismo mes y cupo para oficial y congelado. No se usaron estos resultados para cambiar estrategias ni hiperparámetros. La última campaña evaluable es 202007; agosto y septiembre aún necesitan fotos posteriores para completar su evaluación.
-
-## Repetir la prueba
-
-Ejecutar en macOS/Linux, con el dataset disponible y destinos nuevos:
+## Repetir en una copia
 
 ```bash
-PROD_HILOS=4 .venv/bin/python scripts/benchmark_completo.py \
-  --dataset datos/competencia_02_crudo.csv.gz --destino benchmark_completo
-
-PROD_HILOS=4 .venv/bin/python scripts/benchmark_clase.py \
-  --dataset datos/competencia_02_crudo.csv.gz --origen benchmark_completo \
-  --destino benchmark_completo_clase --hasta 202009
+.venv/bin/python scripts/preparar_clase.py --checkpoint /ruta/checkpoint_junio --destino contexto/ensayo_nuevo
+PROD_HILOS=8 .venv/bin/python scripts/operar_csv.py --entorno contexto/ensayo_nuevo --mes 202007 --archivo /ruta/202007.csv
 ```
 
-Para el CSV del profesor, conservar el checkpoint de junio y usar:
+Para medir toda la interfaz, iniciar `scripts/interfaz.py` sobre esa copia y cargar el CSV en el navegador. Conservar `entorno_clase/` en junio antes de recibir los archivos del profesor.
 
-```bash
-PROD_HILOS=4 .venv/bin/python scripts/operar_csv.py \
-  --entorno benchmark_completo --mes 202007 --archivo /ruta/202007.csv
-```
-
-Después continuar con agosto y septiembre, en orden. Los artefactos locales no se descargan al clonar GitHub: la copia local de esta entrega ya los conserva; otro equipo debe prepararlos. Ver [operación y recuperación](OPERACION.md).
-
-La [evidencia agregada](evidencia/benchmark_completo.json) incluye tiempos exactos, cortes, hashes y métricas, sin IDs de clientes, datos crudos ni rutas personales. Los logs y modelos completos se mantienen localmente.
+En un clon vacío, `scripts/benchmark_completo.py --dataset /ruta/dataset --destino contexto/checkpoint_junio` inicializa 2019 y procesa enero–junio. Esa preparación se hace antes de clase y queda fuera del límite mensual.

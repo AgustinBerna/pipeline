@@ -1,5 +1,6 @@
 # Entornos virtuales y caches de Python
 .venv/
+.venv
 venv/
 __pycache__/
 *.py[cod]
@@ -47,3 +48,4 @@ output/verificacion_visual_muestra/
 
 # Ejecuciones y entradas locales de la interfaz
 .interfaz/
+entorno_clase/

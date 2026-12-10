@@ -267,7 +267,7 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 <div><h3 style="font-size:14px;margin-bottom:6px">Variables con cambios fuertes · PSI &gt; 0,25</h3><div id="conteo_drift"></div><div id="leg_conteo" class="legend"></div><p class="note">La cantidad por sí sola no mide daño al modelo. También importa qué variables cambiaron y cuántas pudieron medirse.</p></div>
 </div>
 <p class="note" id="referencia_drift"></p><div id="kpis_drift" class="kpis drift-stats"></div><div id="drift_lectura" class="banner"></div>
-<h4>Respuesta de M4 ante cambios fuertes</h4><p class="note">Las variables que superan el umbral registrado se reemplazan por percentiles y su historia. El listado corresponde al mes seleccionado.</p><div id="m4_drift_actual_box" class="banner"></div>
+<h4>Respuesta de M4 ante cambios fuertes</h4><p class="note">Las variables con drift se proponen para reemplazo por percentiles y su historia. Si se usa un M4 anterior, conserva su propio esquema. Se distingue lo detectado de lo utilizado.</p><div id="m4_drift_actual_box" class="banner"></div>
 <div id="top_drift" class="scroll" tabindex="0" aria-label="Variables con mayor cambio de distribución"></div>
 <details id="detalle_heat"><summary>Ver el mapa de cambios por variable y mes</summary><p class="note">Hasta 12 variables con mayor PSI registrado en esta corrida. Cada celda compara un mes con la misma referencia de entrenamiento.</p><div id="heatmap" class="scroll" tabindex="0" aria-label="Mapa de PSI por mes"></div><p id="heat_nota" class="note"></p><div class="legend"><span>Menor a 0,10: cambio leve</span><span>0,10 a 0,25: moderado</span><span>Mayor a 0,25: fuerte</span><span>—: sin valor guardado</span></div></details>
 
@@ -275,7 +275,7 @@ summary{cursor:pointer;overflow-wrap:anywhere}summary:focus-visible{outline:3px 
 <div class="card"><details id="detalle_cupo"><summary>Cómo se eligió el cupo de la campaña actual</summary><div id="detalle_corte"></div><div id="cortes_historicos" class="scroll"></div><p class="note">El porcentaje se fija con campañas anteriores ya evaluables, antes de conocer las bajas del mes actual. La curva óptima retrospectiva no es un cupo disponible de antemano.</p></details>
 <details><summary>Qué variables y señales pesan en el M3 inicial</summary><div id="importancias" class="scroll"></div><p class="note">Importancia por ganancia de los árboles del M3 inicial, agrupando derivadas por variable de origen cuando corresponde. Incluye señales del stack. Los controles toman la parte aplicable a variables base; no es una explicación causal ni la importancia del stack actualizado.</p></details>
 </div>
-<div class="card"><h3>Historial de ejecución</h3><div id="operacion" class="scroll"></div><p class="note">El tiempo incluye CSV, reportes y publicación cuando existe una recepción final. Con el comando recibir se mide desde el inicio de copia; con procesar, desde el inicio del comando. Límite: 900 s.</p></div><div class="card"><h3>Controles registrados y evidencia pendiente</h3><div id="auditoria"></div><p class="note">Target de entrenamiento: BAJA+1 y BAJA+2, con peso 1,3952× para BAJA+2. Evaluación: solo BAJA+2. Comparaciones de target y de IPC: pendientes de evidencia.</p></div></section>
+<div class="card"><h3>Historial de ejecución</h3><div id="operacion" class="scroll"></div><p class="note">El tiempo incluye CSV, reportes y publicación cuando existe una recepción final. Con el comando recibir se mide desde el inicio de copia; con procesar, desde el inicio del comando. Límite: 900 s.</p></div><div class="card"><h3>Controles registrados y evidencia pendiente</h3><div id="auditoria"></div><p class="note">Target de entrenamiento: BAJA+1 y BAJA+2, con peso 1,3952× para BAJA+2. Evaluación: solo BAJA+2. Hay comparaciones experimentales de variantes del target. Sigue pendiente acreditar la selección temporal de todas las decisiones y el código de la comparación de IPC.</p></div></section>
 <footer>Reporte local · Uso interno · <span id="generado"></span></footer></div>
 <script src="tiempos.js"></script><script>
 /*__DATA__*/
@@ -1185,8 +1185,18 @@ const programmedControls=(D.catalogo_alertas||[]).filter(a=>a.alcance?.startsWit
 const controlGroups=[...new Set(programmedControls.map(a=>a.grupo))];
 const controlById=new Map((D.catalogo_alertas||[]).map(a=>[a.id,a]));
 const alertGroup=a=>controlById.get(a.id)?.grupo||a.grupo||'Ejecución';
+function tiempoEjecucion(h){
+ const t=window.TIEMPOS?.[h.mes];
+ const parcial=Number(h.tiempo_s);
+ if(Number.isFinite(parcial)&&(!t||parcial>Number(t.tiempo_s))){
+  return {tiempo_s:parcial,dentro_del_limite:parcial<=D.limite,
+   origen:t?'inicio del proceso → reportes (mínimo observado; mediciones históricas difieren)':'inicio del proceso → reportes',
+   medicion_publicada:t||null};
+ }
+ return t;
+}
 const events=[...(D.alertas||[])];
-for(const h of H){const t=window.TIEMPOS?.[h.mes];if(t&&t.dentro_del_limite===false){const ref=(D.catalogo_alertas||[]).find(a=>a.id==='tiempo_total');events.push({...ref,mes:h.mes,que_paso:`La ejecución completa tardó ${fmt(t.tiempo_s,1)} segundos, medidos desde ${t.origen}. El límite es ${fmt(D.limite)} segundos.`,evidencia:JSON.stringify(t,null,2)})}}
+for(const h of H){const t=tiempoEjecucion(h);if(t&&t.dentro_del_limite===false){const ref=(D.catalogo_alertas||[]).find(a=>a.id==='tiempo_total');events.push({...ref,mes:h.mes,que_paso:`Se registraron ${fmt(t.tiempo_s,1)} segundos, medidos desde ${t.origen}. El límite es ${fmt(D.limite)} segundos.`,evidencia:JSON.stringify(t,null,2)})}}
 events.sort((a,b)=>String(b.mes).localeCompare(String(a.mes)));
 function eventCard(a,ejemplo=false,open=false){const grupo=ejemplo?a.grupo:a.mes;const estado=ejemplo?a.alcance:a.simulado?'Simulación de la demo':a.resuelto===true?'Intento anterior · mes recuperado':a.resuelto===false?'Intento sin confirmar':'';return `<details class="event" ${open?'open':''} data-alert-id="${esc(a.id)}"><summary><span class="meta">${esc(grupo)} <span class="pill ${esc(a.nivel)}">${esc(severity[a.nivel]||a.nivel)}</span>${esc(estado)}</span><span class="event-title">${esc(a.titulo)}</span></summary><dl><dt>Qué pasó</dt><dd>${esc(a.que_paso)}</dd><dt>Efecto en la campaña</dt><dd>${esc(a.impacto)}</dd><dt>Qué hizo el sistema</dt><dd>${esc(a.automatico)}</dd><dt>Qué revisar</dt><dd>${esc(a.revisar)}</dd>${ejemplo?`<dt>Cuándo aplica</dt><dd>${esc(a.regla)}</dd>`:''}</dl>${!ejemplo&&a.evidencia?`<details class="technical"><summary>Ver registro técnico original</summary><pre>${esc(a.evidencia)}</pre></details>`:''}</details>`}
 $('filtro_mes').innerHTML+=[...new Set(events.map(e=>e.mes))].sort().reverse().map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join('');
@@ -1208,8 +1218,11 @@ function driftDetail(){const h=H.find(h=>String(h.mes)===$('mes_drift').value),d
  const data=[[d.n_vars,'Variables con PSI medible'],[d.n_psi25,'Con cambio fuerte · PSI > 0,25'],[d.n_top_movidas,'Importantes con cambio fuerte'],[h?.calidad?.n_rotas,'Variables rotas detectadas']];
  $('kpis_drift').innerHTML=data.map(([n,l])=>`<div class="kpi"><div class="label">${esc(l)}</div><div class="value">${fmt(n)}</div></div>`).join('');
  $('drift_lectura').textContent=h?`PSI medio: ${fmt(d.psi_medio,3)} · Ponderado por importancia: ${fmt(d.psi_ponderado,3)} (alerta > ${fmt(D.umbrales.psi_ponderado,2)}) · Score: ${fmt(d.psi_score,3)} (alerta > ${fmt(D.umbrales.psi_score,2)}). ${h.calidad?.excluir_de_train?'Este mes fue excluido de futuros entrenamientos.':'La exclusión por calidad no está marcada para este mes.'}${h.calidad?.ffill_solo_estado?` Contingencia forward fill solo-estado activa en ${fmt(h.calidad.n_ffill_estado)} columnas (niveles desde ${h.calidad.ffill_desde}; variaciones en NaN).`:''}`:'Todavía no hay un mes procesado para analizar.';
- const dv=h?.drifted_vars_m2;
- $('m4_drift_actual_box').textContent=Array.isArray(dv)?(dv.length?dv.map(([v,p])=>`${v} (PSI ${fmt(p,3)})`).join(' · '):'Sin reemplazos por drift registrados en este mes.'):'Este mes no tiene registro de reemplazos por drift en M4.';
+ const dv=h?.drifted_vars_m2,usadas=h?.drifted_vars_m2_usadas;
+ const detectadas=Array.isArray(dv)?(dv.length?dv.map(([v,p])=>`${v} (PSI ${fmt(p,3)})`).join(' · '):'ninguna'):'sin registro';
+ $('m4_drift_actual_box').textContent=Array.isArray(usadas)
+  ?`Detectadas para la actualización: ${detectadas}. ${h.m4_train_hasta==null?'No se utilizó M4 en esta campaña.':`M4 utilizado: entrenado hasta ${h.m4_train_hasta}; variables reemplazadas en su esquema: ${usadas.length?usadas.join(' · '):'ninguna'}.`}`
+  :`Registro histórico de drift: ${detectadas}. Este registro no distingue el esquema del modelo de respaldo.`;
  const movidas=new Set((d.top_movidas||[]).map(x=>x[0]));
  $('top_drift').innerHTML=table(['Variable','PSI','Cambio','Importante y movida'],(d.top_psi||[]).map(([v,psi])=>[v,fmt(psi,3),psi>.25?'Fuerte':psi>=.10?'Moderado':'Leve',movidas.has(v)?'Sí':'—']));
 } $('mes_drift').onchange=driftDetail;driftDetail();
@@ -1233,6 +1246,6 @@ const cortes=Object.entries(u?.cortes_usados||{});
 $('detalle_corte').textContent=u?`Campaña ${u.mes}: ${fmt(u.n_envios)} contactos (${fmt(100*u.frac_corte,2)}% de la cartera). ${cortes.length?'El porcentaje se obtuvo de la mediana de cortes óptimos de las campañas ya evaluadas listadas abajo, con los límites configurados.':'Se usó el porcentaje inicial configurado.'} Coincidencia de contactos con el congelado: ${u.solape?.congelado_2019==null?'sin registro':fmt(100*u.solape.congelado_2019,1)+'%'}.`:'Todavía no hay campaña.';
 $('cortes_historicos').innerHTML=cortes.length?table(['Campaña anterior','Corte óptimo conocido'],cortes.map(([m,f])=>[m,fmt(100*f,2)+'%'])):'';
 $('importancias').innerHTML=table(['Variable o señal agregada','Importancia directa registrada'],Object.entries(D.imp_base||{}).sort((a,b)=>b[1]-a[1]).slice(0,15).map(([v,w])=>[v,fmt(100*w,2)+'%']));
-$('operacion').innerHTML=table(['Mes','Modelo oficial','Decisión','Última foto train','Contactos','Tiempo','Desde','CSV validado'],H.map(h=>{const t=window.TIEMPOS?.[h.mes];return[h.mes,officialName(h),({recalibrar:'Modelos actualizados',score:'Modelos vigentes',respaldo:'Respaldo por falla'})[h.decision]||h.decision,h.meses_train?.length?Math.max(...h.meses_train):h.train_hasta,fmt(h.n_envios),fmt(t?.tiempo_s??h.tiempo_s,1)+' s',t?.origen??'inicio del proceso → reportes',h.salida_validada===true?'Sí':'Sin registro']}));
+$('operacion').innerHTML=table(['Mes','Modelo oficial','Decisión','Última foto train','Contactos','Tiempo','Desde','CSV validado'],H.map(h=>{const t=tiempoEjecucion(h);return[h.mes,officialName(h),({recalibrar:'Modelos actualizados',score:'Modelos vigentes',respaldo:'Respaldo por falla'})[h.decision]||h.decision,h.meses_train?.length?Math.max(...h.meses_train):h.train_hasta,fmt(h.n_envios),fmt(t?.tiempo_s??h.tiempo_s,1)+' s',t?.origen??'inicio del proceso → reportes',h.salida_validada===true?'Sí':'Sin registro']}));
 const tri=v=>v===true?'Verificado':v===false?'Falló':'Sin registro';$('auditoria').innerHTML=table(['Control','Resultado'],[['Entrenamiento base',D.train_inicial?D.train_inicial.join(' → '):'Sin registro'],['Features causales en inicialización',tri(D.causal_ok)],['GAP=2 en M3 y M4, todos los meses',tri(H.length?H.every(h=>h.gap_ok===true):null)],['Padrón validado antes de reconstruir bajas',tri(H.length?H.every(h=>h.calidad?.padron?.validado===true):null)],['Nivel 1: cortes registrados',H.length?H.map(h=>`${h.mes}: ${h.nivel1_train_hasta??'sin registro'}`).join(' · '):'Sin registro'],['Congelado: corte de targets',u?.congelado_train_hasta??'Sin registro']]);
 </script></body></html>

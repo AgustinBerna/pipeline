@@ -1,0 +1,44 @@
+{
+  "alcance": "Corridas M5 anteriores a la corrección del reloj y al cambio R2 de main 2a20561. No certifican el tiempo de la versión corregida.",
+  "hilos": 4,
+  "meses": [
+    {
+      "mes": 202007,
+      "tiempo_publicacion_s": 650.309,
+      "tiempo_web_s": null,
+      "clientes": 154772,
+      "contactos": 4541,
+      "recuperaciones": []
+    },
+    {
+      "mes": 202008,
+      "tiempo_publicacion_s": 647.979,
+      "tiempo_web_s": 647.998,
+      "clientes": 156234,
+      "contactos": 4042,
+      "recuperaciones": []
+    },
+    {
+      "mes": 202009,
+      "tiempo_publicacion_s": 677.328,
+      "tiempo_web_s": 677.35,
+      "clientes": 157519,
+      "contactos": 4621,
+      "recuperaciones": []
+    }
+  ],
+  "discrepancias_historicas": [
+    {
+      "mes": 202003,
+      "tiempo_hasta_reportes_s": 3355.221,
+      "tiempo_publicado_s": 618.453,
+      "nota": "Conservar ambos originales; el dashboard muestra al menos el mayor tiempo observado."
+    },
+    {
+      "mes": 202004,
+      "tiempo_hasta_reportes_s": 814.774,
+      "tiempo_publicado_s": 609.505,
+      "nota": "Conservar ambos originales; el dashboard muestra al menos el mayor tiempo observado."
+    }
+  ]
+}

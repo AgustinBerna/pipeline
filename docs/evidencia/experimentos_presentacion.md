@@ -84,4 +84,4 @@ En experimentos adicionales, reordenar por `internet=0` perdió **19,80 M** en e
 
 Los perfiles comerciales se implementaron para describir señales compartidas entre contactos. No hay evidencia aquí de un efecto causal sobre retención de campañas por perfil.
 
-Siguen pendientes la comparación aislada de peso 1× frente a 1,3952×, una prueba controlada de IPC, la validación de umbrales de exclusión por cantidad e importancia de roturas, y el aporte separado de los componentes de M4. Enero–junio de 2020 ya se usó para seleccionar variantes del proyecto; no constituye una validación independiente para todas ellas.
+Siguen pendientes la comparación aislada de peso 1× frente a 1,3952×, una prueba controlada de IPC, la validación de umbrales de exclusión por cantidad e importancia de roturas, y el aporte separado de los componentes de M4. El código de experimentación compara variantes y pesos con enero–junio de 2020 y exporta resultados; no demuestra por sí solo que esos resultados hayan determinado la configuración final. No se reconstruyó la decisión manual ni la independencia de todas las comparaciones. Ver [revisión basada en código](../REVISION_CODIGO.md).
