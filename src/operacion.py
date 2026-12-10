@@ -15,6 +15,15 @@ _DEADLINE = ContextVar('deadline', default=None)
 _ACTIVA = ContextVar('transaccion', default=False)
 
 
+def tiempo_transcurrido(inicio_monotonic, inicio_epoch):
+    """Incluye suspensiones; el monotónico protege frente a atrasos del reloj civil.
+
+    Un adelanto manual del reloj puede sobreestimar el tiempo, por lo que la
+    medición debe interpretarse junto con el registro de ejecución.
+    """
+    return max(0.0, time.monotonic() - inicio_monotonic, time.time() - inicio_epoch)
+
+
 def escribir_atomico(path, escribir):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

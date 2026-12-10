@@ -1,7 +1,7 @@
 """Recibe el siguiente CSV usando un entorno ya inicializado.
 
-Ejemplo: PROD_HILOS=4 .venv/bin/python scripts/operar_csv.py \
-  --entorno benchmark_completo --mes 202007 --archivo /ruta/202007.csv
+Ejemplo: PROD_HILOS=8 .venv/bin/python scripts/operar_csv.py \
+  --entorno entorno_clase --mes 202007 --archivo /ruta/202007.csv
 """
 import argparse
 from pathlib import Path

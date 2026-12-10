@@ -667,6 +667,14 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
         except Exception:
             m2 = None
 
+    m2_vigente = m2
+
+    def registrar_fallo_m4(error):
+        accion = "se usó el último M4 válido" if m2_vigente is not None else "no hay M4 válido; se usa M3 solo"
+        detalle = f"M4: {accion}. {type(error).__name__}: {error}"
+        recuperaciones.append(detalle)
+        progreso.aviso("No se pudo actualizar M4; " + accion + ". Revisar la causa antes del próximo mes.", detalle)
+
     drifted_m2_info = []
     cache_pct_extra = {}
     orig_set = set(spec["base"])
@@ -754,7 +762,7 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
                         m2_new, t_m2_train = fut_m2.result()
                     except (TimeoutError, ValueError, modelos.lgb.basic.LightGBMError, MemoryError) as e2:
                         m2_new, t_m2_train = None, 0.0
-                        recuperaciones.append(f"M4 (et_drift_pruned): omitido por {type(e2).__name__}: {e2}")
+                        registrar_fallo_m4(e2)
             else:
                 print(f"[{time.time()-t0:5.1f}s] Entrenando M3 ({hilos_m3} hilos) y luego M4 ET_drift_pruned ({hilos_m2} hilos)...")
                 m3_new, t_m3_train = _fit_m3()
@@ -764,7 +772,7 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
                         m2_new, t_m2_train = _fit_m2()
                     except (TimeoutError, ValueError, modelos.lgb.basic.LightGBMError, MemoryError) as e2:
                         m2_new, t_m2_train = None, 0.0
-                        recuperaciones.append(f"M4 (et_drift_pruned): omitido por {type(e2).__name__}: {e2}")
+                        registrar_fallo_m4(e2)
             t_par_wall = time.time() - t_par0
             del matrices_train
             gc.collect()
@@ -772,30 +780,33 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
             prueba = m3_new.predecir(X_mes)
             if not (np.isfinite(prueba) & (prueba >= 0) & (prueba <= 1)).all():
                 raise ValueError("El modelo recalibrado devolvió scores inválidos.")
-            m3 = m3_new
-            modelos.guardar_modelo(m3, carpeta_mods)
-
             if m2_new is not None:
-                prueba_m2 = m2_new.predecir(X_m2_mes)
-                if (np.isfinite(prueba_m2) & (prueba_m2 >= 0) & (prueba_m2 <= 1)).all():
-                    m2 = m2_new
-                    modelos.guardar_modelo(m2, carpeta_mods)
+                try:
+                    prueba_m2 = m2_new.predecir(X_m2_mes)
+                    if not (np.isfinite(prueba_m2) & (prueba_m2 >= 0) & (prueba_m2 <= 1)).all():
+                        raise ValueError("El M4 recalibrado devolvió scores inválidos.")
+                except (TimeoutError, ValueError, modelos.lgb.basic.LightGBMError, MemoryError) as e2:
+                    registrar_fallo_m4(e2)
                 else:
-                    recuperaciones.append("M4 (et_drift_pruned): scores inválidos, se mantiene M3 solo.")
+                    m2 = m2_new
+            m3 = m3_new
             print(
                 f"[{time.time()-t0:5.1f}s] Entrenamiento listo -> pared={t_par_wall:.1f}s "
                 f"(M3={t_m3_train:.1f}s, M4={t_m2_train:.1f}s, ahorro paralelo={max(0.0, t_m3_train + t_m2_train - t_par_wall):.1f}s)"
             )
         except (TimeoutError, ValueError, modelos.lgb.basic.LightGBMError, MemoryError) as e:
             m3 = mod_vigente
-            if usar_m2 and m2 is not None and m2.drifted_vars:
-                X_m2_mes = features.preparar_matriz_m2(X_fe_mes, fuente_corr, mes, m2.drifted_vars, orig_set, cache_pct_extra)
-            else:
-                X_m2_mes = X_fe_mes
             recuperaciones.append(f"M3: se usó el último modelo válido. {type(e).__name__}: {e}")
             decision = {**decision, "accion": "respaldo", "motivo": recuperaciones[-1]}
             progreso.aviso("No se pudo completar el nuevo M3. Se calcularán los scores con el último M3 válido; la campaña puede continuar. Revisar la causa antes del próximo mes.", recuperaciones[-1])
-    elif usar_m2 and m2 is not None and m2.drifted_vars:
+    # Un error de persistencia debe revertir la transacción completa; no es
+    # una falla recuperable de entrenamiento.
+    if m3 is not mod_vigente:
+        modelos.guardar_modelo(m3, carpeta_mods)
+    if m2 is not None and m2 is not m2_vigente:
+        modelos.guardar_modelo(m2, carpeta_mods)
+    if usar_m2 and m2 is not None:
+        # El respaldo conserva su esquema, aunque el drift detectado haya cambiado.
         X_m2_mes = features.preparar_matriz_m2(X_fe_mes, fuente_corr, mes, m2.drifted_vars, orig_set, cache_pct_extra)
 
     progreso.etapa("scores", (
@@ -946,6 +957,8 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
         modelo_oficial=modelo_oficial_nombre,
         n_semillas_m3=len(m3.boosters),
         drifted_vars_m2=drifted_m2_info,
+        drifted_vars_m2_usadas=list(m2.drifted_vars) if m2 is not None else [],
+        m4_train_hasta=m2.train_hasta if m2 is not None else None,
         frac_continua_m3=m3.frac_continua,
         decision=decision["accion"],
         motivo_decision=decision["motivo"],
@@ -991,21 +1004,22 @@ def _procesar_mes(mes: int, modo: str | None = None, forzar: bool = False):
 
 def cmd_procesar(mes: int, modo: str | None = None, forzar: bool = False):
     inicio = time.monotonic()
+    inicio_epoch = time.time()
     registro = None
     recibo = _leer_json(cfg.INPUT_DIR / f"{mes}.recepcion.json", {})
     entrada = cfg.INPUT_DIR / f"{mes}.csv"
     if recibo and (not entrada.exists() or [entrada.stat().st_size, entrada.stat().st_mtime_ns] != recibo.get('identidad_archivo')):
         recibo = {}  # Archivo reemplazado: no atribuirle la recepción de otro contenido.
-    espera = max(0, time.time() - recibo['inicio_copia_epoch']) if recibo else 0
+    espera = max(0, inicio_epoch - recibo['inicio_copia_epoch']) if recibo else 0
 
     def finalizar():
         if registro is None:
             return
         tiempos = _leer_json(cfg.OUTPUT_DIR / 'tiempos.json', {})
-        total = time.monotonic() - inicio + espera
+        total = operacion.tiempo_transcurrido(inicio, inicio_epoch) + espera
         tiempos[str(mes)] = dict(tiempo_s=round(total, 3), origen='inicio de copia' if recibo else 'inicio del comando',
                                  dentro_del_limite=total <= cfg.LIMITE_TIEMPO_SEG,
-                                 recepcion_registrada=bool(recibo))
+                                 recepcion_registrada=bool(recibo), reloj='max(monotónico, pared)')
         operacion.json_atomico(cfg.OUTPUT_DIR / 'tiempos.json', tiempos)
         operacion.escribir_atomico(cfg.OUTPUT_DIR / 'tiempos.js', lambda p: p.write_text('window.TIEMPOS=' + json.dumps(tiempos) + ';', encoding='utf-8'))
         registro['tiempo_total_publicacion'] = tiempos[str(mes)]

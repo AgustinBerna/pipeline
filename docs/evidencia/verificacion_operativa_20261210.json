@@ -1,0 +1,91 @@
+{
+  "base_main": "2a20561fd9b7ce8625fab08840900cac80d8c9d9",
+  "fecha": "2026-12-10",
+  "pruebas_aprobadas": 65,
+  "codigo_sha256": {
+    "main.py": "207dabf7587ead9600504032357e10bc1e315516c74d45d80de54421022843f1",
+    "config.py": "149c7ce4ea41f09bada9f1c4049e776f9233c2b21e35390f874ca5f0223b71af",
+    "src/modelos.py": "17fe2fadc6fc71e351ec6e1538b5738c0dc875bfb144adcfcaca88b5c741d79a",
+    "src/stacking.py": "6541db495df0a69a29ac8d157713f4b659abbc719314e65c462e7535a5a06ce4",
+    "src/features.py": "6403a93f75f6a653f0aa346104d86bbe656e472102da2434bc794c870e6a5cf6",
+    "src/operacion.py": "3b39396f0b10180aa8b0b09e6691e2335c89dd93ee95efa3218760bd75b3eaf8",
+    "src/reporte.html": "1ab3f238e8bf2ac6db4014d40a20abe717156522d40d6003a181f9f446df5d6b",
+    "requirements-lock.txt": "1846af086df7c6a1adba9a1563efe5f26ec20d9b9ef63c50beee31295308f7ef",
+    "src/interfaz.py": "86a5f682dd42621e8f5767d3676ab0bf9f891c466a6300c5b313551c35885fc9",
+    "scripts/preparar_clase.py": "e5e6324cc0dd015f402084a4e22398ec2dbe166c59b2949c6234fd77d1bc3cc1",
+    "scripts/interfaz_worker.py": "a1c28bc398e86ae9ce491bdee7bbf3429a4bbfcd36ec399f214a2aea215c7bec",
+    "Abrir pipeline.command": "22f402d8aa08f42c254a4f8e73d11402886baeadecbb7920c97c208728b6b338"
+  },
+  "corridas": [
+    {
+      "mes": 202007,
+      "hilos": 4,
+      "contexto": "Sandbox de la herramienta; regeneración de reporte de junio y una prueba sintética en paralelo durante parte de la corrida. No se aisló el impacto sobre el tiempo.",
+      "tiempo": {
+        "tiempo_s": 982.962,
+        "origen": "inicio de copia",
+        "dentro_del_limite": false,
+        "recepcion_registrada": true,
+        "reloj": "max(monotónico, pared)"
+      },
+      "clientes": 154772,
+      "contactos": 4803,
+      "modelo": "M5_ensemble_m3_60_m4_40",
+      "recuperaciones": [],
+      "train_m3": 202005,
+      "train_m4": 202005,
+      "m3_s": 792.59,
+      "m4_s": 463.41,
+      "diferencia_max_probabilidades_vs_ensayo_anterior": 0.0,
+      "validacion_csv": "OK",
+      "metodo_mapa": "t-SNE",
+      "umap": "La restricción de escritura en la caché de la dependencia impidió importar UMAP; con permisos normales del lanzador se verificó que importa correctamente."
+    },
+    {
+      "mes": 202007,
+      "hilos": 8,
+      "contexto": "Permisos normales del lanzador local; sin otras tareas de cálculo de esta revisión durante el entrenamiento.",
+      "tiempo": {
+        "tiempo_s": 691.758,
+        "origen": "inicio de copia",
+        "dentro_del_limite": true,
+        "recepcion_registrada": true,
+        "reloj": "max(monotónico, pared)"
+      },
+      "clientes": 154772,
+      "contactos": 4803,
+      "modelo": "M5_ensemble_m3_60_m4_40",
+      "recuperaciones": [],
+      "train_m3": 202005,
+      "train_m4": 202005,
+      "m3_s": 542.48,
+      "m4_s": 341.2,
+      "diferencias_probabilidades_vs_4h": {
+        "probabilidad": 0.0,
+        "prob_stack_v2": 0.0,
+        "prob_et_drift_pruned": 0.0,
+        "prob_congelado_2019": 0.0
+      },
+      "contactos_identicos_a_4h": true,
+      "congelado_intacto": true,
+      "validacion_csv": "OK",
+      "metodo_mapa": "UMAP"
+    }
+  ],
+  "entorno_clase": {
+    "ultimo_confirmado": 202006,
+    "esperado": 202007,
+    "independiente": true,
+    "hilos_lanzador": 8
+  },
+  "validacion_ui": {
+    "solapas": 4,
+    "errores_js": 0,
+    "marzo_muestra_minimo_3355_221_s": true,
+    "alerta_m4_identifica_respaldo": true
+  },
+  "revalidacion_interfaz_con_configuracion_final": {
+    "pruebas": 9,
+    "resultado": "aprobadas"
+  }
+}

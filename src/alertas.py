@@ -45,6 +45,13 @@ def catalogo_alertas():
                 'Descarta la actualización fallida y usa el último '+('M3 válido.' if id=='m3' else 'par completo de auxiliares válidos.'),
                 'Revisar duración y recursos antes del próximo mes.' if causa=='tiempo' else 'Revisar el error técnico y corregir su causa antes del próximo mes.',
                 'Se reserva tiempo para generar scores y reportes; no equivale a exceder el límite total.' if causa=='tiempo' else 'Error controlado de entrenamiento o validación; la causa exacta queda en el detalle técnico.', 'critica')
+    for causa in ('tiempo', 'error'):
+        add('m4_' + causa, 'Entrenamiento', 'No se pudo actualizar M4',
+            'Ejemplo: falla el entrenamiento o la validación del segundo modelo.',
+            'La campaña usa el M4 anterior si es válido; si no existe, usa M3 solo.',
+            'Conserva el esquema del modelo de respaldo y registra cuál se utilizó.',
+            'Revisar el error y los recursos antes del próximo mes.',
+            'Error controlado al entrenar o validar M4.', 'critica')
     add('tiempo_total', 'Ejecución', 'La ejecución completa superó el límite', 'Ejemplo: desde la recepción hasta publicar las salidas pasaron 920 segundos.', 'La campaña está confirmada, pero esa ejecución incumplió el límite de tiempo.', 'Conserva las salidas y registra el tiempo total medido.', 'Revisar el origen del reloj, la duración por etapa y los recursos antes de la siguiente ejecución.', f'Recepción final mayor a {cfg.LIMITE_TIEMPO_SEG:g} segundos.', 'critica')
 
     impacto_fallo = 'El intento no confirma una campaña nueva; la campaña anterior no corresponde a este mes.'
@@ -151,6 +158,15 @@ def preparar_alertas(historial, eventos, demo=False):
                   que_paso=f"Se excluyó este mes de futuros entrenamientos. Variables rotas registradas: {ch.get('n_rotas', 'sin registro')}.",
                   impacto='La campaña del mes quedó generada, pero el mes no se usará para entrenar M3 ni los auxiliares.')
         for texto in h.get('recuperaciones', []):
+            if texto.startswith('M4:'):
+                tiempo = 'TimeoutError' in texto and ('presupuesto agotado' in texto.lower() or 'presupuesto de entrenamiento agotado' in texto.lower())
+                usa_respaldo = h.get('m4_train_hasta') is not None
+                accion = 'Usó el último M4 válido y sus variables originales de entrada.' if usa_respaldo else 'Generó la campaña con M3 solo porque no había un M4 válido.'
+                nuevo('m4_' + ('tiempo' if tiempo else 'error'), mes, texto,
+                      que_paso='No se pudo completar la actualización de M4.',
+                      impacto='La campaña de este mes sí quedó generada.',
+                      automatico=accion + (f" Corte de entrenamiento: {h['m4_train_hasta']}." if usa_respaldo else ''))
+                continue
             id = 'auxiliares' if texto.startswith('Nivel 1:') else 'm3' if texto.startswith('M3:') else None
             if id is None:
                 nuevo('desconocido', mes, texto, titulo='Recuperación registrada', que_paso='Se registró una recuperación no clasificada.', impacto='El mes figura confirmado en el historial.', automatico='Consultar el registro técnico para conocer la acción exacta.')

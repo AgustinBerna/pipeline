@@ -7,6 +7,7 @@ import time
 import traceback
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.interfaz import evento, guardar, leer
+from src.operacion import tiempo_transcurrido
 
 
 def ejecutar(entorno, carpeta):
@@ -26,7 +27,7 @@ def ejecutar(entorno, carpeta):
         salida.mkdir()
         for nombre in ['reporte_produccion.html', 'tiempos.js', f"churn_{job['mes']}.csv"]:
             shutil.copyfile(entorno / 'output' / nombre, salida / nombre)
-        total = round(time.monotonic() - job['inicio_monotonic'], 3)
+        total = round(tiempo_transcurrido(job['inicio_monotonic'], job['inicio']), 3)
         guardar(carpeta / 'resultado.json', dict(estado='completo', tiempo_total_s=total,
                 dentro_del_limite=total <= 900, tiempo_pipeline=registro['tiempo_total_publicacion'],
                 n_clientes=registro['n_clientes'], n_envios=registro['n_envios'],
@@ -40,7 +41,7 @@ def ejecutar(entorno, carpeta):
         traceback.print_exc()
         confirmado = job['mes'] in leer(entorno / 'estado/procesados.json', [])
         guardar(carpeta / 'resultado.json', dict(estado='error', error=f'{type(e).__name__}: {e}',
-                confirmado=confirmado, tiempo_total_s=round(time.monotonic() - job['inicio_monotonic'], 3)))
+                confirmado=confirmado, tiempo_total_s=round(tiempo_transcurrido(job['inicio_monotonic'], job['inicio']), 3)))
         return 1
     return 0
 
