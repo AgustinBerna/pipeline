@@ -29,3 +29,11 @@ El archivo `.nojekyll` permite servir el HTML directamente. Después de esta con
 - Usar **Ver código y evidencia** para elegir el archivo que se quiere mostrar.
 
 El recorrido principal termina en los experimentos; el dashboard se muestra por separado.
+
+## Mantenerla alineada con el código
+
+Revisión funcional realizada el 10 de diciembre de 2026 sobre `main` en `4dceb0c787b45e5a2f7bb9a9ddd64c7d555a7169`. Se cotejaron las 10 diapositivas, las decisiones desplegables y los anexos con el código, incluyendo M5, los aportes de Marketing, el cupo acumulado, los respaldos y el corte por tiempo desactivado.
+
+Los enlaces a funciones quedan fijados a una revisión concreta para que sus números de línea sigan siendo verificables. Al cambiar el pipeline, revisar también los diálogos y actualizar la revisión y las líneas de las fuentes; que GitHub Pages se publique no significa que el relato se actualice automáticamente. Los experimentos mantienen su revisión histórica y sus propios controles.
+
+Para una exposición de menos de 15 minutos: reservar aproximadamente 11–12 minutos para las diapositivas y abrir solo los detalles necesarios para responder preguntas.
