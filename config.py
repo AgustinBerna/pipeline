@@ -114,7 +114,7 @@ TOP_VARS_CURADAS_4M = [
 # ------------------------------------------------------------------------------
 # Que modelo entrega `probabilidad` y `enviar` en output/churn_<yyyymm>.csv:
 # Modelo que decide la campaña; el congelado es un comparador independiente.
-MODELO_OFICIAL = "stack_v2"
+# MODELO_OFICIAL = "stack_v2", lo que se usa hoy es M5
 
 VENTANA_LARGA = 12
 VENTANA_NIVEL1_6M = 6
