@@ -44,7 +44,28 @@ dialog{max-width:790px;width:calc(100% - 40px);max-height:88vh;border:0;border-r
 #m4 .slide-heading{margin-bottom:16px}#m4 .whyline{margin-top:19px;gap:8px}#m4 .why{font-size:12px;padding:8px 12px}#m4 .source-row{margin-top:20px}.m4-training{display:grid;grid-template-columns:1.15fr 1.35fr 1.15fr .95fr;gap:22px;border-top:1px solid var(--line);padding-top:16px;margin-top:13px;align-items:end}.m4-training>div{display:flex;flex-direction:column;gap:5px}.m4-training strong{font-size:17px;font-weight:500}.m4-training span{font-size:12px;line-height:1.4;color:var(--muted)}.m4-training .m4-training-label{font-size:10px;letter-spacing:.06em;color:var(--teal);margin-bottom:5px}.quota-summary .numbered{margin-bottom:14px}.quota-summary .numbered li{padding-bottom:15px}.quota-summary .numbered p{font-size:15px;line-height:1.45}.quota-detail-steps{padding-left:22px;margin:16px 0 0}.quota-detail-steps li{padding-left:4px;margin:0 0 14px}.quota-example-values{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;align-items:center;text-align:center;margin:19px 0}.quota-example-values>span,.quota-example-values>strong{padding:14px 8px;border-top:1px solid var(--line);font-size:24px;font-weight:500}.quota-example-values>strong{color:var(--teal);background:var(--teal-soft);border-top:3px solid var(--teal)}.quota-example-values small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:4px}
 @media(max-width:650px){.m4-training{grid-template-columns:1fr 1fr;gap:18px}.m4-training strong{font-size:16px}.quota-example-values{gap:8px}.quota-example-values>span,.quota-example-values>strong{font-size:21px}.quota-example-values small{font-size:11px}}
 @media print{.m4-training{gap:15px;margin-top:8px;padding-top:10px}.m4-training strong{font-size:13px}.m4-training span{font-size:11px}#m4 .slide-heading{margin-bottom:10px}}
-.programmed-controls{border-bottom:1px solid var(--line);padding:12px 0}.programmed-controls summary{font-weight:650;cursor:pointer}.controls-scroll{overflow-x:auto;margin-top:12px}.controls-scroll table{min-width:650px;width:100%;border-collapse:collapse}.controls-scroll th,.controls-scroll td{padding:10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);font-size:13px}</style>
+.programmed-controls{border-bottom:1px solid var(--line);padding:12px 0}.programmed-controls summary{font-weight:650;cursor:pointer}.controls-scroll{overflow-x:auto;margin-top:12px}.controls-scroll table{min-width:650px;width:100%;border-collapse:collapse}.controls-scroll th,.controls-scroll td{padding:10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);font-size:13px}
+/* Experiment summary: detail stays one click away. */
+#evidencia .slide-heading{margin-bottom:18px}
+#evidencia .subhead{font-size:16px;margin-top:10px!important}
+.experiment-table{font-size:14px;line-height:1.4}
+.experiment-table th:nth-child(1){width:26%}
+.experiment-table th:nth-child(2){width:43%}
+.experiment-table th:nth-child(3){width:31%}
+.experiment-table td{padding:10px 14px 10px 0;vertical-align:middle}
+.experiment-table small{display:block;color:var(--muted);font-size:12px;line-height:1.4;margin-top:3px}
+.experiment-link{border:0;background:transparent;padding:5px 0;color:var(--teal);font-size:14px;font-weight:600;line-height:1.4;text-align:left;text-decoration:underline;text-decoration-color:#a8c8ba;text-underline-offset:4px}
+.experiment-link::after{content:' ↗';white-space:nowrap}
+.experiment-link:hover{color:var(--ink)}
+.experiment-actions{margin-top:15px;gap:8px}
+.experiment-note{margin-top:12px!important}
+#evidencia .source-row{margin-top:18px;padding-top:10px}
+.experiment-details{display:grid;gap:22px}
+.experiment-details section+section{border-top:1px solid var(--line);padding-top:16px}
+.experiment-details h3{margin-bottom:8px}
+@media(max-width:570px){.experiment-table{min-width:680px}.experiment-actions .why{width:100%;justify-content:space-between}}
+@media print{.experiment-link{color:var(--ink);text-decoration:none}.experiment-link::after{content:''}.experiment-table{font-size:12px}.experiment-table small{font-size:10px}}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Pipeline de churn</div><div class="top-actions"><button class="plain" id="consult" type="button">Consultar detalle</button><span class="tiny keys">← → para avanzar</span><button class="plain" id="focus-mode" type="button" aria-pressed="false">Modo presentación</button><button class="plain" id="print" type="button">Imprimir</button></div></header>
@@ -54,8 +75,8 @@ dialog{max-width:790px;width:calc(100% - 40px);max-height:88vh;border:0;border-r
 <noscript><p>Esta presentación necesita JavaScript para mostrar las diapositivas y abrir las explicaciones. Podés abrir el archivo en un navegador actualizado.</p></noscript>
 <script>
 'use strict';
-const MAIN='47cc70334df1ccbb642f7b0c93eb69b96c5857e4';
-const EXP='66de204ef5d06d03d6d641fb93bf32b4cd61cbd1';
+const MAIN='c39afa5a21ffd8ae2378cd07c6a14be9d7dcabd1';
+const EXP='ff4e7a694f6a99bb5b27e37f306dd4fb0e62e4cb';
 const repo='https://github.com/AgustinBerna/pipeline/blob/';
 const S=(file,where='',exp=false)=>({file,where,exp});
 const decisions={
@@ -335,7 +356,7 @@ const decisions={
     "title": "Por qué conservar el stacking de M3",
     "what": "Las señales de los auxiliares del mes actual y de los tres meses anteriores se convierten en <strong>39 variables para M3</strong>: posición de riesgo, valores anteriores, cambios, tendencias y diferencias entre los auxiliares. Se agregan a las 1.515 variables bancarias e históricas.",
     "why": "Aportan la trayectoria de una señal de riesgo aprendida, además de la trayectoria de los saldos, productos y transacciones.",
-    "evidence": "Quitar Nivel 1 y sus 39 variables, manteniendo el resto de M3, redujo la ganancia en 52,80 M en enero–junio de 2020 al mismo cupo: 1.127,36 M del control frente a 1.074,56 M de la variante. La conclusión corresponde a esa comparación de M3.",
+    "evidence": "Quitar Nivel 1 y sus 39 variables, manteniendo el resto de M3, redujo la ganancia en 52,80 M en enero–junio de 2020 al mismo cupo: 1.127,36 M del control frente a 1.074,56 M de la variante. La conclusión corresponde a esa comparación de M3.<br><br>Con diez semillas pareadas en enero–abril de 2020, quitar el stacking perdió 20,90 M y conservarlo ganó en 29 de los 40 pares semilla × mes. Esa prueba refuerza la conclusión sin demostrar que aumentar semillas siempre mejore el pipeline.",
     "sources": [
       {
         "file": "src/stacking.py",
@@ -395,7 +416,7 @@ const decisions={
     "title": "Muestrear el entrenamiento y puntuar toda la cartera",
     "what": "M3 y M4 conservan todos los positivos y aproximadamente 20% de CONTINUA por semilla. Cada modelo promedia tres semillas: 101, 202 y 303. El score mensual cubre a todos los clientes.",
     "why": "Reducir negativos baja el costo de entrenamiento. Promediar varias semillas busca reducir la dependencia de una muestra y de la aleatoriedad del modelo.",
-    "evidence": "Subir el muestreo de M3 de 20% a 40% perdió 1,10 M al mismo cupo en enero–junio según el registro. No demuestra que 20% sea óptimo ni reemplaza el ensayo pendiente de 15% frente a 20%. Aumentar semillas de Nivel 1 junto con el muestreo perdió 7,70 M en esa comparación.",
+    "evidence": "<p><strong>Prueba histórica de M3.</strong> Subir CONTINUA de 20% a 40% perdió 1,10 M en enero–junio de 2020 al mismo cupo. Aumentar semillas de Nivel 1 junto con el muestreo perdió 7,70 M; ese ensayo no separa el efecto de cada cambio.</p><p><strong>Prueba posterior con M3 y M4.</strong> Se compararon nueve combinaciones de 20%, 30% y 40%. Mantener M3 en 20% y subir solo M4 a 40% sumó 2,20 M en agosto–octubre de 2019. En un ensayo mensual completo de julio de 2020 tardó 14 min 50 s, frente a 10 min 50 s del 20% / 20%.</p><p>El candidato cumplió el criterio de calidad y quedó dentro de 15 minutos, pero dejó unos 10 segundos de margen. Se conserva 20% / 20% por el balance entre la mejora exploratoria y el tiempo disponible. Tres meses exploratorios y una corrida de tiempo por configuración no garantizan el comportamiento futuro.</p>",
     "sources": [
       {
         "file": "src/modelos.py",
@@ -414,6 +435,12 @@ const decisions={
         "where": "Resultados al mismo cupo",
         "exp": true,
         "line": 52
+      },
+      {
+        "file": "docs/evidencia/submuestreo_m3_m4_20261210.md",
+        "where": "Nueve combinaciones y tiempo mensual completo",
+        "exp": false,
+        "line": 1
       }
     ]
   },
@@ -447,7 +474,7 @@ const decisions={
     "title": "Por qué sumar M4 sin stacking",
     "what": "M4 usa LightGBM: construye árboles uno después de otro, buscando corregir los errores del conjunto. La opción <code>extra_trees=True</code> cambia cómo elige cada división: para cada variable candidata prueba un punto de corte al azar y se queda con la mejor división entre esas opciones. Además, selecciona al azar el 20% de las variables para cada árbol.",
     "why": "Buscamos un segundo puntaje que complemente a M3. M4 usa más aleatoriedad y no recibe las 39 señales de los auxiliares. Además, ante drift fuerte, usa posiciones relativas y su evolución para reducir la dependencia de los valores absolutos afectados.",
-    "evidence": "<p><strong>Qué se observó.</strong> La prueba reportada mejoró la ganancia al combinar M3 y M4 frente a usar M3 solo.</p><p class=\"mt\"><strong>Qué no demuestra.</strong> Esa comparación evalúa todos los cambios de M4 juntos. No permite saber cuánto aportó cada uno por separado ni afirmar que 60/40 sea la mejor combinación de pesos.</p>",
+    "evidence": "<p><strong>Qué se observó.</strong> Combinar M3 y M4 mejoró la ganancia en algunos bloques del barrido de pesos; 60/40 ganó 1,10 M en agosto–diciembre de 2019 y 9,90 M en enero–junio de 2020, pero perdió 1,10 M en agosto–octubre de 2019.</p><p><strong>Qué falta aislar.</strong> El barrido cambia los pesos de dos modelos ya construidos. No mide por separado cuánto aportan ExtraTrees, la selección de variables por árbol o la transformación ante drift. Los intervalos de la mejora incluyen cero.</p><button type=\"button\" class=\"why\" data-decision=\"m5_weights\">Ver resultados y límites</button>",
     "sources": [
       {
         "file": "config.py",
@@ -466,6 +493,12 @@ const decisions={
         "where": "Resultado reportado del ensamble frente a M3 solo",
         "exp": false,
         "line": 23
+      },
+      {
+        "file": "resultados/pesos_m5_m3_m4/RESUMEN_PESOS_M5.md",
+        "where": "Comparación por período",
+        "exp": true,
+        "line": 1
       }
     ]
   },
@@ -493,7 +526,7 @@ const decisions={
     "title": "Cómo combinamos M3 y M4",
     "what": "M5 promedia scores: 0,60 × p_M3 + 0,40 × p_M4. Cada componente ya promedió sus tres semillas y aplicó la corrección por muestreo. M5 no entrena un tercer modelo encima.",
     "why": "M3 aporta stacking temporal y M4 aporta un modelo sin stacking con tratamiento de drift. La combinación busca aprovechar diferencias entre ambos rankings.",
-    "evidence": "Combinamos M3 y M4 con pesos fijos de 60/40. La prueba reportada mejoró la ganancia respecto de M3 solo.",
+    "evidence": "Combinamos M3 y M4 con pesos fijos de 60/40. La prueba reportada mejoró la ganancia respecto de M3 solo.<br><br><button type=\"button\" class=\"why\" data-decision=\"m5_weights\">Ver la comparación de pesos</button>",
     "sources": [
       {
         "file": "main.py",
@@ -650,9 +683,9 @@ const decisions={
   },
   "pandemic": {
     "title": "AUC alto y ganancia baja pueden coexistir",
-    "what": "En el análisis de febrero con M3 se observó un AUC alto, pocas BAJA+2 y un cupo grande respecto de su óptimo retrospectivo.",
-    "why": "AUC evalúa ordenamiento en toda la cartera. La ganancia al cupo depende también de la cantidad de bajas, cuántas caen dentro del top N y el costo de los demás contactos. Un buen ranking no garantiza el mismo valor económico en todos los meses.",
-    "evidence": "El diagnóstico corresponde a M3. La foto de febrero se etiqueta con marzo y abril. La postergación de cierres de cuentas durante las restricciones es una hipótesis: estos resultados, por sí solos, no prueban esa causa.",
+    "what": "En el diagnóstico compartido de febrero de 2020, M3 tuvo un <strong>AUC de aproximadamente 0,953</strong>, pero pocas BAJA+2 y un cupo grande: unos 4.800 contactos frente a un óptimo retrospectivo cercano a 1.750. La ganancia al cupo fue aproximadamente 25,4 M frente a 62,1 M de ese óptimo.",
+    "why": "AUC mide cómo ordena el riesgo. La ganancia también depende de cuántas bajas hay y del costo de los contactos que no son BAJA+2. El cupo se decide con meses anteriores; el óptimo de febrero solo se conoce después. Por eso monitoreamos juntos ranking, cantidad de bajas, cupo y ganancia.",
+    "evidence": "<p>Las cifras corresponden al análisis de M3 comunicado por el equipo, con su propia corrida; no deben presentarse como resultados de M5. La foto de febrero se etiqueta con marzo y abril. La postergación de cierres durante las restricciones es una hipótesis, no una causa demostrada por estos datos.</p><p>También se probaron modelos y reglas adicionales que usaban actividad digital, tarjetas o mora para distinguir BAJA+2 de BAJA+1. Varias mejoras de 2019 se revirtieron en 2020: el reordenamiento por <code>internet=0</code> perdió 19,80 M y un modelo con varias señales perdió 18,70 M en enero–junio. Se descartaron esas variantes. Son ensayos distintos del M4 actual.</p>",
     "sources": [
       {
         "file": "src/monitoreo.py",
@@ -665,6 +698,18 @@ const decisions={
         "where": "calcular_clase_ternaria",
         "exp": false,
         "line": 162
+      },
+      {
+        "file": "EXPERIMENTOS.md",
+        "where": "Cambios temporales y nueve familias de modelos adicionales",
+        "exp": true,
+        "line": 223
+      },
+      {
+        "file": "docs/evidencia/experimentos_presentacion.md",
+        "where": "Diagnóstico compartido de febrero",
+        "exp": false,
+        "line": 1
       }
     ]
   },
@@ -816,15 +861,15 @@ const decisions={
   },
   "evidence": {
     "title": "Cómo interpretamos los experimentos",
-    "what": "Cada prueba cambia una condición frente a un control: target, stacking, muestreo o tratamiento de variables. Se comparan los mismos meses y el mismo cupo de contactos.",
-    "why": "Mantener las condiciones comparables permite atribuir la diferencia a la variante evaluada. Las ganancias de pruebas con controles distintos no se suman.",
-    "evidence": "Enero–junio de 2020 se utilizó para analizar y elegir variantes. Por eso, la evaluación de julio–septiembre se presenta por separado. El efecto de un parámetro aislado requiere una prueba que mantenga fijos los demás.",
+    "what": "Cada ensayo especifica qué cambia, contra qué versión se compara, en qué meses y con qué cupo. Las cifras visibles son diferencias de ganancia al contactar la misma cantidad de clientes dentro de cada comparación.",
+    "why": "Fijar las demás condiciones permite estudiar el cambio evaluado. Cuando una prueba modifica varias cosas a la vez —por ejemplo, semillas y muestreo— el resultado mide el conjunto y no el aporte individual de cada componente.",
+    "evidence": "<p>M significa millones de pesos de la métrica de la consigna. Una diferencia de −9,90 M significa ganar menos que el control, no necesariamente tener pérdida total. Cada corrida tiene su propio control; sus diferencias no se suman.</p><p>Enero–junio de 2020 se usó para analizar y elegir varias variantes. Las pruebas de Ridge, ausencia y stacking son sobre M3; la prueba de pesos evalúa M5. La ganancia óptima retrospectiva se distingue de la ganancia al cupo que se podía elegir al ejecutar.</p>",
     "sources": [
       {
         "file": "EXPERIMENTOS.md",
         "where": "Pruebas pendientes de resultados y Evidencia de la corrida",
         "exp": true,
-        "line": 259
+        "line": 273
       },
       {
         "file": "docs/EVIDENCIA.md",
@@ -838,7 +883,7 @@ const decisions={
     "title": "Indicadores de ausencia",
     "what": "<strong>Hay un contador de datos faltantes por cliente.</strong> La variable <code>dom_n_nulos_fila</code> cuenta cuántas columnas de la base están en NaN. Por ejemplo, si un cliente tiene 5 datos faltantes, el contador vale 5.<br><br>El pipeline <strong>no crea una marca de sí/no por cada variable</strong>, como «falta el saldo», ni una marca que indique «este saldo se copió del mes anterior».",
     "why": "El contador resume cuánta información falta de ese cliente. Además, LightGBM reconoce los NaN que quedan en cada variable y puede usarlos al calcular el riesgo.",
-    "evidence": "<strong>El contador se calcula después de recuperar los valores del mes anterior.</strong> Si había 5 datos faltantes y se recupera uno, cuenta 4. El valor recuperado ya no aparece como faltante y no lleva una marca propia de que fue copiado. Los cambios que siguen en NaN llegan al modelo como faltantes, pero no entran en este contador: cuenta solo columnas de la base.",
+    "evidence": "<strong>El contador se calcula después de recuperar los valores del mes anterior.</strong> Si había 5 datos faltantes y se recupera uno, cuenta 4. El valor recuperado ya no aparece como faltante y no lleva una marca propia de que fue copiado. Los cambios que siguen en NaN llegan al modelo como faltantes, pero no entran en este contador: cuenta solo columnas de la base.<br><br><button type=\"button\" class=\"why\" data-decision=\"absence_trial\">Ver qué variantes de ausencia se probaron</button>",
     "sources": [
       {
         "file": "src/features.py",
@@ -857,6 +902,139 @@ const decisions={
         "where": "_foto_estatica: incorpora el contador al Nivel 1",
         "exp": false,
         "line": 42
+      }
+    ]
+  },
+  "ridge": {
+    "title": "Ridge: estimar los datos faltantes con otras variables",
+    "what": "<strong>Se probó completar los faltantes antes de M3.</strong> Un imputador aprende relaciones entre columnas usando meses anteriores y estima los valores desconocidos a partir de los demás datos del cliente. Se aplicó a la matriz final de 1.554 variables. A diferencia de copiar el mes anterior, Ridge produce una estimación a partir de otras variables.",
+    "why": "<strong>La mejora inicial justificó seguir probando.</strong> En octubre–diciembre de 2019, Ridge ajustado una vez sumó 13,20 M frente a dejar los faltantes como desconocidos. Al repetir la comparación en enero–junio de 2020, perdió 8,80 M frente al control y 11,00 M frente a copiar los valores del mes anterior. <strong>Por eso no se incorporó a la matriz final de M3.</strong>",
+    "example": "<div class=\"table-wrap\"><table class=\"labels-table\"><thead><tr><th scope=\"col\">Prueba al mismo cupo</th><th scope=\"col\">Resultado frente a su control</th></tr></thead><tbody><tr><td>Oct–dic 2019 · Ridge ajustado una vez</td><td><strong>+13,20 M</strong></td></tr><tr><td>Oct–dic 2019 · Ridge reajustado cada mes</td><td>+8,80 M</td></tr><tr><td>Ene–jun 2020 · Ridge con valores acotados</td><td><strong>−8,80 M</strong></td></tr><tr><td>Ene–jun 2020 · copia del mes anterior</td><td>+2,20 M; en junio, +5,50 M</td></tr></tbody></table></div>",
+    "evidence": "<p>Las pruebas mantuvieron Nivel 1, parámetros de M3, 20% de CONTINUA, tres semillas y el mismo cupo dentro de cada comparación. La variante de 2020 limitó las estimaciones al rango observado en entrenamiento y no generó valores infinitos; aun así, perdió ganancia.</p><p>Ridge agregaba unos 45–59 segundos <strong>por matriz transformada</strong>. El resultado corresponde a esta forma de imputar, no a todas las posibles aplicaciones de Ridge. El pipeline conserva el tratamiento de faltantes de LightGBM y reserva la copia del mes anterior para roturas numerosas.</p>",
+    "sources": [
+      {
+        "file": "EXPERIMENTOS.md",
+        "where": "Imputación con Ridge y comparación con forward fill",
+        "exp": true,
+        "line": 112
+      },
+      {
+        "file": "resultados/ridge_vs_ffill/oct_dic_2019_resumen.csv",
+        "where": "Totales de octubre–diciembre de 2019",
+        "exp": true,
+        "line": 1
+      },
+      {
+        "file": "resultados/ridge_vs_ffill/ene_jun_2020_resumen_ensemble.csv",
+        "where": "Resultados mensuales de enero–junio de 2020",
+        "exp": true,
+        "line": 1
+      }
+    ]
+  },
+  "absence_trial": {
+    "title": "Qué variables de ausencia probamos",
+    "what": "Se probó <strong>reemplazar el conteo de faltantes</strong> por dos señales:<br><br><strong>1. Proporción de datos ausentes del cliente.</strong> Solo cuenta columnas que tienen algún dato en ese mes; una columna vacía para todos queda fuera.<br><br><strong>2. Cambio frente al mes anterior.</strong> Compara esa proporción usando las columnas que tienen datos en ambos meses. Si el cliente es nuevo, ese cambio queda desconocido.",
+    "why": "La idea era separar la falta de información de un cliente de una falla que vaciara una columna para toda la cartera. La variante perdió <strong>9,90 M en enero–junio de 2020</strong> frente al control, con igual cantidad de contactos. En octubre de 2019 también perdió 1,10 M. Se mantuvo el contador actual.",
+    "evidence": "<p><strong>Qué sí usa el pipeline:</strong> <code>dom_n_nulos_fila</code>, la cantidad de datos faltantes de cada cliente en las columnas base, calculada después de la recuperación para scoring. LightGBM también recibe los faltantes que quedan en cada variable.</p><p>Este experimento no equivale a probar una marca binaria de ausencia por cada variable ni una marca de valor imputado. El resultado no demuestra que toda señal de ausencia sea inútil.</p><button type=\"button\" class=\"why\" data-decision=\"missing\">Ver el indicador actual</button>",
+    "sources": [
+      {
+        "file": "src/features.py",
+        "where": "_nulos_activas: proporción y cambio; reemplaza el contador en la variante",
+        "exp": true,
+        "line": 92
+      },
+      {
+        "file": "exp_senales.py",
+        "where": "Activa la variante nulos_activas",
+        "exp": true,
+        "line": 314
+      },
+      {
+        "file": "EXPERIMENTOS.md",
+        "where": "Resultados al mismo cupo: m3_nulos_activas",
+        "exp": true,
+        "line": 52
+      },
+      {
+        "file": "src/features.py",
+        "where": "Contador actual dom_n_nulos_fila",
+        "exp": false,
+        "line": 89
+      }
+    ]
+  },
+  "target_trials": {
+    "title": "Qué aprendimos al cambiar el target",
+    "what": "Se probaron distintas formas de enseñar qué cliente está en riesgo. La ganancia se midió siempre sobre BAJA+2 y con el mismo número de contactos que el control de cada ensayo.",
+    "why": "En las variantes comparadas, conservar <strong>BAJA+1 y BAJA+2 como positivas</strong> dio más ganancia que separar o excluir BAJA+1. Sumar BAJA+3 con los pesos fijos probados tampoco mejoró el resultado.",
+    "example": "<div class=\"table-wrap\"><table class=\"labels-table\"><thead><tr><th scope=\"col\">Variante</th><th scope=\"col\">Cambio de ganancia · ene–jun 2020</th></tr></thead><tbody><tr><td>BAJA+1 como negativa en M3</td><td>−35,20 M</td></tr><tr><td>Excluir BAJA+1 de M3</td><td>−15,40 M</td></tr><tr><td>Subir solo el peso de BAJA+2 de 1,3952× a 3×</td><td>−2,20 M</td></tr><tr><td>Agregar BAJA+3 con varios pesos fijos</td><td>−27,5 a −29,7 M</td></tr></tbody></table></div>",
+    "evidence": "<p>BAJA+3 usa un control propio de 1.130,7 M. Las diferencias de estos ensayos no se suman. Junio mejoró con BAJA+3, pero el acumulado de los seis meses cayó.</p><p>El peso de BAJA+2 de M3 salió de una búsqueda conjunta con otros parámetros. Falta aislar 1× frente a 1,3952× y probar la optimización conjunta de los nuevos pesos de BAJA+3.</p><button type=\"button\" class=\"why\" data-decision=\"b3\">Detalle de BAJA+3</button>",
+    "sources": [
+      {
+        "file": "EXPERIMENTOS.md",
+        "where": "Ablaciones del target y del peso de M3",
+        "exp": true,
+        "line": 31
+      },
+      {
+        "file": "docs/EVIDENCIA.md",
+        "where": "Ablación de BAJA+3",
+        "exp": false,
+        "line": 80
+      }
+    ]
+  },
+  "m5_weights": {
+    "title": "Qué mostró la prueba de pesos M3 / M4",
+    "what": "Se compararon <strong>14 pesos de M4, desde 0% hasta 100%</strong>, de dos maneras: promediar los scores de riesgo o promediar la posición de cada cliente en los rankings. Dentro de cada bloque se usó el mismo cupo para todas las mezclas.",
+    "why": "Combinamos M3 y M4 con pesos fijos de 60/40. La prueba reportada mejoró la ganancia respecto de M3 solo. El barrido posterior respalda esa opción en el acumulado de agosto–diciembre de 2019 y en enero–junio de 2020, aunque no ganó en todos los períodos.",
+    "example": "<div class=\"table-wrap\"><table class=\"labels-table\"><thead><tr><th scope=\"col\">60% M3 + 40% M4 · promedio de scores</th><th scope=\"col\">Cambio frente a M3 solo</th></tr></thead><tbody><tr><td>Ago–oct 2019 · etiquetas cerradas dentro de 2019</td><td><strong>−1,10 M</strong></td></tr><tr><td>Oct–dic 2019</td><td>+4,40 M</td></tr><tr><td>Ago–dic 2019 · acumulado de cinco meses</td><td><strong>+1,10 M</strong></td></tr><tr><td>Ene–jun 2020</td><td><strong>+9,90 M</strong></td></tr></tbody></table></div>",
+    "evidence": "<p><strong>No es un óptimo universal.</strong> La ganancia al cupo de octubre–diciembre favoreció a 50/50; 60/40 fue mejor en el acumulado agosto–diciembre entre los pesos de scores probados. Los períodos se superponen, por lo que sus diferencias no se suman.</p><p>El intervalo del 95% estimado por remuestreo para enero–junio va de −11,58 a +33,00 M: incluye cero. Las etiquetas de noviembre y diciembre de 2019 usan enero y febrero de 2020; solo el bloque agosto–octubre se cierra completamente con datos de 2019. Estos resultados apoyan la elección entre variantes, sin garantizar una mejora futura.</p>",
+    "sources": [
+      {
+        "file": "exp_pesos_m5_2019.py",
+        "where": "Combinación de scores, cupo y remuestreo",
+        "exp": true,
+        "line": 187
+      },
+      {
+        "file": "resultados/pesos_m5_m3_m4/RESUMEN_PESOS_M5.md",
+        "where": "Protocolo y comparación por período",
+        "exp": true,
+        "line": 1
+      },
+      {
+        "file": "resultados/pesos_m5_m3_m4/resumen_pesos_m5.csv",
+        "where": "112 combinaciones de período, modo y peso",
+        "exp": true,
+        "line": 1
+      }
+    ]
+  },
+  "pending_trials": {
+    "title": "Qué decisiones todavía necesitan validación",
+    "what": "<strong>Exclusión por roturas.</strong> Se aplica más de 15 variables rotas para entrenamiento. La simulación con 20 o más respalda la reparación para scoring; son reglas diferentes.<br><br><strong>Importancia afectada.</strong> Hoy genera avisos. El umbral para excluir un mes por importancia está desactivado.<br><br><strong>Pesos del target.</strong> Falta aislar 1× frente a 1,3952× en M3 y optimizar los pesos nuevos de BAJA+3 junto con los demás parámetros.<br><br><strong>Inflación.</strong> Se usan montos nominales y percentiles; falta una comparación controlada con IPC.<br><br><strong>Componentes de M4.</strong> Falta separar el aporte de ExtraTrees, la proporción de variables por árbol y la transformación ante drift.",
+    "why": "Una configuración puede estar implementada sin que su valor exacto esté validado como el mejor. Cada comparación debe fijar el cupo, el resto de los parámetros y el período antes de medir.",
+    "evidence": "El barrido de pesos M3/M4 ya está disponible y se presenta por separado. La prueba de 60/40 no resuelve los pesos de BAJA+2 ni demuestra el aporte individual de cada componente de M4. Enero–junio de 2020 ya influyó en decisiones del proyecto: no es una validación independiente para todas ellas.",
+    "sources": [
+      {
+        "file": "config.py",
+        "where": "Umbrales de calidad y configuraciones de modelos",
+        "exp": false,
+        "line": 83
+      },
+      {
+        "file": "EXPERIMENTOS.md",
+        "where": "Targets, pesos y ausencia de comparación con IPC",
+        "exp": true,
+        "line": 31
+      },
+      {
+        "file": "docs/EVIDENCIA.md",
+        "where": "BAJA+3 y alcance de la evidencia",
+        "exp": false,
+        "line": 80
       }
     ]
   }
@@ -1363,22 +1541,28 @@ const references=[
     "nav": "Experimentos",
     "section": "09 / Experimentación",
     "title": "Qué probamos y qué decidimos",
-    "sub": "Ganancia de enero–junio de 2020 al mismo cupo, salvo la simulación de roturas de 2019.",
+    "sub": "Qué mejoró, qué descartamos y qué evidencia sostiene cada elección.",
     "sources": [
       {
         "file": "EXPERIMENTOS.md",
-        "where": "Targets, resultados al mismo cupo y m3_sin_stack",
+        "where": "Ridge, ausencia, stacking, targets y pesos",
         "exp": true,
-        "line": 181
+        "line": 6
       },
       {
         "file": "docs/EVIDENCIA.md",
-        "where": "BAJA+3 y simulación de roturas",
+        "where": "BAJA+3",
         "exp": false,
         "line": 80
+      },
+      {
+        "file": "docs/evidencia/experimentos_presentacion.md",
+        "where": "Mapa de resultados, controles y límites",
+        "exp": false,
+        "line": 1
       }
     ],
-    "body": "<div class=\"table-wrap\"><table class=\"labels-table\"><thead><tr><th>Prueba</th><th>Comparación</th><th>Decisión</th></tr></thead><tbody><tr><td>Quitar stacking</td><td>−52,80 M<br><span class=\"small\">Ene–jun 2020, mismo N</span></td><td>Mantener el stacking de M3.</td></tr><tr><td>BAJA+1 negativa en M3</td><td>−35,20 M<br><span class=\"small\">Ene–jun 2020, mismo N</span></td><td>Conservar BAJA+1 y BAJA+2 como positivas.</td></tr><tr><td>Agregar BAJA+3</td><td>−27,5 a −29,7 M<br><span class=\"small\">Control propio, ene–jun</span></td><td>No incorporarla con los pesos fijos evaluados.</td></tr><tr><td>Forward fill con ≥20 rotas</td><td>36 de 36 pares favorables<br><span class=\"small\">Sep/oct 2019, roturas simuladas</span></td><td>Contingencia de scoring para roturas numerosas.</td></tr></tbody></table></div><p class=\"note\">M = millones de pesos de la métrica de consigna. Cada variante se compara con su propio control; los deltas no se suman.</p><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"stack\">Ablación de stacking</button><button type=\"button\" class=\"why\" data-decision=\"target\">Targets y pesos</button><button type=\"button\" class=\"why\" data-decision=\"ffill\">Reparación de roturas</button><button type=\"button\" class=\"why\" data-decision=\"evidence\">Cómo se compararon las pruebas</button></div>"
+    "body": "<div class=\"table-wrap\"><table class=\"labels-table experiment-table\"><thead><tr><th scope=\"col\">Prueba · abrir detalle</th><th scope=\"col\">Resultado frente a su control</th><th scope=\"col\">Decisión</th></tr></thead><tbody><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"ridge\">Imputar con Ridge</button></td><td><strong>+13,20 M → −8,80 M</strong><small>Oct–dic 2019 → ene–jun 2020</small></td><td>No incorporar Ridge.<br>Conservar el tratamiento actual.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"absence_trial\">Variables de ausencia</button></td><td><strong>−9,90 M</strong><small>Ene–jun 2020</small></td><td>Mantener el contador<br>actual de faltantes.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"ffill\">Copiar el mes anterior</button></td><td><strong>36 de 36 pares favorables</strong><small>Simulación sep/oct 2019 · ≥20 rotas</small></td><td>Reparar para puntuar<br>cuando hay ≥20 rotas.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"stack\">Quitar el stacking</button></td><td><strong>−52,80 M</strong><small>Ene–jun 2020</small></td><td>Mantener las señales<br>de los auxiliares en M3.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"target_trials\">Cambiar el target</button></td><td><strong>B+1 negativa: −35,20 M</strong><small>Agregar B+3: −27,5 a −29,7 M · ene–jun 2020</small></td><td>Conservar B+1 y B+2 positivas,<br>sin sumar B+3.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"m5_weights\">Probar pesos M3 / M4</button></td><td><strong>60/40: +9,90 M</strong><small>Ene–jun 2020 · resultados mixtos en 2019</small></td><td>Mantener 60/40.<br>La mejora depende del período.</td></tr></tbody></table></div><p class=\"note experiment-note\">M = millones de pesos de la métrica. Igual cupo dentro de cada prueba; las diferencias no se suman.</p><div class=\"whyline experiment-actions\"><button type=\"button\" class=\"why\" data-reference=\"otras-pruebas\">Otras pruebas y aprendizajes</button><button type=\"button\" class=\"why\" data-decision=\"pending_trials\">Qué queda por validar</button><button type=\"button\" class=\"why\" data-decision=\"evidence\">Cómo comparamos</button></div>"
   },
   {
     "id": "pendientes",
@@ -1469,6 +1653,34 @@ const references=[
         "line": 198
       }
     ]
+  },
+  {
+    "id": "otras-pruebas",
+    "nav": "Otras pruebas y aprendizajes",
+    "section": "09 / Experimentación",
+    "title": "Más datos, otras señales y cambios de contexto",
+    "sub": "Resultados complementarios que explican el equilibrio entre calidad, tiempo y estabilidad.",
+    "body": "<div class=\"experiment-details\"><section><h3>Muestreo y semillas</h3><p>Se ensayaron más ejemplos de CONTINUA y más semillas. La comparación posterior de nueve muestras mejoró 2,20 M al aumentar solo M4, pero el mes completo pasó de 10 min 50 s a 14 min 50 s.</p><button type=\"button\" class=\"why\" data-decision=\"sampling\">Ver las dos pruebas de muestreo</button></section><section><h3>Más historia y otro target en los auxiliares</h3><p>Agregar historia al auxiliar largo perdió 29,70 M. Hacerlo multiclase perdió 4,40 M. Ambas comparaciones usaron la referencia experimental con tres semillas y mayor muestreo, en enero–junio de 2020.</p><button type=\"button\" class=\"why\" data-decision=\"windows\">Ver diseño y comparación</button></section><section><h3>Pandemia y modelos adicionales</h3><p>Un buen AUC puede coexistir con baja ganancia si hay pocas bajas y el cupo es grande. Además, algunas reglas y modelos que mejoraban 2019 dejaron de funcionar en 2020.</p><button type=\"button\" class=\"why\" data-decision=\"pandemic\">Ver febrero y las señales probadas</button></section><section><h3>Perfiles para Marketing</h3><p>La idea de agrupar contactos por señales de riesgo se implementó en la salida. Sirve para describir la campaña; todavía no demuestra que una acción por perfil produzca más retención.</p><button type=\"button\" class=\"why\" data-reference=\"marketing\">Ver cómo se construyen los perfiles</button></section></div>",
+    "sources": [
+      {
+        "file": "EXPERIMENTOS.md",
+        "where": "Muestreo, auxiliares y modelos adicionales",
+        "exp": true,
+        "line": 52
+      },
+      {
+        "file": "docs/evidencia/submuestreo_m3_m4_20261210.md",
+        "where": "Comparación de calidad y tiempo",
+        "exp": false,
+        "line": 1
+      },
+      {
+        "file": "src/marketing.py",
+        "where": "Construcción de perfiles comerciales",
+        "exp": false,
+        "line": 547
+      }
+    ]
   }
 ];
 const fileDescriptions={
@@ -1494,7 +1706,15 @@ const fileDescriptions={
   "README.md": "Resume la arquitectura y los pasos para poner en marcha el pipeline.",
   "docs/evidencia/bo_resultados.json": "Guarda los mejores parámetros y resultados de la búsqueda de hiperparámetros de M3.",
   "docs/imagenes/m3_features_1554.svg": "Muestra el desglose de las 1.554 variables que recibe M3.",
-  "src/alertas.py": "Convierte los incidentes registrados en alertas que explican qué ocurrió, qué acción se tomó y qué revisar."
+  "src/alertas.py": "Convierte los incidentes registrados en alertas que explican qué ocurrió, qué acción se tomó y qué revisar.",
+  "exp_senales.py": "Activa variantes experimentales y compara sus resultados con un control.",
+  "exp_pesos_m5_2019.py": "Compara 14 pesos M3/M4 en promedio de scores y de rankings, con cupo común y remuestreo.",
+  "resultados/ridge_vs_ffill/oct_dic_2019_resumen.csv": "Resume Ridge fijo y móvil frente al control, por semilla y como ensamble, en el cierre de 2019.",
+  "resultados/ridge_vs_ffill/ene_jun_2020_resumen_ensemble.csv": "Muestra por mes la ganancia de Ridge, la copia del mes anterior y el control en 2020.",
+  "resultados/pesos_m5_m3_m4/RESUMEN_PESOS_M5.md": "Describe el ensayo de pesos, sus períodos y los resultados de cada forma de combinar M3 y M4.",
+  "resultados/pesos_m5_m3_m4/resumen_pesos_m5.csv": "Guarda las 112 combinaciones de período, modo y peso, con ganancia, AUC e incertidumbre.",
+  "docs/evidencia/submuestreo_m3_m4_20261210.md": "Resume nueve combinaciones de muestreo y la comparación del tiempo mensual completo.",
+  "docs/evidencia/experimentos_presentacion.md": "Reúne los hallazgos de la presentación, sus controles, fuentes y límites."
 };
 const slides=[
   {
@@ -1760,22 +1980,28 @@ const slides=[
     "nav": "Experimentos",
     "section": "09 / Experimentación",
     "title": "Qué probamos y qué decidimos",
-    "sub": "Ganancia de enero–junio de 2020 al mismo cupo, salvo la simulación de roturas de 2019.",
+    "sub": "Qué mejoró, qué descartamos y qué evidencia sostiene cada elección.",
     "sources": [
       {
         "file": "EXPERIMENTOS.md",
-        "where": "Targets, resultados al mismo cupo y m3_sin_stack",
+        "where": "Ridge, ausencia, stacking, targets y pesos",
         "exp": true,
-        "line": 181
+        "line": 6
       },
       {
         "file": "docs/EVIDENCIA.md",
-        "where": "BAJA+3 y simulación de roturas",
+        "where": "BAJA+3",
         "exp": false,
         "line": 80
+      },
+      {
+        "file": "docs/evidencia/experimentos_presentacion.md",
+        "where": "Mapa de resultados, controles y límites",
+        "exp": false,
+        "line": 1
       }
     ],
-    "body": "<div class=\"table-wrap\"><table class=\"labels-table\"><thead><tr><th>Prueba</th><th>Comparación</th><th>Decisión</th></tr></thead><tbody><tr><td>Quitar stacking</td><td>−52,80 M<br><span class=\"small\">Ene–jun 2020, mismo N</span></td><td>Mantener el stacking de M3.</td></tr><tr><td>BAJA+1 negativa en M3</td><td>−35,20 M<br><span class=\"small\">Ene–jun 2020, mismo N</span></td><td>Conservar BAJA+1 y BAJA+2 como positivas.</td></tr><tr><td>Agregar BAJA+3</td><td>−27,5 a −29,7 M<br><span class=\"small\">Control propio, ene–jun</span></td><td>No incorporarla con los pesos fijos evaluados.</td></tr><tr><td>Forward fill con ≥20 rotas</td><td>36 de 36 pares favorables<br><span class=\"small\">Sep/oct 2019, roturas simuladas</span></td><td>Contingencia de scoring para roturas numerosas.</td></tr></tbody></table></div><p class=\"note\">M = millones de pesos de la métrica de consigna. Cada variante se compara con su propio control; los deltas no se suman.</p><div class=\"whyline\"><button type=\"button\" class=\"why\" data-decision=\"stack\">Ablación de stacking</button><button type=\"button\" class=\"why\" data-decision=\"target\">Targets y pesos</button><button type=\"button\" class=\"why\" data-decision=\"ffill\">Reparación de roturas</button><button type=\"button\" class=\"why\" data-decision=\"evidence\">Cómo se compararon las pruebas</button></div>"
+    "body": "<div class=\"table-wrap\"><table class=\"labels-table experiment-table\"><thead><tr><th scope=\"col\">Prueba · abrir detalle</th><th scope=\"col\">Resultado frente a su control</th><th scope=\"col\">Decisión</th></tr></thead><tbody><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"ridge\">Imputar con Ridge</button></td><td><strong>+13,20 M → −8,80 M</strong><small>Oct–dic 2019 → ene–jun 2020</small></td><td>No incorporar Ridge.<br>Conservar el tratamiento actual.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"absence_trial\">Variables de ausencia</button></td><td><strong>−9,90 M</strong><small>Ene–jun 2020</small></td><td>Mantener el contador<br>actual de faltantes.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"ffill\">Copiar el mes anterior</button></td><td><strong>36 de 36 pares favorables</strong><small>Simulación sep/oct 2019 · ≥20 rotas</small></td><td>Reparar para puntuar<br>cuando hay ≥20 rotas.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"stack\">Quitar el stacking</button></td><td><strong>−52,80 M</strong><small>Ene–jun 2020</small></td><td>Mantener las señales<br>de los auxiliares en M3.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"target_trials\">Cambiar el target</button></td><td><strong>B+1 negativa: −35,20 M</strong><small>Agregar B+3: −27,5 a −29,7 M · ene–jun 2020</small></td><td>Conservar B+1 y B+2 positivas,<br>sin sumar B+3.</td></tr><tr><td><button type=\"button\" class=\"experiment-link\" data-decision=\"m5_weights\">Probar pesos M3 / M4</button></td><td><strong>60/40: +9,90 M</strong><small>Ene–jun 2020 · resultados mixtos en 2019</small></td><td>Mantener 60/40.<br>La mejora depende del período.</td></tr></tbody></table></div><p class=\"note experiment-note\">M = millones de pesos de la métrica. Igual cupo dentro de cada prueba; las diferencias no se suman.</p><div class=\"whyline experiment-actions\"><button type=\"button\" class=\"why\" data-reference=\"otras-pruebas\">Otras pruebas y aprendizajes</button><button type=\"button\" class=\"why\" data-decision=\"pending_trials\">Qué queda por validar</button><button type=\"button\" class=\"why\" data-decision=\"evidence\">Cómo comparamos</button></div>"
   }
 ];
 
